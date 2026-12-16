@@ -598,25 +598,61 @@ async function dbxSearchLatest(query, ext, exactName, prefer){
 // 연동할 비교표 고르기: 후보를 보여 주고 번호로 고르거나 경로를 직접 입력 (자동으로 고르지 않음)
 // 상위 폴더에 있는 파일(사본이 아닌 원본일 가능성이 큼)을 먼저, 같은 깊이면 최근 수정 순
 function toDbxPath(p){
-  p = String(p||'').trim().replace(/^["']|["']$/g,'');
-  if(/^[A-Za-z]:\\/.test(p)) p = p.replace(/^[A-Za-z]:\\[^\\]+/, '');   // D:\(Dropbox 폴더)\... → /...
-  p = p.replace(/\\/g,'/');
+  p = String(p||'').normalize('NFC').trim().replace(/^["'“”]+|["'“”]+$/g,'').trim();
+  p = p.replace(/\s*(->|→|>)\s*/g, '/');                                         // 「폴더 -> 파일」 형식
+  if(/^[A-Za-z]:[\\/]/.test(p)) p = p.replace(/^[A-Za-z]:[\\/][^\\/]+/, '');   // D:\(Dropbox 폴더)\... → /...
+  p = p.replace(/\\/g,'/').replace(/\/{2,}/g,'/').replace(/[\/\s]+$/,'');       // 끝의 \ / 공백 제거
   return p.startsWith('/') ? p : '/'+p;
 }
+// 경로 → Dropbox 항목. 확장자 없이 적었으면 .xlsx를 붙여 한 번 더 찾음
+async function metaFor(p){
+  if(p==='/' || p==='') return {'.tag':'folder', path_display:'/', path:''};
+  try{ const m = await rpc('files/get_metadata', {path:p}); m.path = p; return m; }
+  catch(e){
+    if(!/\.xlsx$/i.test(p) && /not_found/.test(e.body||'')){ const m = await rpc('files/get_metadata', {path:p+'.xlsx'}); m.path = p+'.xlsx'; return m; }
+    throw e;
+  }
+}
+function dbxErrText(e){
+  const b = String(e && (e.body || e.message) || '');
+  if(/not_found/.test(b)) return '그 경로에 파일이 없습니다';
+  if(/malformed_path/.test(b)) return '경로 형식이 맞지 않습니다';
+  if(/restricted_content|no_permission|access/.test(b)) return '이 파일에 접근할 권한이 없습니다';
+  return (e && e.message || '').slice(0,120);
+}
+function chooseFrom(list, head){
+  const msg = head + '\n\n' + list.map((m,i)=>`${i+1}. ${m.path_display}\n    (수정 ${String(m.server_modified).replace('T',' ').slice(0,16)})`).join('\n');
+  return (prompt(msg, list.length ? '1' : '') || '').trim();
+}
+// 번호·경로(파일 또는 폴더)를 받아 실제로 있는 .xlsx 파일 경로가 될 때까지 다시 묻는다
 async function pickExcel(){
   const res = await rpc('files/search_v2', {query:'조성현황 비교표', options:{file_extensions:['xlsx'], max_results:100, file_status:'active'}});
   const ms = (res.matches||[]).map(m=>m.metadata && m.metadata.metadata).filter(m=>m && m['.tag']==='file' && !m.name.startsWith('~$'));
   const depth = m => m.path_display.split('/').length;
   ms.sort((a,b)=> depth(a)-depth(b) || String(b.server_modified).localeCompare(String(a.server_modified)));
-  const list = ms.slice(0,9);
-  const msg = list.length
-    ? '연동할 엑셀 파일 번호를 입력하세요. (목록에 없으면 경로를 직접 붙여 넣으세요. D:\\… 형식도 됩니다)\n\n' +
-      list.map((m,i)=>`${i+1}. ${m.path_display}\n    (수정 ${String(m.server_modified).replace('T',' ').slice(0,16)})`).join('\n')
-    : 'Dropbox에서 「조성현황 비교표」를 찾지 못했습니다. 연동할 엑셀 파일 경로를 붙여 넣으세요. (D:\\… 형식도 됩니다)';
-  const a = (prompt(msg, list.length ? '1' : '') || '').trim();
-  if(!a) throw new Error('엑셀 파일을 고르지 않았습니다');
-  if(/^\d+$/.test(a) && list[+a-1]) return list[+a-1].path_display;
-  return toDbxPath(a);
+  let list = ms.slice(0,9), note = '';
+  let head = '연동할 엑셀 파일 번호를 입력하세요.\n목록에 없으면 파일(또는 그 파일이 있는 폴더) 경로를 붙여 넣으세요. 탐색기의 D:\\… 경로도 됩니다.';
+  for(let tries=0; tries<6; tries++){
+    const a = chooseFrom(list, (note ? '⚠ '+note+'\n\n' : '') + head);
+    if(!a) throw new Error('엑셀 파일을 고르지 않았습니다');
+    if(/^\d+$/.test(a) && list[+a-1]) return list[+a-1].path_display;
+    const p = toDbxPath(a);
+    try{
+      const m = await metaFor(p);
+      if(m['.tag']==='file'){
+        if(/\.xlsx$/i.test(m.name)) return m.path_display;
+        note = `「${m.name}」은(는) .xlsx 파일이 아닙니다`; continue;
+      }
+      // 폴더 → 그 안의 엑셀 파일 목록
+      const lf = await rpc('files/list_folder', {path:m.path, limit:500});
+      const xs = (lf.entries||[]).filter(x=>x['.tag']==='file' && /\.xlsx$/i.test(x.name) && !x.name.startsWith('~$'))
+        .sort((x,y)=> (/비교표/.test(y.name)-/비교표/.test(x.name)) || String(y.server_modified).localeCompare(String(x.server_modified)));
+      if(!xs.length){ note = `「${m.path_display}」 폴더에 엑셀 파일이 없습니다`; continue; }
+      list = xs.slice(0,9); note = '';
+      head = `「${m.path_display}」 폴더의 엑셀 파일입니다. 번호를 입력하세요.`;
+    }catch(e){ note = `${p} → ${dbxErrText(e)}`; }
+  }
+  throw new Error('엑셀 파일을 고르지 못했습니다');
 }
 
 async function dbxConnect(){
@@ -634,11 +670,19 @@ function dbxStopFile(){ dbx.path = null; dbx.rev = null; dbx.name=''; clearInter
 
 async function dbxOpenExcel(force){
   let path = !force && localStorage.getItem('dbx_xlsx_path');
+  if(path){
+    try{ await dbxReloadExcel(path, false); }
+    catch(e){   // 저장해 둔 경로로 못 열면 지우고 다시 고르기
+      localStorage.removeItem('dbx_xlsx_path');
+      alert(`저장된 엑셀 경로로 파일을 열지 못했습니다 (${dbxErrText(e)}).\n파일을 다시 골라 주세요.\n\n${path}`);
+      path = null;
+    }
+  }
   if(!path){
     path = await pickExcel();
-    localStorage.setItem('dbx_xlsx_path', path);
+    await dbxReloadExcel(path, false);
+    localStorage.setItem('dbx_xlsx_path', dbx.path);
   }
-  await dbxReloadExcel(path, false);
   clearInterval(dbx.timer);
   dbx.timer = setInterval(dbxPoll, 15000);
   checkLock();
