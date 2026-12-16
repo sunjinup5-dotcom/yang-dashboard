@@ -1099,7 +1099,7 @@ function interiorLonLat(feats){
 async function showPark(r){
   const s = cur(), seq = ++park.seq;
   Object.assign(park, { name: rowName(s,r), loc: s.hdr.loc>=0 ? String(s.rows[r][s.hdr.loc]??'') : '', gosi: sortGosi(extractGosi(s.rows[r])),
-                        pnu:null, addr:'', view:'', msg:'', lonlat:null, row:r });
+                        pnu:null, addr:'', view:'', msg:'', lonlat:null, row:r, hist:'' });
   setMode('park'); renderGosiTable(); extractAll();
   if(vkey && autoUpis()) prepUpisWin();   // await 전에 열어야 팝업 차단에 안 걸림
   if(!vkey){ park.msg = '브이월드 키를 지도 칸에 넣으면 이 공원의 토지이음 「도시계획 열람」이 자동으로 뜹니다'; renderParkBar(); blankPark(); return; }
@@ -1113,6 +1113,7 @@ async function showPark(r){
     park.pnu = hit.pnu; park.addr = hit.addr; park.msg = ''; park.lonlat = hit.lonlat;
     if(!boundariesForRow(r).length) selectVwAt(hit.lonlat, true);
     if(autoUpis()) openUpis(); else { renderParkBar(); blankPark(); }
+    renderGosiTable();
   }catch(e){ if(seq===park.seq){ park.msg = '필지 찾기 실패: '+e.message; renderParkBar(); blankPark(); upisWinMsg(park.msg); } }
 }
 function blankPark(text){
@@ -1136,9 +1137,15 @@ function prepUpisWin(){
   upisWin = window.open('', 'eumUpis', upisFeatures());
   upisWinMsg('토지이음 도시계획 열람을 여는 중…');
 }
+let histTimer = null;
 function openUpis(fromClick){
   if(!park.pnu) return;
   park.view = 'upis';
+  if(park.hist!=='ok'){
+    park.hist = 'wait'; clearTimeout(histTimer);
+    const seq0 = park.seq;
+    histTimer = setTimeout(()=>{ if(seq0===park.seq && park.hist==='wait'){ park.hist = 'none'; renderGosiTable(); } }, 12000);
+  }
   if(upisWin && !upisWin.closed){ upisWin.location.href = upisUrl(); if(fromClick) upisWin.focus(); }
   else upisWin = window.open(upisUrl(), 'eumUpis', upisFeatures());
   park.msg = upisWin ? '' : '팝업이 차단되었습니다. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트를 「항상 허용」해 주세요.';
@@ -1227,24 +1234,30 @@ function sortGosi(list){
 function renderGosiTable(){
   const box = $('gosiTbl');
   if(!park.name){ box.innerHTML = ''; return; }
+  const histMsg = park.hist==='wait' ? '토지이음 옆 창에서 이 필지의 고시이력을 받는 중…'
+    : park.hist==='none' ? '⚠ 토지이음 옆 창에서 고시이력을 받지 못했습니다. 확장 스크립트가 1.1.0 이상인지 확인해 주세요 (Tampermonkey → 대시보드 → 「사용자 스크립트 업데이트 확인」). 옆 창이 팝업 차단됐다면 「🗺 도시계획 열람 ↗」을 누르세요.'
+    : park.hist==='ok' ? '토지이음 고시이력 반영됨' : (park.pnu ? '' : '');
   if(!park.gosi.length){
-    box.innerHTML = `<div class="empty">이 행에 적힌 고시번호가 없습니다.${park.pnu ? ' 옆 창의 토지이음 도시계획 열람이 열리면 그 필지의 고시이력이 여기에 채워집니다 (확장 스크립트 필요).' : ''}</div>`;
+    box.innerHTML = `<div class="empty">이 행(비교표)에 적힌 고시번호가 없습니다.${histMsg ? '<br>'+esc(histMsg) : ''}</div>`;
     return;
   }
-  let h = '<table><thead><tr><th rowspan="2">고시번호</th><th rowspan="2">공원명</th><th colspan="3">면적(㎡)</th><th rowspan="2">비고</th></tr>' +
-          '<tr><th>기정</th><th>변경</th><th>변경후</th></tr></thead><tbody>';
+  // 바뀐 순서(오래된 고시 → 최근 고시). 변경 = 조서의 「변경후」 면적, 괄호는 조서의 증감
+  let h = '<table><thead><tr><th rowspan="2">순서</th><th rowspan="2">고시번호</th><th rowspan="2">공원명</th><th colspan="2">면적(㎡)</th><th rowspan="2">비고</th></tr>' +
+          '<tr><th>기정</th><th title="조서의 「변경후」 면적. 괄호 안은 조서의 증감(변경) 값">변경</th></tr></thead><tbody>';
+  let no = 0;
   park.gosi.forEach(g=>{
     const k = gk(g), x = park.ext.get(k) || {state:'wait'};
     const r = x.row;
     const note = x.state==='wait' ? '<span class="muted">조서 읽는 중…</span>'
       : x.state==='ok' ? `<span class="src" title="${esc(r.raw)}">조서 ${r.page}쪽 · ${esc(r.kind)}</span>`
       : `<span class="muted">${esc(x.note||'')}</span>`;
-    h += `<tr class="${park.view===k?'on':''}"><td><a class="gno" data-k="${esc(k)}" title="고시문 PDF 보기${g.title?'\n'+esc(g.title):''}">${esc(normOrg(g.org))} ${esc(g.no)}</a>` +
+    h += `<tr class="${park.view===k?'on':''}"><td class="num">${++no}</td><td><a class="gno" data-k="${esc(k)}" title="고시문 PDF 보기${g.title?'\n'+esc(g.title):''}">${esc(normOrg(g.org))} ${esc(g.no)}</a>` +
          `${g.date?` <span class="muted">${esc(g.date)}</span>`:''}</td>` +
-         `<td>${r?esc(r.name):''}</td><td class="num">${r?esc(r.a):''}</td><td class="num">${r?esc(r.b):''}</td><td class="num">${r?esc(r.c):''}</td>` +
+         `<td>${r?esc(r.name):''}</td><td class="num">${r?esc(r.a):''}</td>` +
+         `<td class="num">${r?esc(r.c):''}${r && r.b && !/^[-－]$/.test(r.b) ? ` <span class="muted">(${esc(r.b)})</span>` : ''}</td>` +
          `<td>${note}<span class="src"> · ${esc(g.src||'')}</span></td></tr>`;
   });
-  box.innerHTML = h + '</tbody></table>';
+  box.innerHTML = h + '</tbody></table>' + (histMsg && park.hist!=='ok' ? `<div class="empty" style="padding:6px 10px">${esc(histMsg)}</div>` : '');
 }
 
 let pdfjsReady = null;
@@ -1305,7 +1318,7 @@ function findParkRow(lines){
     const am = ms[ms.length-1];
     // 공원명: 구분 다음부터 위치(○○동/리/면/읍) 앞까지, 「공원」「녹지」 같은 시설 대분류 낱말은 뺌
     const head = m0[2].slice(0, m0[2].search(/[가-힣]+(?:동|리|면|읍)(?:\s|\d|산)/) >= 0 ? m0[2].search(/[가-힣]+(?:동|리|면|읍)(?:\s|\d|산)/) : 30);
-    const name = head.replace(/(^|\s)(공원|녹지)(?=\s|$)/g,' ').replace(/\(\s*/g,'(').replace(/\s*\)/g,')').replace(/\s+/g,' ').trim();
+    const name = head.replace(/(^|\s)(공\s?원|녹\s?지)(?=\s|$)/g,' ').replace(/\(\s*/g,'(').replace(/\s*\)/g,')').replace(/\s+/g,' ').trim();
     const row = {kind:m0[1], name, a:am[1], b:am[2], c:am[3], page:L.page, raw:t, score: score + (m0[1]!=='기정'?0.5:0)};
     if(!best || row.score > best.score) best = row;
   });
@@ -1320,7 +1333,7 @@ async function extractAll(){
     let x;
     try{
       const {buf} = await getGosiPdf(g);
-      if(!buf) x = {state:'none', note:'PDF 없음 (상세 화면으로 열림)'};
+      if(!buf) x = {state:'none', note:'고시문 PDF 없음 (첨부가 도면 그림·HWP뿐) — 고시번호를 누르면 토지이음 고시 상세가 열림'};
       else {
         const lines = await pdfLines(k, buf);
         if((lines.chars||0) < 200) x = {state:'none', note:'스캔본이라 글자를 읽을 수 없음 — PDF에서 확인'};
@@ -1337,8 +1350,8 @@ const EUM_ORIGINS = ['https://www.eum.go.kr', 'https://eum.go.kr'];
 window.addEventListener('message', e=>{
   if(!EUM_ORIGINS.includes(e.origin)) return;
   const d = e.data; if(!d || d.type!=='yangju-eum-ntfc' || !park.pnu || d.pnu!==park.pnu || !Array.isArray(d.items)) return;
-  const parkish = d.items.filter(it=>/공원|녹지|광장|공공공지/.test(it.ucode_nm||''));
-  const use = parkish.length ? parkish : [];
+  const use = d.items.filter(it=>/공원|녹지|광장|공공공지|지구단위계획/.test(it.ucode_nm||''));
+  park.hist = 'ok'; clearTimeout(histTimer);
   const have = new Set(park.gosi.map(gk)); let added = 0;
   use.forEach(it=> (it.list||[]).forEach(n=>{
     if(!n || !/^\d{4}-\d+$/.test(n.notice_no||'')) return;
