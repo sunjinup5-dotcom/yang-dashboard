@@ -79,6 +79,12 @@
   .notice-view img{max-width:100%;display:block;margin:0 auto}
   .notice-view pre{margin:0;padding:14px 18px;white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.75}
   .drop-on{outline:2px dashed var(--accent);outline-offset:-6px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg button{border:none;border-radius:0;padding:5px 10px}
+  .seg button.on{background:var(--accent);color:#fff}
+  .eum-form{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
+  #noticePanel.mode-eum .mine-only,#noticePanel.mode-mine .eum-only{display:none !important}
+  #eumFrame{flex:1;min-height:0;width:100%;border:none;background:#fff}
 </style>
 </head>
 <body>
@@ -132,15 +138,34 @@
     <div class="gutter-h" id="gutterH"></div>
 
     <!-- ===== 오른쪽 아래: 고시문 ===== -->
-    <section class="panel" id="noticePanel">
+    <section class="panel mode-eum" id="noticePanel">
       <div class="panel-head">
         <h2>📄 고시문</h2>
-        <label class="btn">파일 추가<input type="file" id="noticeFile" accept=".pdf,.png,.jpg,.jpeg,.gif,.txt,.hwp,.hwpx" multiple></label>
-        <span class="hint">PDF · 이미지 · TXT (끌어다 놓기 가능)</span>
+        <div class="seg"><button id="tabEum" class="on">토지이음 고시</button><button id="tabMine">내 파일</button></div>
+        <form id="eumForm" class="eum-only eum-form" method="post" target="eumFrame" accept-charset="EUC-KR"
+              action="https://www.eum.go.kr/web/gs/gv/gvGosiList.jsp#listSize">
+          <input type="hidden" name="selSggCd" value="41630">
+          <input type="hidden" name="listSize" value="50">
+          <input type="hidden" name="gosino" id="eumNo" value="">
+          <select name="gosichrg" id="eumOrg" title="고시기관">
+            <option value="">전체 (양주시 지역)</option>
+            <option value="국토교통부">국토교통부</option>
+            <option value="경기도">경기도·양주시</option>
+            <option value="양주시">양주시</option>
+          </select>
+          <input type="text" name="zonenm" id="eumQ" placeholder="고시 제목 검색" style="width:130px">
+          <button type="submit">검색</button>
+          <button type="button" class="kw" data-q="공원">공원</button>
+          <button type="button" class="kw" data-q="녹지">녹지</button>
+          <button type="button" id="eumHome" title="양주시 전체 고시 목록">⌂</button>
+        </form>
+        <label class="btn mine-only">파일 추가<input type="file" id="noticeFile" accept=".pdf,.png,.jpg,.jpeg,.gif,.txt,.hwp,.hwpx" multiple></label>
+        <span class="hint mine-only">PDF · 이미지 · TXT (끌어다 놓기 가능)</span>
         <span class="grow"></span>
         <button id="openNew" title="새 창에서 열기">↗ 새 창</button>
       </div>
-      <div class="notice-body">
+      <iframe name="eumFrame" id="eumFrame" class="eum-only" title="토지이음 고시정보"></iframe>
+      <div class="notice-body mine-only">
         <div class="notice-list" id="noticeList"></div>
         <div class="notice-view" id="noticeView"></div>
       </div>
@@ -271,6 +296,7 @@ function selectRow(r, zoom){
   gridWrap.querySelectorAll('tr.sel').forEach(x=>x.classList.remove('sel'));
   const tr = gridWrap.querySelector(`tr[data-r="${r}"]`); if(tr) tr.classList.add('sel');
   highlightFeature(r, zoom);
+  openGosiForRow(r);
 }
 
 document.getElementById('search').addEventListener('input', renderGrid);
@@ -421,6 +447,7 @@ const notices = [];   // {name, type, url, text}
 let activeNotice = -1;
 
 function addNoticeFiles(files){
+  setMode('mine');
   [...files].forEach(f=>{
     const ext = f.name.split('.').pop().toLowerCase();
     const n = {name:f.name, ext, url:URL.createObjectURL(f)};
@@ -452,7 +479,51 @@ function showNotice(i){
   else v.innerHTML = `<div class="empty">${esc(n.name)}<br>HWP/HWPX는 브라우저에서 바로 볼 수 없습니다.<br>PDF로 변환해 올려주세요.</div>`;
 }
 document.getElementById('noticeFile').onchange = e=>{ addNoticeFiles(e.target.files); e.target.value=''; };
-document.getElementById('openNew').onclick = ()=>{ const n=notices[activeNotice]; if(n) window.open(n.url,'_blank'); };
+document.getElementById('openNew').onclick = ()=>{
+  if(mode==='eum'){ eumSubmit('_blank'); return; }
+  const n=notices[activeNotice]; if(n) window.open(n.url,'_blank');
+};
+
+/* ---------- 토지이음 고시 (토지이음 화면을 그대로 연결, 내려받지 않음) ----------
+   양주시 지역(시군구 41630)으로 거른 고시 목록: 양주시·경기도·국토교통부 고시가 모두 나온다.
+   검색어는 토지이음과 같은 EUC-KR로 보내야 해서 form(accept-charset)으로 제출한다. */
+let mode = 'eum';
+const eumForm = document.getElementById('eumForm');
+function eumSubmit(target){
+  eumForm.target = target || 'eumFrame';
+  eumForm.submit();
+  eumForm.target = 'eumFrame';
+}
+function eumSearch({q='', org='', no=''}={}){
+  document.getElementById('eumQ').value = q;
+  document.getElementById('eumOrg').value = org;
+  document.getElementById('eumNo').value = no;
+  setMode('eum'); eumSubmit();
+}
+eumForm.addEventListener('submit', ()=>{ document.getElementById('eumNo').value=''; });
+document.getElementById('eumHome').onclick = ()=> eumSearch();
+document.querySelectorAll('.eum-form .kw').forEach(b=> b.onclick = ()=> eumSearch({q:b.dataset.q, org:document.getElementById('eumOrg').value}));
+document.getElementById('eumOrg').onchange = ()=> eumSearch({q:document.getElementById('eumQ').value, org:document.getElementById('eumOrg').value});
+
+function setMode(m){
+  mode = m;
+  np.classList.remove('mode-eum','mode-mine'); np.classList.add('mode-'+m);
+  document.getElementById('tabEum').classList.toggle('on', m==='eum');
+  document.getElementById('tabMine').classList.toggle('on', m==='mine');
+}
+document.getElementById('tabEum').onclick = ()=> setMode('eum');
+document.getElementById('tabMine').onclick = ()=> setMode('mine');
+
+// 엑셀 행에 고시번호(예: 양주시 고시 제2024-264호)가 있으면 토지이음에서 그 번호로 찾기
+function openGosiForRow(r){
+  const rows = cur()?.rows; if(!rows || r<=0) return;
+  rows[0].forEach((h,c)=>{
+    if(!/고시/.test(String(h))) return;
+    const m = String(rows[r]?.[c] ?? '').match(/(\d{4})\s*-\s*(\d+)/);
+    if(m && !openGosiForRow.done){ openGosiForRow.done = true; eumSearch({no:`${m[1]}-${m[2]}`}); }
+  });
+  openGosiForRow.done = false;
+}
 const np = document.getElementById('noticePanel');
 np.addEventListener('dragover', e=>{ e.preventDefault(); np.classList.add('drop-on'); });
 np.addEventListener('dragleave', e=>{ if(!np.contains(e.relatedTarget)) np.classList.remove('drop-on'); });
@@ -483,6 +554,7 @@ dragger(document.getElementById('gutterH'), ev=>{
 /* ---------- 초기화 ---------- */
 state.sheets = sampleData();
 renderTabs(); renderGrid(); syncMapPoints(); setBase(); showNotice(-1);
+eumSubmit();
 window.addEventListener('beforeunload', e=>{ if(document.getElementById('stDirty').textContent.startsWith('●')){ e.preventDefault(); e.returnValue=''; } });
 </script>
 </body>
