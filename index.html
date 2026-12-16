@@ -96,12 +96,24 @@
   #eumFrame,#parkFrame{flex:1;min-height:0;width:100%;border:none;background:#fff}
   .park-bar{flex:none;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fbfcfa}
   .park-bar .pk-name{font-weight:700}
+  .sw{display:inline-block;width:12px;height:10px;border:2px solid;vertical-align:-1px;margin-right:3px}
   .park-bar .pk-loc{color:var(--muted)}
   .park-bar .pk-sep{width:1px;height:16px;background:var(--line);margin:0 2px}
   .park-bar .chip{border:1px solid #e0b4ae;color:#a4342a;background:#fff;border-radius:12px;padding:2px 9px;font-size:12px}
   .park-bar .chip:hover{background:#fdf0ee}
   .park-bar .chip.on{background:#a4342a;color:#fff;border-color:#a4342a}
   .park-bar .pk-msg{color:var(--muted);font-size:12px}
+  .gosi-tbl{flex:none;max-height:42%;overflow:auto;border-bottom:1px solid var(--line);background:#fff}
+  .gosi-tbl table{border-collapse:collapse;width:100%;font-size:12.5px}
+  .gosi-tbl th,.gosi-tbl td{border:1px solid #e3e7e2;padding:4px 8px;text-align:left;white-space:nowrap}
+  .gosi-tbl thead th{background:#f3f6f2;font-weight:600;position:sticky;top:0;z-index:1}
+  .gosi-tbl thead tr:nth-child(2) th{top:25px}
+  .gosi-tbl td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .gosi-tbl a.gno{color:#1d5fb4;cursor:pointer;text-decoration:underline}
+  .gosi-tbl tr.on td{background:#fff6e5}
+  .gosi-tbl .muted{color:var(--muted);font-size:11.5px}
+  .gosi-tbl .src{color:var(--muted);font-size:11px}
+  .gosi-tbl .empty{padding:14px;color:var(--muted);font-size:12.5px}
   .park-empty{flex:1;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
@@ -143,11 +155,11 @@
         <select id="baseLayer">
           <option value="Base">일반지도</option>
           <option value="Satellite">영상지도</option>
-          <option value="Hybrid">영상+지명</option>
+          <option value="Hybrid" selected>영상+지명</option>
           <option value="gray">회색지도</option>
           <option value="midnight">야간지도</option>
         </select>
-        <label class="hint"><input type="checkbox" id="showBnd" checked> 경계</label>
+        <label class="hint" title="Dropbox의 공원·녹지 현황도 SHP"><input type="checkbox" id="showBnd" checked> <span class="sw" style="border-color:#2f7d4f;background:rgba(47,125,79,.25)"></span>SHP 경계</label><label class="hint" title="브이월드 도시계획(공간시설) 중 공원·녹지 — 도시계획 결정 경계"><input type="checkbox" id="showVw" checked> <span class="sw" style="border-color:#f08c00;border-style:dashed;background:rgba(240,140,0,.2)"></span>브이월드 도시계획 <span id="vwCount" class="hint"></span></label>
         <span class="grow"></span>
         <input type="password" id="vkey" placeholder="브이월드 API 키" style="width:170px">
         <button id="applyKey">적용</button>
@@ -186,6 +198,7 @@
         <button id="openNew" title="새 창에서 열기">↗ 새 창</button>
       </div>
       <div class="park-bar m-park" id="parkBar"></div>
+      <div class="gosi-tbl m-park" id="gosiTbl"></div>
       <iframe name="parkFrame" id="parkFrame" class="m-park" title="선택 공원 도시계획 열람·고시문"></iframe>
       <iframe name="eumFrame" id="eumFrame" class="m-eum" title="토지이음 고시정보"></iframe>
       <div class="notice-body m-mine">
@@ -378,7 +391,9 @@ function renderGrid(){
   h += '<thead><tr><th class="rn"></th>';
   for(let c=0;c<w;c++) h += `<th>${colName(c)}</th>`;
   h += '</tr></thead><tbody>';
+  const hideRows = s.ws && keepTop===7 ? new Set([0,1,4,5,6]) : null;
   rows.forEach((r,ri)=>{
+    if(hideRows && hideRows.has(ri)) return;   // 화면에서만 숨김 (엑셀 파일에는 남음)
     if(q && ri>=keepTop && !r.some(v=>String(v).toLowerCase().includes(q))) return;
     h += `<tr data-r="${ri}" class="${ri<keepTop?'hdr':''} ${ri===state.selRow?'sel':''}"><th class="rn">${ri+1}</th>`;
     for(let c=0;c<w;c++){
@@ -801,13 +816,59 @@ const bndLayer = new ol.layer.Vector({
     : ST[f.get('kind')] || ST.park
 });
 const bndIdx = new Map();   // 공원명(공백 무시) → [경계]
+// 브이월드 도시계획(공간시설 LT_C_UPISUQ153) 중 공원·녹지: 주황 점선, 고르면 진한 주황
+const vwStyle = new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(240,140,0,.95)', width:1.6, lineDash:[6,4]}), fill:new ol.style.Fill({color:'rgba(240,140,0,.07)'})});
+const vwSrc = new ol.source.Vector();
+const vwLayer = new ol.layer.Vector({
+  source: vwSrc, zIndex: 6,
+  style: f => f.get('sel')
+    ? new ol.style.Style({ stroke:new ol.style.Stroke({color:'#e8590c', width:3.5}), fill:new ol.style.Fill({color:'rgba(232,89,12,.22)'}),
+        text:new ol.style.Text({text:(f.get('dgm_nm')||'') + ' (브이월드)', font:'700 12px Malgun Gothic,sans-serif', offsetY:16, fill:new ol.style.Fill({color:'#a33b00'}), stroke:new ol.style.Stroke({color:'#fff', width:3}), overflow:true}) })
+    : vwStyle
+});
 const map = new ol.Map({
   target: 'map',
-  layers: [baseLayer, bndLayer, pointLayer],
+  layers: [baseLayer, bndLayer, vwLayer, pointLayer],
   view: new ol.View({center: YANGJU, zoom: 12, maxZoom: 19}),
   controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine()])
 });
 $('showBnd').onchange = e => bndLayer.setVisible(e.target.checked);
+$('showVw').onchange = e => vwLayer.setVisible(e.target.checked);
+
+// 양주시 영역을 3×3으로 나눠 브이월드 데이터 API(GetFeature)로 받음. 도형·속성은 브이월드 원본 그대로.
+let vwLoading = null;
+async function loadVworldParks(){
+  if(!vkey) return;
+  if(vwLoading) return vwLoading;
+  vwLoading = (async ()=>{
+    $('vwCount').textContent = '(불러오는 중…)';
+    const [x0,y0,x1,y1] = [126.86, 37.68, 127.17, 37.96], n = 3, seen = new Set(), feats = [];
+    let err = '';
+    for(let i=0;i<n;i++) for(let j=0;j<n;j++){
+      const bx = [x0+(x1-x0)*i/n, y0+(y1-y0)*j/n, x0+(x1-x0)*(i+1)/n, y0+(y1-y0)*(j+1)/n].map(v=>v.toFixed(5));
+      for(let page=1; page<=10; page++){
+        const u = 'https://api.vworld.kr/req/data?' + new URLSearchParams({service:'data', request:'GetFeature', data:'LT_C_UPISUQ153', key:vkey, domain:location.origin,
+          geomFilter:`BOX(${bx.join(',')})`, crs:'EPSG:4326', geometry:'true', attribute:'true', size:'1000', page:String(page), format:'json', errorformat:'json'});
+        let d; try{ d = await jsonp(u, 20000); }catch(e){ err = e.message; break; }
+        const r = d && d.response;
+        if(!r || r.status==='NOT_FOUND') break;
+        if(r.status!=='OK'){ err = (r.error && (r.error.text||r.error.code)) || r.status; break; }
+        const fc = r.result && r.result.featureCollection;
+        new ol.format.GeoJSON().readFeatures(fc, {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'}).forEach(f=>{
+          const id = f.get('present_sn') || f.getId(); if(seen.has(id)) return; seen.add(id);
+          if(!/공원|녹지/.test(f.get('lcl_nam')||'')) return;
+          if(f.get('signgu_se') && String(f.get('signgu_se'))!=='41630') return;
+          f.set('kind','vw'); f.set('name', f.get('dgm_nm')); feats.push(f);
+        });
+        if(!r.page || +r.page.current >= +r.page.total) break;
+      }
+    }
+    vwSrc.clear(); vwSrc.addFeatures(feats);
+    $('vwCount').textContent = feats.length ? `(${feats.length})` : (err ? '(⚠ '+err+')' : '(0)');
+    if(state.selRow>=0) highlightFeature(state.selRow, false);
+  })().finally(()=>{ vwLoading = null; });
+  return vwLoading;
+}
 
 function setBase(){
   const type = $('baseLayer').value;
@@ -836,7 +897,7 @@ $('baseLayer').onchange = ()=>{ clearHybrid(); setBase(); };
 $('applyKey').onclick = ()=>{
   vkey = $('vkey').value.trim();
   vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
-  clearHybrid(); setBase();
+  clearHybrid(); setBase(); vwSrc.clear(); loadVworldParks();
 };
 $('homeBtn').onclick = ()=> map.getView().animate({center:YANGJU, zoom:12, duration:500});
 
@@ -888,8 +949,28 @@ function syncMapPoints(){
     pointSrc.addFeature(f);
   });
 }
-let selBnd = [];
-function clearBndSel(){ selBnd.forEach(f=>f.set('sel',false)); selBnd = []; }
+let selBnd = [], selVw = [];
+function clearBndSel(){ selBnd.forEach(f=>f.set('sel',false)); selBnd = []; selVw.forEach(f=>f.set('sel',false)); selVw = []; }
+function vwAt(coord){ return coord ? vwSrc.getFeaturesAtCoordinate(coord) : []; }
+function interiorCoord(f){
+  const g = f && f.getGeometry(); if(!g) return null;
+  if(g.getType()==='Polygon') return g.getInteriorPoint().getCoordinates();
+  if(g.getType()==='MultiPolygon') return g.getInteriorPoints().getCoordinates()[0];
+  return null;
+}
+// 필지 위치(브이월드 주소 검색 좌표)로 브이월드 도형 고르기 — SHP 이름이 달라 경계를 못 찾을 때
+function selectVwAt(lonlat, zoom){
+  if(!lonlat) return;
+  const c = ol.proj.fromLonLat(lonlat);
+  const hit = vwAt(c);
+  if(!hit.length) return;
+  selVw.forEach(f=>f.set('sel',false));
+  selVw = hit; selVw.forEach(f=>f.set('sel',true));
+  if(zoom && !selBnd.length){
+    const ext = ol.extent.createEmpty(); selVw.forEach(f=>ol.extent.extend(ext, f.getGeometry().getExtent()));
+    map.getView().fit(ext, {padding:[50,50,50,50], maxZoom:17, duration:450});
+  }
+}
 function boundariesForRow(r){ return bndIdx.get(nm(rowName(cur(), r))) || []; }
 function highlightFeature(r, zoom){
   let hit = null;
@@ -897,16 +978,29 @@ function highlightFeature(r, zoom){
   clearBndSel();
   selBnd = boundariesForRow(r);
   selBnd.forEach(f=>f.set('sel',true));
+  // 같은 자리의 브이월드 도형도 함께 표시 (SHP 경계 안쪽 점 기준, 없으면 필지 좌표)
+  const seen = new Set();
+  selBnd.forEach(f=> vwAt(interiorCoord(f)).forEach(v=>{ if(!seen.has(v)){ seen.add(v); selVw.push(v); v.set('sel',true); } }));
+  if(!selBnd.length && park.lonlat && park.row===r) selectVwAt(park.lonlat, false);
   if(!zoom) return;
   if(selBnd.length){
     const ext = ol.extent.createEmpty(); selBnd.forEach(f=>ol.extent.extend(ext, f.getGeometry().getExtent()));
+    map.getView().fit(ext, {padding:[50,50,50,50], maxZoom:17, duration:450});
+  } else if(selVw.length){
+    const ext = ol.extent.createEmpty(); selVw.forEach(f=>ol.extent.extend(ext, f.getGeometry().getExtent()));
     map.getView().fit(ext, {padding:[50,50,50,50], maxZoom:17, duration:450});
   } else if(hit) map.getView().animate({center:hit.getGeometry().getCoordinates(), zoom:Math.max(map.getView().getZoom(),15), duration:400});
 }
 // 지도 클릭 → 엑셀 행 선택 (지금 시트에 없으면 다른 시트에서 찾음)
 map.on('singleclick', e=>{
-  const f = map.forEachFeatureAtPixel(e.pixel, f=>f);
-  if(!f) return;
+  const all = map.getFeaturesAtPixel(e.pixel) || [];
+  let f = all.find(x=>x.get('kind')!=='vw') || null;
+  if(!f){
+    const v = all.find(x=>x.get('kind')==='vw'); if(!v) return;
+    // 브이월드 도형만 있는 자리: 표에서 위치로 못 찾으므로 정보만 보여줌
+    alert(`브이월드 도시계획(공간시설)\n\n라벨: ${v.get('dgm_nm')||'-'}\n분류: ${[v.get('lcl_nam'),v.get('mls_nam'),v.get('atr_nam')].filter(Boolean).join(' › ')}\n도형 면적: ${v.get('dgm_ar') ? Number(v.get('dgm_ar')).toLocaleString()+'㎡' : '-'}\n집행상태: ${v.get('exc_nam')||'-'}\n조서관리코드: ${v.get('wtnnc_sn')||'-'}`);
+    return;
+  }
   let si = state.active, r = f.get('row');
   if(r==null){
     const name = f.get('name'); if(!name) return;
@@ -937,7 +1031,10 @@ $('tabPark').onclick = ()=> { setMode('park'); if(!park.name) renderParkBar(); }
    - 고시 PDF: 표의 그 행에 적힌 고시번호마다 버튼. 누르면 토지이음에서 그 고시문 PDF를 바로 받아 보여줌.
      (토지이음 고시 목록·상세·첨부 다운로드는 모든 사이트에 공개된 기능) */
 const EUM = 'https://www.eum.go.kr/web';
-const park = { name:'', loc:'', gosi:[], pnu:null, addr:'', msg:'', view:'', seq:0 };
+const park = { name:'', loc:'', gosi:[], pnu:null, addr:'', msg:'', view:'', seq:0, ext:new Map() };
+// 고시 하나의 키: 기관(양주시·경기도·국토교통부) + 번호
+const normOrg = o => /국토/.test(o) ? '국토교통부' : /양주/.test(o) ? '양주시' : /경기/.test(o) ? '경기도' : String(o||'').trim();
+const gk = g => normOrg(g.org) + ' ' + g.no;
 const decEuc = buf => new TextDecoder('euc-kr').decode(buf);
 let eucMap = null;
 function eucEncode(s){
@@ -968,7 +1065,7 @@ function extractGosi(row){
     const raw = m[1].replace(/\s+/g,'');
     const org = /국토교통부/.test(raw) ? '국토교통부' : /양주시/.test(raw) ? '양주시' : '경기도';
     const no = `${m[2]}-${m[3]}`, k = org+no;
-    if(!seen.has(k)){ seen.add(k); out.push({org, no}); }
+    if(!seen.has(k)){ seen.add(k); out.push({org, no, src:'비교표'}); }
   }
   return out;
 }
@@ -978,10 +1075,10 @@ function parseJibun(loc){
 }
 async function pnuByAddress(q){
   const u = 'https://api.vworld.kr/req/search?' + new URLSearchParams({service:'search', request:'search', version:'2.0',
-    size:'1', page:'1', query:q, type:'address', category:'parcel', format:'json', errorformat:'json', key:vkey});
+    size:'1', page:'1', query:q, type:'address', category:'parcel', crs:'EPSG:4326', format:'json', errorformat:'json', key:vkey});
   const d = await jsonp(u);
   const it = d && d.response && d.response.result && d.response.result.items && d.response.result.items[0];
-  return it && /^\d{19}$/.test(it.id) ? {pnu:it.id, addr:(it.address && it.address.parcel) || q} : null;
+  return it && /^\d{19}$/.test(it.id) ? {pnu:it.id, addr:(it.address && it.address.parcel) || q, lonlat: it.point ? [+it.point.x, +it.point.y] : null} : null;
 }
 async function pnuByPoint(lonlat){
   const u = 'https://api.vworld.kr/req/data?' + new URLSearchParams({service:'data', request:'GetFeature', data:'LP_PA_CBND_BUBUN', key:vkey,
@@ -989,7 +1086,7 @@ async function pnuByPoint(lonlat){
     domain: location.origin});
   const d = await jsonp(u);
   const f = d && d.response && d.response.result && d.response.result.featureCollection && d.response.result.featureCollection.features[0];
-  return f && f.properties && f.properties.pnu ? {pnu:f.properties.pnu, addr:f.properties.addr || ''} : null;
+  return f && f.properties && f.properties.pnu ? {pnu:f.properties.pnu, addr:f.properties.addr || '', lonlat} : null;
 }
 function interiorLonLat(feats){
   const g = feats[0] && feats[0].getGeometry(); if(!g) return null;
@@ -1001,9 +1098,9 @@ function interiorLonLat(feats){
 
 async function showPark(r){
   const s = cur(), seq = ++park.seq;
-  Object.assign(park, { name: rowName(s,r), loc: s.hdr.loc>=0 ? String(s.rows[r][s.hdr.loc]??'') : '', gosi: extractGosi(s.rows[r]),
-                        pnu:null, addr:'', view:'', msg:'' });
-  setMode('park');
+  Object.assign(park, { name: rowName(s,r), loc: s.hdr.loc>=0 ? String(s.rows[r][s.hdr.loc]??'') : '', gosi: sortGosi(extractGosi(s.rows[r])),
+                        pnu:null, addr:'', view:'', msg:'', lonlat:null, row:r });
+  setMode('park'); renderGosiTable(); extractAll();
   if(vkey && autoUpis()) prepUpisWin();   // await 전에 열어야 팝업 차단에 안 걸림
   if(!vkey){ park.msg = '브이월드 키를 지도 칸에 넣으면 이 공원의 토지이음 「도시계획 열람」이 자동으로 뜹니다'; renderParkBar(); blankPark(); return; }
   park.msg = '필지 찾는 중…'; renderParkBar(); blankPark('토지이음 도시계획 열람을 여는 중…');
@@ -1013,12 +1110,13 @@ async function showPark(r){
     if(!hit){ const ll = interiorLonLat(boundariesForRow(r)); if(ll) hit = await pnuByPoint(ll).catch(()=>null); }
     if(seq !== park.seq) return;
     if(!hit){ park.msg = '필지번호를 찾지 못했습니다 (위치 표기 확인)'; renderParkBar(); blankPark(); upisWinMsg(park.msg); return; }
-    park.pnu = hit.pnu; park.addr = hit.addr; park.msg = '';
+    park.pnu = hit.pnu; park.addr = hit.addr; park.msg = ''; park.lonlat = hit.lonlat;
+    if(!boundariesForRow(r).length) selectVwAt(hit.lonlat, true);
     if(autoUpis()) openUpis(); else { renderParkBar(); blankPark(); }
   }catch(e){ if(seq===park.seq){ park.msg = '필지 찾기 실패: '+e.message; renderParkBar(); blankPark(); upisWinMsg(park.msg); } }
 }
 function blankPark(text){
-  $('parkFrame').srcdoc = `<div style="font:13px 'Malgun Gothic',sans-serif;color:#6b776e;padding:40px;text-align:center;line-height:1.8">${esc(text || (park.name ? (park.pnu ? '토지이음 「도시계획 열람」은 옆 창에 열립니다 (토지이음이 다른 사이트 안에 표시되는 것을 막고 있어서).\n고시이력의 📕PDF는 그 창에서 누르세요.\n\n위의 📕 고시 버튼을 누르면 고시문 PDF가 여기에 열립니다.' : '위의 📕 고시 버튼을 누르면 고시문 PDF가 여기에 열립니다.') : '왼쪽 표에서 공원을 고르세요.')).replace(/\n/g,'<br>')}</div>`;
+  $('parkFrame').srcdoc = `<div style="font:13px 'Malgun Gothic',sans-serif;color:#6b776e;padding:40px;text-align:center;line-height:1.8">${esc(text || (park.name ? (park.pnu ? '위 표의 고시번호를 누르면 고시문 PDF가 여기에 열립니다.\n\n토지이음 「도시계획 열람」은 옆 창에 열립니다 (토지이음이 다른 사이트 안에 표시되는 것을 막고 있어서).' : '위 표의 고시번호를 누르면 고시문 PDF가 여기에 열립니다.') : '왼쪽 표에서 공원을 고르세요.')).replace(/\n/g,'<br>')}</div>`;
 }
 function upisUrl(){ return `${EUM}/cp/cv/cvUpisDet.jsp?pnu=${park.pnu}`; }
 // 토지이음 도시계획 열람은 X-Frame-Options: SAMEORIGIN → 대시보드 안에 넣을 수 없어 옆 창으로 연다
@@ -1048,14 +1146,10 @@ function openUpis(fromClick){
 }
 function renderParkBar(){
   const b = $('parkBar');
-  if(!park.name){ b.innerHTML = '<span class="pk-msg">왼쪽 표에서 공원·녹지를 고르면, 그 필지의 토지이음 도시계획 열람과 고시문이 여기에 뜹니다.</span>'; blankPark(); return; }
+  if(!park.name){ b.innerHTML = '<span class="pk-msg">왼쪽 표에서 공원·녹지를 고르면, 그 공원의 고시 목록(고시번호·공원명·면적)과 고시문이 여기에 뜹니다.</span>'; renderGosiTable(); blankPark(); return; }
   let h = `<span class="pk-name">${esc(park.name)}</span><span class="pk-loc">${esc(park.addr || park.loc)}</span>`;
   if(park.pnu) h += `<button class="chip${park.view==='upis'?' on':''}" data-act="upis" title="토지이음 도시계획 열람(옆 창): 관련 고시 정보 → 고시별 조서정보 → 고시이력">🗺 도시계획 열람 ↗</button>`;
   h += `<label class="pk-msg" title="공원을 고를 때마다 옆 창의 토지이음 도시계획 열람을 그 필지로 바꿉니다"><input type="checkbox" data-act="auto"${autoUpis()?' checked':''}> 자동으로 열기</label>`;
-  if(park.gosi.length){
-    h += '<span class="pk-sep"></span><span class="pk-msg">이 행의 고시</span>';
-    park.gosi.forEach((g,i)=> h += `<button class="chip${park.view==='g'+i?' on':''}" data-act="g${i}" title="고시문 PDF 바로 보기">📕 ${esc(g.org)} ${esc(g.no)}</button>`);
-  }
   if(park.msg) h += `<span class="pk-msg">${esc(park.msg)}</span>`;
   b.innerHTML = h;
 }
@@ -1064,7 +1158,10 @@ $('parkBar').addEventListener('click', e=>{
   const act = a.dataset.act;
   if(act==='auto'){ localStorage.setItem('auto_upis', a.checked ? '1' : '0'); return; }
   if(act==='upis') openUpis(true);
-  else if(act[0]==='g') openGosiPdf(park.gosi[+act.slice(1)], act);
+});
+$('gosiTbl').addEventListener('click', e=>{
+  const a = e.target.closest('a.gno'); if(!a) return;
+  const g = park.gosi.find(x=>gk(x)===a.dataset.k); if(g) openGosiPdf(g);
 });
 
 const ORG_MATCH = { 양주시: t=>/양주시/.test(t), 국토교통부: t=>/국토교통부/.test(t), 경기도: t=>/^경기도(제\s*\d\s*청)?\s*고시/.test(t.replace(/\s+/g,'')) };
@@ -1079,33 +1176,181 @@ async function findGosiSeq(g){
   }
   return null;
 }
-const pdfCache = new Map();
-async function openGosiPdf(g, act){
-  park.view = act; park.msg = `${g.org} ${g.no} 고시문 불러오는 중…`; renderParkBar();
+// 고시 상세 화면 → seq·첨부 목록. 토지이음 고시이력에서 온 것(org_cd 있음)은 기관코드·번호로 바로 연다
+async function gosiDet(g){
+  let html, seq;
+  if(g.org_cd){
+    const [y,n] = g.no.split('-');
+    html = decEuc(await (await fetch(`${EUM}/gs/gv/gvGosiDet.jsp?seq=&gosi_no_chrg=${encodeURIComponent(g.org_cd)}&gosi_no_year=${y}&gosi_no_no=${n}`)).arrayBuffer());
+    seq = (html.match(/name="seq"[^>]*value="(\d+)"/)||[])[1];
+  }
+  if(!seq){
+    seq = await findGosiSeq({org:normOrg(g.org), no:g.no});
+    if(!seq) throw new Error('토지이음에서 이 고시를 찾지 못했습니다');
+    html = decEuc(await (await fetch(`${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`)).arrayBuffer());
+  }
+  const files = [...html.matchAll(/download\('\/web\/FileDownload\.do',\s*'([^']+)'\)/g)].map(m=>m[1]);
+  return {seq, files};
+}
+const pdfCache = new Map();   // gk → Promise<{url, buf|null}>
+function getGosiPdf(g){
+  const k = gk(g);
+  if(!pdfCache.has(k)) pdfCache.set(k, (async ()=>{
+    const {seq, files} = await gosiDet(g);
+    const pdfs = files.filter(f=>/\.pdf$/i.test(f)), num = new RegExp(g.no.replace('-','\\s*[-–]\\s*')+'(?!\\d)');
+    const file = pdfs.find(f=>/고시문/.test(f.split('/').pop())) || pdfs.find(f=>num.test(f.split('/').pop())) || pdfs[0];
+    if(!file) return {url:`${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`, buf:null};   // PDF 없음 → 상세 화면
+    const res = await fetch(`${EUM}/FileDownload.do`, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`file=${eucEncode(file)}&gosi=Y&seq=${seq}`});
+    const buf = await res.arrayBuffer();
+    if(!res.ok || String.fromCharCode(...new Uint8Array(buf.slice(0,5)))!=='%PDF-') throw new Error('PDF를 받지 못했습니다');
+    return {url: URL.createObjectURL(new Blob([buf], {type:'application/pdf'})), buf};
+  })().catch(e=>{ pdfCache.delete(k); throw e; }));
+  return pdfCache.get(k);
+}
+async function openGosiPdf(g){
+  park.view = gk(g); park.msg = `${gk(g)} 고시문 불러오는 중…`; renderParkBar(); renderGosiTable();
   const seq0 = park.seq;
   try{
-    let url = pdfCache.get(g.org+g.no);
-    if(!url){
-      const seq = await findGosiSeq(g);
-      if(!seq) throw new Error('토지이음에서 이 고시를 찾지 못했습니다');
-      const html = decEuc(await (await fetch(`${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`)).arrayBuffer());
-      const files = [...html.matchAll(/download\('\/web\/FileDownload\.do',\s*'([^']+)'\)/g)].map(m=>m[1]);
-      const pdfs = files.filter(f=>/\.pdf$/i.test(f)), num = new RegExp(g.no.replace('-','\\s*-\\s*')+'(?!\\d)');
-      const file = pdfs.find(f=>/고시문/.test(f.split('/').pop())) || pdfs.find(f=>num.test(f.split('/').pop())) || pdfs[0];
-      if(!file){ url = `${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`; }   // PDF 없음 → 상세 화면
-      else {
-        const res = await fetch(`${EUM}/FileDownload.do`, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`file=${eucEncode(file)}&gosi=Y&seq=${seq}`});
-        const buf = await res.arrayBuffer();
-        if(!res.ok || String.fromCharCode(...new Uint8Array(buf.slice(0,5)))!=='%PDF-') throw new Error('PDF를 받지 못했습니다');
-        url = URL.createObjectURL(new Blob([buf], {type:'application/pdf'}));
-      }
-      pdfCache.set(g.org+g.no, url);
-    }
+    const {url} = await getGosiPdf(g);
     if(seq0 !== park.seq) return;
     park.msg = ''; renderParkBar();
     $('parkFrame').removeAttribute('srcdoc'); $('parkFrame').src = url;
-  }catch(e){ if(seq0===park.seq){ park.msg = `${g.org} ${g.no}: ${e.message}`; renderParkBar(); } }
+  }catch(e){ if(seq0===park.seq){ park.msg = `${gk(g)}: ${e.message}`; renderParkBar(); } }
 }
+
+/* ---------- 고시 표: 고시번호 · 공원명 · 면적(기정·변경·변경후) ----------
+   면적은 고시문 PDF의 「공원(녹지) 결정(변경) 조서」에서 이 공원 줄을 찾아 원문 그대로 옮긴다.
+   글자가 없는 스캔본이거나 줄을 못 찾으면 비워 두고 사유를 적는다 (값을 만들어 넣지 않음). */
+function sortGosi(list){
+  return list.slice().sort((a,b)=>{ const [ay,an]=a.no.split('-').map(Number), [by,bn]=b.no.split('-').map(Number); return ay-by || an-bn; });
+}
+function renderGosiTable(){
+  const box = $('gosiTbl');
+  if(!park.name){ box.innerHTML = ''; return; }
+  if(!park.gosi.length){
+    box.innerHTML = `<div class="empty">이 행에 적힌 고시번호가 없습니다.${park.pnu ? ' 옆 창의 토지이음 도시계획 열람이 열리면 그 필지의 고시이력이 여기에 채워집니다 (확장 스크립트 필요).' : ''}</div>`;
+    return;
+  }
+  let h = '<table><thead><tr><th rowspan="2">고시번호</th><th rowspan="2">공원명</th><th colspan="3">면적(㎡)</th><th rowspan="2">비고</th></tr>' +
+          '<tr><th>기정</th><th>변경</th><th>변경후</th></tr></thead><tbody>';
+  park.gosi.forEach(g=>{
+    const k = gk(g), x = park.ext.get(k) || {state:'wait'};
+    const r = x.row;
+    const note = x.state==='wait' ? '<span class="muted">조서 읽는 중…</span>'
+      : x.state==='ok' ? `<span class="src" title="${esc(r.raw)}">조서 ${r.page}쪽 · ${esc(r.kind)}</span>`
+      : `<span class="muted">${esc(x.note||'')}</span>`;
+    h += `<tr class="${park.view===k?'on':''}"><td><a class="gno" data-k="${esc(k)}" title="고시문 PDF 보기${g.title?'\n'+esc(g.title):''}">${esc(normOrg(g.org))} ${esc(g.no)}</a>` +
+         `${g.date?` <span class="muted">${esc(g.date)}</span>`:''}</td>` +
+         `<td>${r?esc(r.name):''}</td><td class="num">${r?esc(r.a):''}</td><td class="num">${r?esc(r.b):''}</td><td class="num">${r?esc(r.c):''}</td>` +
+         `<td>${note}<span class="src"> · ${esc(g.src||'')}</span></td></tr>`;
+  });
+  box.innerHTML = h + '</tbody></table>';
+}
+
+let pdfjsReady = null;
+function loadPdfjs(){
+  if(!pdfjsReady) pdfjsReady = new Promise((res, rej)=>{
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload = ()=>{ pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; res(pdfjsLib); };
+    sc.onerror = ()=>{ pdfjsReady = null; rej(new Error('PDF 읽기 도구를 불러오지 못했습니다')); };
+    document.head.appendChild(sc);
+  });
+  return pdfjsReady;
+}
+// PDF → 조서 줄. 표 칸이 두 줄로 접히면 위치로는 한 행이 흩어지므로, PDF에 적힌 순서대로 이어 붙인 뒤
+// 「기정·변경·신설·폐지」(조서의 구분 칸)에서 끊어 한 행씩 만든다
+const pdfLinesCache = new Map();
+async function pdfLines(k, buf){
+  if(pdfLinesCache.has(k)) return pdfLinesCache.get(k);
+  const lib = await loadPdfjs();
+  const doc = await lib.getDocument({data: new Uint8Array(buf.slice(0))}).promise;
+  const out = []; let chars = 0, hangul = 0;
+  for(let p=1; p<=doc.numPages; p++){
+    const tc = await (await doc.getPage(p)).getTextContent();
+    const t = tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
+    chars += t.replace(/\s/g,'').length; hangul += (t.match(/[가-힣]/g)||[]).length;
+    t.split(/(?=(?:^|\s)(?:기정|변경|신설|폐지)\s)/).forEach(seg=>{ seg = seg.trim(); if(seg) out.push({page:p, text:seg.slice(0,400)}); });
+  }
+  out.chars = chars; out.hangul = hangul;
+  pdfLinesCache.set(k, out);
+  return out;
+}
+// 비교표의 공원 → 조서에서 찾을 단서 (지번, 종류+번호)
+const PARK_KIND = /(소공원|어린이공원|근린공원|체육공원|문화공원|역사공원|수변공원|묘지공원|도시농업공원|방재공원|완충녹지|경관녹지|연결녹지|공공공지|광장)/;
+function parkCues(){
+  const nm = String(park.name||'').replace(/\s+/g,'');
+  const km = nm.match(PARK_KIND), num = (nm.replace(PARK_KIND,'').match(/\d+/)||[])[0];
+  const j = String(park.loc||'').match(/([가-힣]+?(?:동|리|가))\s*(산\s*)?(\d+(?:-\d+)?)/);
+  return { kind: km && km[1], num, jibun: j ? (j[1] + (j[2]?'산':'') + j[3]) : null, nm };
+}
+const AREA = String.raw`(?:[\d,]+(?:\.\d+)?|-|－)`;
+const DELTA = String.raw`(?:(?:[증감]\)\s*)?[\d,]+(?:\.\d+)?|\([\d,]+(?:\.\d+)?\)|-|－)`;
+const AREA_RE = new RegExp(String.raw`(${AREA})\s+(${DELTA})\s+(${AREA})(?=\s+(?:\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}\.?|-|－|[가-힣(]|$))`, 'g');
+function findParkRow(lines){
+  const c = parkCues(); let best = null;
+  lines.forEach(L=>{
+    const t = L.text, m0 = t.match(/^(기정|변경|신설|폐지)\s+(.*)$/); if(!m0) return;
+    if(!/공원|녹지|광장|공공공지/.test(t)) return;
+    const flat = t.replace(/\s+/g,'');
+    let score = 0;
+    if(c.jibun && flat.includes(c.jibun)) score += 3;
+    if(c.kind && t.includes(c.kind)){
+      score += 1;
+      if(c.num && new RegExp(String.raw`(^|[^\d-])${c.num}([^\d-]|$)`).test(m0[2].split(c.kind)[0] + ' ' + (m0[2].split(c.kind)[1]||'').slice(0,6))) score += 2;
+    }
+    if(c.nm && c.nm.length>=3 && flat.includes(c.nm.replace(/\(.*$/,''))) score += 2;
+    if(score < 3) return;
+    const ms = [...t.matchAll(AREA_RE)]; if(!ms.length) return;
+    const am = ms[ms.length-1];
+    // 공원명: 구분 다음부터 위치(○○동/리/면/읍) 앞까지, 「공원」「녹지」 같은 시설 대분류 낱말은 뺌
+    const head = m0[2].slice(0, m0[2].search(/[가-힣]+(?:동|리|면|읍)(?:\s|\d|산)/) >= 0 ? m0[2].search(/[가-힣]+(?:동|리|면|읍)(?:\s|\d|산)/) : 30);
+    const name = head.replace(/(^|\s)(공원|녹지)(?=\s|$)/g,' ').replace(/\(\s*/g,'(').replace(/\s*\)/g,')').replace(/\s+/g,' ').trim();
+    const row = {kind:m0[1], name, a:am[1], b:am[2], c:am[3], page:L.page, raw:t, score: score + (m0[1]!=='기정'?0.5:0)};
+    if(!best || row.score > best.score) best = row;
+  });
+  return best;
+}
+async function extractAll(){
+  const seq0 = park.seq;
+  for(const g of park.gosi){
+    const k = gk(g);
+    if(park.ext.has(k) && park.ext.get(k).state!=='wait' && park.ext.get(k).name===park.name) continue;
+    park.ext.set(k, {state:'wait', name:park.name}); if(seq0===park.seq) renderGosiTable();
+    let x;
+    try{
+      const {buf} = await getGosiPdf(g);
+      if(!buf) x = {state:'none', note:'PDF 없음 (상세 화면으로 열림)'};
+      else {
+        const lines = await pdfLines(k, buf);
+        if((lines.chars||0) < 200) x = {state:'none', note:'스캔본이라 글자를 읽을 수 없음 — PDF에서 확인'};
+        else if(lines.hangul < lines.chars*0.2) x = {state:'none', note:'PDF 글자 인코딩이 깨져 읽을 수 없음 — PDF에서 확인'};
+        else { const row = findParkRow(lines); x = row ? {state:'ok', row} : {state:'none', note:'조서에서 이 공원 줄을 찾지 못함 — PDF에서 확인'}; }
+      }
+    }catch(e){ x = {state:'none', note: e.message}; }
+    if(seq0 !== park.seq) return;
+    park.ext.set(k, Object.assign(x, {name:park.name})); renderGosiTable();
+  }
+}
+// 옆 창(토지이음 도시계획 열람)의 확장 스크립트가 보내 주는 고시이력 받기
+const EUM_ORIGINS = ['https://www.eum.go.kr', 'https://eum.go.kr'];
+window.addEventListener('message', e=>{
+  if(!EUM_ORIGINS.includes(e.origin)) return;
+  const d = e.data; if(!d || d.type!=='yangju-eum-ntfc' || !park.pnu || d.pnu!==park.pnu || !Array.isArray(d.items)) return;
+  const parkish = d.items.filter(it=>/공원|녹지|광장|공공공지/.test(it.ucode_nm||''));
+  const use = parkish.length ? parkish : [];
+  const have = new Set(park.gosi.map(gk)); let added = 0;
+  use.forEach(it=> (it.list||[]).forEach(n=>{
+    if(!n || !/^\d{4}-\d+$/.test(n.notice_no||'')) return;
+    const g = {org:n.organ_nm, no:n.notice_no, org_cd:n.org_cd, date:n.notice_date, title:n.title, src:'토지이음 고시이력 · '+(it.ucode_nm||'')};
+    const k = gk(g);
+    if(have.has(k)){ const o = park.gosi.find(x=>gk(x)===k); if(o && !o.org_cd){ o.org_cd = g.org_cd; o.date = g.date; o.title = g.title; o.src += ' · 토지이음'; } return; }
+    have.add(k); park.gosi.push(g); added++;
+  }));
+  park.gosi = sortGosi(park.gosi);
+  renderGosiTable();
+  if(added) extractAll();
+});
 
 /* ---------- 4-2. 토지이음 고시 목록 (토지이음 화면을 그대로 연결, 내려받지 않음) ----------
    양주시 지역(시군구 41630)으로 거른 고시 목록: 양주시·경기도·국토교통부 고시가 모두 나온다.
@@ -1165,7 +1410,7 @@ $('openNew').onclick = ()=>{
   if(mode==='eum'){ eumSubmit('_blank'); return; }
   if(mode==='park'){
     if(park.view==='upis' && park.pnu) window.open(upisUrl(), '_blank');
-    else if(park.view && park.view[0]==='g'){ const u = pdfCache.get(park.gosi[+park.view.slice(1)].org + park.gosi[+park.view.slice(1)].no); if(u) window.open(u,'_blank'); }
+    else if(park.view){ const g = park.gosi.find(x=>gk(x)===park.view); if(g) getGosiPdf(g).then(x=>window.open(x.url,'_blank')).catch(()=>{}); }
     return;
   }
   const n=notices[activeNotice]; if(n) window.open(n.url,'_blank');
@@ -1195,7 +1440,7 @@ dragger($('gutterH'), ev=>{
 
 /* ---------- 초기화 ---------- */
 loadPlain(sampleData(), '양주시_공원녹지기본계획.xlsx');
-setBase(); showNotice(-1); renderParkBar();
+setBase(); showNotice(-1); renderParkBar(); loadVworldParks();
 // (토지이음 고시 목록 탭을 뺐으므로 처음에 불러오지 않음)
 window.addEventListener('beforeunload', e=>{ if(state.pending || (!dbx.path && $('stDirty').textContent.startsWith('●'))){ e.preventDefault(); e.returnValue=''; } });
 (async ()=>{

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토지이음 고시이력 → 고시문 PDF 바로 열기
 // @namespace    https://sunjinup5-dotcom.github.io/yang-dashboard/
-// @version      1.0.0
+// @version      1.1.0
 // @description  토지이음 「도시계획 열람」의 관련 고시 정보 표와 「고시별 조서정보」 고시이력 옆에 📕 PDF 버튼을 붙입니다. 누르면 상세 화면·첨부파일을 거치지 않고 고시문 PDF가 새 탭에서 열립니다.
 // @match        https://www.eum.go.kr/web/cp/cv/cvUpisDet.jsp*
 // @match        https://eum.go.kr/web/cp/cv/cvUpisDet.jsp*
@@ -14,7 +14,8 @@
 /*
   하는 일
   - 토지이음 화면이 직접 하는 일(고시 상세 열기 → 첨부파일 받기)을 버튼 한 번으로 이어서 할 뿐입니다.
-  - 토지이음 자기 사이트 안에서만 동작하고, 다른 곳으로 아무것도 보내지 않습니다.
+  - 토지이음 자기 사이트 안에서만 동작합니다. 단, 이 창을 양주 대시보드가 열었을 때(window.opener)에만
+    화면에 이미 나와 있는 고시이력(고시번호·기관·날짜·제목)을 대시보드 창에 넘겨 줍니다 (공개 정보, 다른 곳으로는 보내지 않음).
   - PDF 고르는 순서: 이름에 「고시문」이 있는 PDF → 고시번호가 들어간 PDF → 첫 번째 PDF.
     PDF가 없으면(HWP만 있는 경우 등) 고시 상세 화면을 새 탭에 엽니다.
 */
@@ -120,7 +121,25 @@
     });
   }
 
-  function run() { decorateGosiLinks(); decorateDetLinks(); }
+  // 대시보드가 연 창이면, 이 필지의 고시이력을 대시보드에 넘겨 고시 표를 채우게 함
+  const DASH = ['https://sunjinup5-dotcom.github.io', 'http://localhost:8080'];
+  let sentSig = '';
+  function sendHistory() {
+    const op = window.opener; if (!op || op.closed) return;
+    const data = window.ntfcByPnuData; if (!data || typeof data !== 'object') return;
+    const pnu = (document.getElementById('pnu') || {}).value || new URLSearchParams(location.search).get('pnu') || '';
+    const items = Object.keys(data).filter(k => /_ntfcList$/.test(k) && Array.isArray(data[k]) && data[k].length)
+      .map(k => ({ wtnnc: k.replace(/_ntfcList$/, ''), ucode_nm: data[k][0].ucode_nm || '',
+        list: data[k].filter(n => n && n.notice_no).map(n => ({ org_cd: n.org_cd, organ_nm: n.organ_nm, notice_no: n.notice_no, notice_date: n.notice_date, title: n.title })) }));
+    if (!items.length) return;
+    const sig = pnu + JSON.stringify(items).length + ':' + items.length;
+    if (sig === sentSig) return;
+    sentSig = sig;
+    DASH.forEach(o => { try { op.postMessage({ type: 'yangju-eum-ntfc', pnu, items }, o); } catch (e) {} });
+  }
+
+  function run() { decorateGosiLinks(); decorateDetLinks(); sendHistory(); }
+  setInterval(sendHistory, 1500);
   new MutationObserver(run).observe(document.body, { childList: true, subtree: true });
   run();
 })();
