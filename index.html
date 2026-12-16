@@ -620,8 +620,17 @@ function dbxErrText(e){
   if(/restricted_content|no_permission|access/.test(b)) return '이 파일에 접근할 권한이 없습니다';
   return (e && e.message || '').slice(0,120);
 }
+// 탐색기와 같은 기준: 파일의 저장 시각(client_modified)을 한국 시간으로, 크기는 KB
+function localTime(iso){
+  const d = new Date(iso); if(isNaN(d)) return '';
+  const p = n => String(n).padStart(2,'0'), h = d.getHours();
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${h<12?'오전':'오후'} ${h%12||12}:${p(d.getMinutes())}`;
+}
+function fileStamp(m){
+  return `저장 ${localTime(m.client_modified || m.server_modified)}` + (m.size!=null ? ` · ${Math.round(m.size/1024).toLocaleString()}KB` : '');
+}
 function chooseFrom(list, head){
-  const msg = head + '\n\n' + list.map((m,i)=>`${i+1}. ${m.path_display}\n    (수정 ${String(m.server_modified).replace('T',' ').slice(0,16)})`).join('\n');
+  const msg = head + '\n\n' + list.map((m,i)=>`${i+1}. ${m.path_display}\n    (${fileStamp(m)})`).join('\n');
   return (prompt(msg, list.length ? '1' : '') || '').trim();
 }
 // 번호·경로(파일 또는 폴더)를 받아 실제로 있는 .xlsx 파일 경로가 될 때까지 다시 묻는다
@@ -691,7 +700,7 @@ async function dbxReloadExcel(path, keep){
   const {buf, meta} = await dbxDownload(path);
   dbx.path = meta.path_display || path; dbx.rev = meta.rev; dbx.name = meta.name;
   await loadExcelJS(buf, meta.name, keep);
-  $('stFile').textContent = '파일: Dropbox · ' + meta.name;
+  $('stFile').textContent = '파일: Dropbox · ' + meta.name + ' (' + fileStamp(meta) + ')';
   setSync(`✓ 최신 (${hhmm()} 불러옴)`, '#2f7d4f');
 }
 function setSync(t, color){ $('stDirty').textContent = t; $('stDirty').style.color = color || '#c06a1f'; }
