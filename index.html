@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>양주시 공원녹지 기본계획 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.2.1/ol.css">
+<script src="https://cdn.jsdelivr.net/npm/ol@v10.2.1/dist/ol.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#f3f5f2; --panel:#ffffff; --line:#d9ded6; --ink:#1f2a22; --muted:#6b776e;
+    --accent:#2f7d4f; --accent-soft:#e5f1e9; --sel:#fff6d6; --danger:#b23b3b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:var(--ink);background:var(--bg)}
+  body{display:flex;flex-direction:column}
+
+  header{height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--accent);color:#fff}
+  header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.2px}
+  header .sub{font-size:12px;opacity:.8}
+  header .spacer{flex:1}
+
+  main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,1fr) 6px minmax(380px,1fr);gap:0;padding:10px}
+  .right{display:grid;grid-template-rows:1fr 6px 1fr;min-height:0}
+  .gutter-v{cursor:col-resize}
+  .gutter-h{cursor:row-resize}
+  .gutter-v:hover,.gutter-h:hover{background:var(--line);border-radius:3px}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+  .panel-head{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .panel-head h2{font-size:14px;margin:0 6px 0 0;font-weight:700}
+  .panel-head .grow{flex:1}
+  .hint{font-size:12px;color:var(--muted)}
+
+  button,.btn,select,input[type=text],input[type=password]{font:inherit;font-size:12.5px}
+  button,.btn{border:1px solid var(--line);background:#fff;border-radius:5px;padding:5px 10px;cursor:pointer;color:var(--ink);white-space:nowrap}
+  button:hover,.btn:hover{background:var(--accent-soft);border-color:#b9d3c1}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#276a43}
+  button.danger{color:var(--danger)}
+  select,input[type=text],input[type=password]{border:1px solid var(--line);border-radius:5px;padding:5px 8px;background:#fff}
+  input[type=file]{display:none}
+
+  /* ---------- 엑셀 ---------- */
+  .sheet-tabs{flex:none;display:flex;gap:2px;padding:0 8px;border-top:1px solid var(--line);background:#fafbf9;overflow-x:auto}
+  .sheet-tabs button{border:none;border-radius:0;border-bottom:2px solid transparent;background:none;padding:7px 12px}
+  .sheet-tabs button.on{border-bottom-color:var(--accent);color:var(--accent);font-weight:700;background:#fff}
+  .grid-wrap{flex:1;overflow:auto;min-height:0}
+  table.grid{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+  .grid th,.grid td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;height:28px;max-width:320px}
+  .grid thead th{position:sticky;top:0;z-index:2;background:#eef2ec;font-weight:600;color:#3b4a40}
+  .grid .rn{position:sticky;left:0;z-index:1;background:#f6f8f5;color:var(--muted);text-align:center;min-width:38px;font-weight:400;font-size:11.5px;cursor:pointer}
+  .grid thead .rn{z-index:3}
+  .grid .cell{display:block;min-width:80px;padding:5px 8px;outline:none;white-space:pre-wrap;word-break:break-all}
+  .grid .cell:focus{box-shadow:inset 0 0 0 2px var(--accent);background:#fff}
+  .grid tr.hdr td{background:#f4f7f2;font-weight:600}
+  .grid tr.sel td{background:var(--sel)}
+  .grid tr.sel .rn{background:#f3e7b5;color:var(--ink)}
+  .grid td.dirty .cell{background:#fff1e6}
+  .status{flex:none;font-size:12px;color:var(--muted);padding:5px 12px;border-top:1px solid var(--line);display:flex;gap:14px}
+  .empty{padding:40px;text-align:center;color:var(--muted);font-size:13px;line-height:1.7}
+
+  /* ---------- 지도 ---------- */
+  #map{flex:1;min-height:0;position:relative}
+  .map-note{position:absolute;left:10px;bottom:10px;z-index:5;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:5px;font-size:12px;padding:5px 9px;color:var(--muted)}
+  .ol-popup{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap}
+
+  /* ---------- 고시문 ---------- */
+  .notice-body{flex:1;min-height:0;display:grid;grid-template-columns:190px 1fr}
+  .notice-list{border-right:1px solid var(--line);overflow:auto;background:#fafbf9}
+  .notice-list .item{padding:8px 10px;border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer;display:flex;gap:6px;align-items:flex-start}
+  .notice-list .item:hover{background:var(--accent-soft)}
+  .notice-list .item.on{background:#fff;border-left:3px solid var(--accent);font-weight:600}
+  .notice-list .item .nm{flex:1;word-break:break-all}
+  .notice-list .item .x{color:var(--muted);border:none;background:none;padding:0 2px}
+  .notice-view{min-width:0;min-height:0;overflow:auto;position:relative}
+  .notice-view iframe,.notice-view embed{width:100%;height:100%;border:none;display:block}
+  .notice-view img{max-width:100%;display:block;margin:0 auto}
+  .notice-view pre{margin:0;padding:14px 18px;white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.75}
+  .drop-on{outline:2px dashed var(--accent);outline-offset:-6px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>양주시 공원녹지 기본계획 대시보드</h1>
+  <span class="sub">Yangju Parks &amp; Green Space Master Plan</span>
+  <span class="spacer"></span>
+</header>
+
+<main id="main">
+  <!-- ===== 왼쪽: 엑셀 ===== -->
+  <section class="panel" id="excelPanel">
+    <div class="panel-head">
+      <h2>📊 계획 데이터</h2>
+      <label class="btn">엑셀 불러오기<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv"></label>
+      <button id="addRow">+ 행</button>
+      <button id="addCol">+ 열</button>
+      <button id="delRow" class="danger">선택 행 삭제</button>
+      <span class="grow"></span>
+      <input type="text" id="search" placeholder="검색" style="width:110px">
+      <button id="download" class="primary">⬇ 엑셀 다운로드</button>
+    </div>
+    <div class="grid-wrap" id="gridWrap"></div>
+    <div class="sheet-tabs" id="sheetTabs"></div>
+    <div class="status"><span id="stFile">파일: (예시 데이터)</span><span id="stSize"></span><span id="stDirty"></span></div>
+  </section>
+
+  <div class="gutter-v" id="gutterV"></div>
+
+  <div class="right" id="right">
+    <!-- ===== 오른쪽 위: 지도 ===== -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>🗺 지도</h2>
+        <select id="baseLayer">
+          <option value="Base">일반지도</option>
+          <option value="Satellite">영상지도</option>
+          <option value="Hybrid">영상+지명</option>
+          <option value="gray">회색지도</option>
+          <option value="midnight">야간지도</option>
+        </select>
+        <span class="grow"></span>
+        <input type="password" id="vkey" placeholder="브이월드 API 키" style="width:170px">
+        <button id="applyKey">적용</button>
+        <button id="homeBtn" title="양주시 전체 보기">⌂ 양주시</button>
+      </div>
+      <div id="map"><div class="map-note" id="mapNote"></div></div>
+    </section>
+
+    <div class="gutter-h" id="gutterH"></div>
+
+    <!-- ===== 오른쪽 아래: 고시문 ===== -->
+    <section class="panel" id="noticePanel">
+      <div class="panel-head">
+        <h2>📄 고시문</h2>
+        <label class="btn">파일 추가<input type="file" id="noticeFile" accept=".pdf,.png,.jpg,.jpeg,.gif,.txt,.hwp,.hwpx" multiple></label>
+        <span class="hint">PDF · 이미지 · TXT (끌어다 놓기 가능)</span>
+        <span class="grow"></span>
+        <button id="openNew" title="새 창에서 열기">↗ 새 창</button>
+      </div>
+      <div class="notice-body">
+        <div class="notice-list" id="noticeList"></div>
+        <div class="notice-view" id="noticeView"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* =====================================================================
+   1. 엑셀 (SheetJS)
+   ===================================================================== */
+const state = {
+  fileName: '양주시_공원녹지기본계획.xlsx',
+  sheets: [],          // [{name, rows: [[...],[...]]}]
+  active: 0,
+  selRow: -1,
+  dirty: new Set(),    // "sheet:r:c"
+};
+
+// 예시 데이터 (실제 자료가 아닌 틀 확인용 샘플)
+function sampleData(){
+  return [
+    { name:'공원현황', rows:[
+      ['번호','구분','공원명','위치','면적(㎡)','조성상태','위도','경도','비고'],
+      [1,'근린공원','(예시) 근린공원 A','양주시 ○○동',25000,'조성','37.7853','127.0457',''],
+      [2,'어린이공원','(예시) 어린이공원 B','양주시 ○○동',1800,'조성','37.8150','127.0700',''],
+      [3,'수변공원','(예시) 수변공원 C','양주시 ○○읍',42000,'미조성','37.7600','127.0200',''],
+      [4,'문화공원','(예시) 문화공원 D','양주시 ○○면',12000,'일부조성','37.8400','127.0100',''],
+    ]},
+    { name:'녹지현황', rows:[
+      ['번호','구분','명칭','위치','면적(㎡)','비고'],
+      [1,'완충녹지','(예시) 완충녹지 1','양주시 ○○동',3200,''],
+      [2,'경관녹지','(예시) 경관녹지 2','양주시 ○○읍',5400,''],
+    ]},
+  ];
+}
+
+function loadWorkbook(wb, fileName){
+  state.sheets = wb.SheetNames.map(n => {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:'', raw:true});
+    return {name:n, rows: rows.length ? rows : [['']]};
+  });
+  state.fileName = fileName;
+  state.active = 0; state.selRow = -1; state.dirty.clear();
+  document.getElementById('stFile').textContent = '파일: ' + fileName;
+  renderTabs(); renderGrid(); syncMapPoints();
+}
+
+function cur(){ return state.sheets[state.active]; }
+function width(rows){ return rows.reduce((m,r)=>Math.max(m,r.length),0) || 1; }
+function colName(i){ let s=''; i++; while(i){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26);} return s; }
+
+function renderTabs(){
+  const el = document.getElementById('sheetTabs');
+  el.innerHTML = '';
+  state.sheets.forEach((s,i)=>{
+    const b = document.createElement('button');
+    b.textContent = s.name; if(i===state.active) b.className='on';
+    b.onclick = ()=>{ state.active=i; state.selRow=-1; renderTabs(); renderGrid(); syncMapPoints(); };
+    b.ondblclick = ()=>{ const n=prompt('시트 이름 변경', s.name); if(n){ s.name=n; markDirty(); renderTabs(); } };
+    el.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.textContent = '＋'; add.title = '시트 추가';
+  add.onclick = ()=>{ state.sheets.push({name:'Sheet'+(state.sheets.length+1), rows:[['']]}); state.active=state.sheets.length-1; markDirty(); renderTabs(); renderGrid(); syncMapPoints(); };
+  el.appendChild(add);
+}
+
+function renderGrid(){
+  const s = cur(), rows = s.rows, w = width(rows);
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  let h = '<table class="grid"><thead><tr><th class="rn"></th>';
+  for(let c=0;c<w;c++) h += `<th>${colName(c)}</th>`;
+  h += '</tr></thead><tbody>';
+  rows.forEach((r,ri)=>{
+    if(q && ri>0 && !r.some(v=>String(v).toLowerCase().includes(q))) return;
+    h += `<tr data-r="${ri}" class="${ri===0?'hdr':''} ${ri===state.selRow?'sel':''}"><th class="rn">${ri+1}</th>`;
+    for(let c=0;c<w;c++){
+      const v = r[c] ?? '';
+      const d = state.dirty.has(`${state.active}:${ri}:${c}`) ? 'dirty' : '';
+      h += `<td class="${d}"><span class="cell" contenteditable="true" data-r="${ri}" data-c="${c}">${esc(v)}</span></td>`;
+    }
+    h += '</tr>';
+  });
+  h += '</tbody></table>';
+  document.getElementById('gridWrap').innerHTML = h;
+  document.getElementById('stSize').textContent = `${rows.length}행 × ${w}열`;
+}
+
+function esc(v){ return String(v).replace(/[&<>]/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch])); }
+
+function markDirty(){
+  document.getElementById('stDirty').textContent = '● 저장되지 않은 수정사항 있음';
+  document.getElementById('stDirty').style.color = '#c06a1f';
+}
+
+const gridWrap = document.getElementById('gridWrap');
+// 셀 편집 반영
+gridWrap.addEventListener('blur', e=>{
+  const t = e.target; if(!t.classList || !t.classList.contains('cell')) return;
+  const r = +t.dataset.r, c = +t.dataset.c, rows = cur().rows;
+  let v = t.innerText.replace(/\n$/,'');
+  const old = rows[r]?.[c] ?? '';
+  if(String(old) === v) return;
+  if(v !== '' && !isNaN(v) && v.trim() !== '' && !/^0\d/.test(v)) v = Number(v);
+  while(rows[r].length <= c) rows[r].push('');
+  rows[r][c] = v;
+  state.dirty.add(`${state.active}:${r}:${c}`);
+  t.parentElement.classList.add('dirty');
+  markDirty(); syncMapPoints();
+}, true);
+// Enter = 아래 셀로 이동, Shift+Enter = 줄바꿈
+gridWrap.addEventListener('keydown', e=>{
+  const t = e.target; if(!t.classList.contains('cell')) return;
+  if(e.key==='Enter' && !e.shiftKey){
+    e.preventDefault();
+    const next = gridWrap.querySelector(`.cell[data-r="${+t.dataset.r+1}"][data-c="${t.dataset.c}"]`);
+    next ? next.focus() : t.blur();
+  } else if(e.key==='Escape'){ t.blur(); }
+});
+// 행 선택 → 지도 이동
+gridWrap.addEventListener('click', e=>{
+  const tr = e.target.closest('tr[data-r]'); if(!tr) return;
+  selectRow(+tr.dataset.r, true);
+});
+function selectRow(r, zoom){
+  state.selRow = r;
+  gridWrap.querySelectorAll('tr.sel').forEach(x=>x.classList.remove('sel'));
+  const tr = gridWrap.querySelector(`tr[data-r="${r}"]`); if(tr) tr.classList.add('sel');
+  highlightFeature(r, zoom);
+}
+
+document.getElementById('search').addEventListener('input', renderGrid);
+document.getElementById('addRow').onclick = ()=>{
+  const s = cur(), at = state.selRow>=0 ? state.selRow+1 : s.rows.length;
+  s.rows.splice(at,0,new Array(width(s.rows)).fill(''));
+  state.dirty.clear(); markDirty(); renderGrid();
+  selectRow(at,false); gridWrap.querySelector(`.cell[data-r="${at}"][data-c="0"]`)?.focus();
+};
+document.getElementById('addCol').onclick = ()=>{
+  const s = cur(), w = width(s.rows);
+  s.rows.forEach((r,i)=>{ while(r.length<w) r.push(''); r.push(i===0?'새 항목':''); });
+  markDirty(); renderGrid();
+};
+document.getElementById('delRow').onclick = ()=>{
+  if(state.selRow<0) return alert('삭제할 행을 먼저 클릭해 선택하세요.');
+  if(!confirm(`${state.selRow+1}행을 삭제할까요?`)) return;
+  cur().rows.splice(state.selRow,1); state.selRow=-1; state.dirty.clear();
+  markDirty(); renderGrid(); syncMapPoints();
+};
+document.getElementById('xlsxFile').onchange = async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const buf = await f.arrayBuffer();
+  loadWorkbook(XLSX.read(buf, {type:'array'}), f.name.replace(/\.(xls|csv)$/i,'.xlsx'));
+  e.target.value='';
+};
+document.getElementById('download').onclick = ()=>{
+  document.activeElement?.blur?.();   // 편집 중인 셀 반영
+  const wb = XLSX.utils.book_new();
+  state.sheets.forEach(s=>{
+    const ws = XLSX.utils.aoa_to_sheet(s.rows);
+    ws['!cols'] = Array.from({length:width(s.rows)},(_,c)=>({wch:Math.min(40,Math.max(8,...s.rows.map(r=>String(r[c]??'').length*1.6)))}));
+    XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0,31));
+  });
+  const stamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  XLSX.writeFile(wb, state.fileName.replace(/\.xlsx$/i,'') + `_수정_${stamp}.xlsx`);
+  state.dirty.clear(); renderGrid();
+  document.getElementById('stDirty').textContent = '✓ 다운로드 완료';
+  document.getElementById('stDirty').style.color = '#2f7d4f';
+};
+
+/* =====================================================================
+   2. 지도 (OpenLayers + 브이월드 WMTS)
+   ===================================================================== */
+const YANGJU = ol.proj.fromLonLat([127.0457, 37.7853]);
+const KEY_STORE = 'vworld_api_key';
+let vkey = localStorage.getItem(KEY_STORE) || '';
+document.getElementById('vkey').value = vkey;
+
+const baseLayer = new ol.layer.Tile();
+const pointSrc = new ol.source.Vector();
+const pointLayer = new ol.layer.Vector({
+  source: pointSrc,
+  style: f => new ol.style.Style({
+    image: new ol.style.Circle({
+      radius: f.get('sel') ? 9 : 6,
+      fill: new ol.style.Fill({color: f.get('sel') ? '#e0a100' : '#2f7d4f'}),
+      stroke: new ol.style.Stroke({color:'#fff', width:2})
+    }),
+    text: new ol.style.Text({
+      text: f.get('label') || '', offsetY: -16, font: '600 12px Malgun Gothic,sans-serif',
+      fill: new ol.style.Fill({color:'#1f2a22'}), stroke: new ol.style.Stroke({color:'#fff', width:3})
+    })
+  })
+});
+const map = new ol.Map({
+  target: 'map',
+  layers: [baseLayer, pointLayer],
+  view: new ol.View({center: YANGJU, zoom: 12, maxZoom: 19}),
+  controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine()])
+});
+
+function setBase(){
+  const type = document.getElementById('baseLayer').value;
+  const note = document.getElementById('mapNote');
+  if(!vkey){
+    baseLayer.setSource(new ol.source.OSM());
+    note.textContent = '브이월드 API 키를 입력하면 브이월드 지도로 전환됩니다 (현재: OpenStreetMap)';
+    note.style.display = '';
+    return;
+  }
+  const ext = type==='Satellite' ? 'jpeg' : 'png';
+  const src = new ol.source.XYZ({
+    url: `https://api.vworld.kr/req/wmts/1.0.0/${vkey}/${type}/{z}/{y}/{x}.${ext}`,
+    crossOrigin: 'anonymous', maxZoom: 19
+  });
+  src.on('tileloaderror', ()=>{ note.textContent='브이월드 타일 로드 실패 — API 키 또는 등록 도메인을 확인하세요'; note.style.display=''; });
+  src.on('tileloadend', ()=>{ note.style.display='none'; });
+  baseLayer.setSource(src);
+  // 영상+지명: 하이브리드는 투명 레이어라 영상지도 아래 깔기
+  if(type==='Hybrid'){
+    const sat = new ol.layer.Tile({source:new ol.source.XYZ({url:`https://api.vworld.kr/req/wmts/1.0.0/${vkey}/Satellite/{z}/{y}/{x}.jpeg`, maxZoom:19}), zIndex:-1});
+    sat.set('hybridBase',true); map.addLayer(sat);
+  }
+}
+function clearHybrid(){ map.getLayers().getArray().filter(l=>l.get('hybridBase')).forEach(l=>map.removeLayer(l)); }
+document.getElementById('baseLayer').onchange = ()=>{ clearHybrid(); setBase(); };
+document.getElementById('applyKey').onclick = ()=>{
+  vkey = document.getElementById('vkey').value.trim();
+  vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
+  clearHybrid(); setBase();
+};
+document.getElementById('homeBtn').onclick = ()=> map.getView().animate({center:YANGJU, zoom:12, duration:500});
+
+// 엑셀의 위도/경도 열 → 지도 포인트
+function findCols(hdr){
+  const idx = re => hdr.findIndex(h => re.test(String(h).trim()));
+  return {
+    lat: idx(/^(위도|lat|latitude|y좌표|Y)$/i),
+    lon: idx(/^(경도|lon|lng|longitude|x좌표|X)$/i),
+    name: idx(/(공원명|명칭|이름|name)/i),
+  };
+}
+function syncMapPoints(){
+  pointSrc.clear();
+  const rows = cur()?.rows; if(!rows || !rows.length) return;
+  const c = findCols(rows[0]);
+  if(c.lat<0 || c.lon<0) return;
+  rows.forEach((r,i)=>{
+    if(i===0) return;
+    const lat = parseFloat(r[c.lat]), lon = parseFloat(r[c.lon]);
+    if(!isFinite(lat) || !isFinite(lon)) return;
+    const f = new ol.Feature({geometry:new ol.geom.Point(ol.proj.fromLonLat([lon,lat])), row:i, label: c.name>=0 ? String(r[c.name]) : ''});
+    f.set('sel', i===state.selRow);
+    pointSrc.addFeature(f);
+  });
+}
+function highlightFeature(r, zoom){
+  let hit = null;
+  pointSrc.getFeatures().forEach(f=>{ const on = f.get('row')===r; f.set('sel',on); if(on) hit=f; });
+  if(hit && zoom) map.getView().animate({center:hit.getGeometry().getCoordinates(), zoom:Math.max(map.getView().getZoom(),15), duration:400});
+}
+// 지도 포인트 클릭 → 엑셀 행 선택
+map.on('singleclick', e=>{
+  const f = map.forEachFeatureAtPixel(e.pixel, f=>f);
+  if(!f) return;
+  const r = f.get('row');
+  document.getElementById('search').value=''; renderGrid();
+  selectRow(r,false);
+  gridWrap.querySelector(`tr[data-r="${r}"]`)?.scrollIntoView({block:'center'});
+});
+map.on('pointermove', e=>{ map.getTargetElement().style.cursor = map.hasFeatureAtPixel(e.pixel) ? 'pointer' : ''; });
+
+/* =====================================================================
+   3. 고시문 뷰어
+   ===================================================================== */
+const notices = [];   // {name, type, url, text}
+let activeNotice = -1;
+
+function addNoticeFiles(files){
+  [...files].forEach(f=>{
+    const ext = f.name.split('.').pop().toLowerCase();
+    const n = {name:f.name, ext, url:URL.createObjectURL(f)};
+    if(ext==='txt'){ f.text().then(t=>{ n.text=t; if(notices[activeNotice]===n) showNotice(activeNotice); }); }
+    notices.push(n);
+  });
+  showNotice(notices.length-1);
+}
+function renderNoticeList(){
+  const el = document.getElementById('noticeList');
+  if(!notices.length){ el.innerHTML = '<div class="empty" style="padding:20px 10px">등록된 고시문 없음</div>'; return; }
+  el.innerHTML = '';
+  notices.forEach((n,i)=>{
+    const d = document.createElement('div');
+    d.className = 'item' + (i===activeNotice?' on':'');
+    d.innerHTML = `<span>${n.ext==='pdf'?'📕':/png|jpe?g|gif/.test(n.ext)?'🖼':'📄'}</span><span class="nm">${esc(n.name)}</span><button class="x" title="목록에서 제거">✕</button>`;
+    d.onclick = ()=> showNotice(i);
+    d.querySelector('.x').onclick = ev=>{ ev.stopPropagation(); URL.revokeObjectURL(n.url); notices.splice(i,1); showNotice(Math.min(activeNotice, notices.length-1)); };
+    el.appendChild(d);
+  });
+}
+function showNotice(i){
+  activeNotice = i; renderNoticeList();
+  const v = document.getElementById('noticeView'), n = notices[i];
+  if(!n){ v.innerHTML = '<div class="empty">공원녹지 기본계획 관련 <b>고시문</b> 파일을 추가하거나<br>이 영역으로 끌어다 놓으세요.<br><span style="font-size:12px">PDF · 이미지(PNG/JPG) · TXT 지원</span></div>'; return; }
+  if(n.ext==='pdf') v.innerHTML = `<iframe src="${n.url}#view=FitH"></iframe>`;
+  else if(/png|jpe?g|gif/.test(n.ext)) v.innerHTML = `<img src="${n.url}">`;
+  else if(n.ext==='txt') v.innerHTML = `<pre>${esc(n.text ?? '불러오는 중…')}</pre>`;
+  else v.innerHTML = `<div class="empty">${esc(n.name)}<br>HWP/HWPX는 브라우저에서 바로 볼 수 없습니다.<br>PDF로 변환해 올려주세요.</div>`;
+}
+document.getElementById('noticeFile').onchange = e=>{ addNoticeFiles(e.target.files); e.target.value=''; };
+document.getElementById('openNew').onclick = ()=>{ const n=notices[activeNotice]; if(n) window.open(n.url,'_blank'); };
+const np = document.getElementById('noticePanel');
+np.addEventListener('dragover', e=>{ e.preventDefault(); np.classList.add('drop-on'); });
+np.addEventListener('dragleave', e=>{ if(!np.contains(e.relatedTarget)) np.classList.remove('drop-on'); });
+np.addEventListener('drop', e=>{ e.preventDefault(); np.classList.remove('drop-on'); addNoticeFiles(e.dataTransfer.files); });
+
+/* =====================================================================
+   4. 패널 크기 조절
+   ===================================================================== */
+function dragger(gutter, onMove){
+  gutter.addEventListener('mousedown', e=>{
+    e.preventDefault();
+    const move = ev=>{ onMove(ev); map.updateSize(); };
+    const up = ()=>{ document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up); };
+    document.addEventListener('mousemove',move); document.addEventListener('mouseup',up);
+  });
+}
+dragger(document.getElementById('gutterV'), ev=>{
+  const m = document.getElementById('main').getBoundingClientRect();
+  const x = Math.min(Math.max(ev.clientX - m.left - 10, 320), m.width - 340);
+  document.getElementById('main').style.gridTemplateColumns = `${x}px 6px 1fr`;
+});
+dragger(document.getElementById('gutterH'), ev=>{
+  const r = document.getElementById('right').getBoundingClientRect();
+  const y = Math.min(Math.max(ev.clientY - r.top, 150), r.height - 150);
+  document.getElementById('right').style.gridTemplateRows = `${y}px 6px 1fr`;
+});
+
+/* ---------- 초기화 ---------- */
+state.sheets = sampleData();
+renderTabs(); renderGrid(); syncMapPoints(); setBase(); showNotice(-1);
+window.addEventListener('beforeunload', e=>{ if(document.getElementById('stDirty').textContent.startsWith('●')){ e.preventDefault(); e.returnValue=''; } });
+</script>
+</body>
+</html>
