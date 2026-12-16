@@ -159,10 +159,10 @@
     <div class="gutter-h" id="gutterH"></div>
 
     <!-- ===== 오른쪽 아래: 고시문 ===== -->
-    <section class="panel" id="noticePanel" data-mode="eum">
+    <section class="panel" id="noticePanel" data-mode="park">
       <div class="panel-head">
         <h2>📄 고시문</h2>
-        <div class="seg"><button id="tabPark">선택 공원</button><button id="tabEum" class="on">토지이음 고시</button><button id="tabMine">내 파일</button></div>
+        <div class="seg"><button id="tabPark" class="on">선택 공원</button></div>
         <form id="eumForm" class="m-eum eum-form" method="post" target="eumFrame" accept-charset="EUC-KR"
               action="https://www.eum.go.kr/web/gs/gv/gvGosiList.jsp#listSize">
           <input type="hidden" name="selSggCd" value="41630">
@@ -924,16 +924,10 @@ map.on('pointermove', e=>{ map.getTargetElement().style.cursor = map.hasFeatureA
    4. 고시문
    ===================================================================== */
 const np = $('noticePanel');
-let mode = 'eum';
-function setMode(m){
-  mode = m; np.dataset.mode = m;
-  $('tabPark').classList.toggle('on', m==='park');
-  $('tabEum').classList.toggle('on', m==='eum');
-  $('tabMine').classList.toggle('on', m==='mine');
-}
+// 고시문 칸은 「선택 공원」만 씀 (토지이음 고시·내 파일 탭은 사용자 요청으로 뺌)
+let mode = 'park';
+function setMode(m){ mode = m; np.dataset.mode = m; }
 $('tabPark').onclick = ()=> { setMode('park'); if(!park.name) renderParkBar(); };
-$('tabEum').onclick = ()=> setMode('eum');
-$('tabMine').onclick = ()=> setMode('mine');
 
 /* ---------- 4-1. 선택 공원: 토지이음 도시계획 열람 + 고시 PDF ----------
    - 도시계획 열람: 공원 위치(지번)로 필지번호(PNU)를 브이월드 주소검색에서 찾아 토지이음 화면을 띄움.
@@ -1010,6 +1004,7 @@ async function showPark(r){
   Object.assign(park, { name: rowName(s,r), loc: s.hdr.loc>=0 ? String(s.rows[r][s.hdr.loc]??'') : '', gosi: extractGosi(s.rows[r]),
                         pnu:null, addr:'', view:'', msg:'' });
   setMode('park');
+  if(vkey && autoUpis()) prepUpisWin();   // await 전에 열어야 팝업 차단에 안 걸림
   if(!vkey){ park.msg = '브이월드 키를 지도 칸에 넣으면 이 공원의 토지이음 「도시계획 열람」이 자동으로 뜹니다'; renderParkBar(); blankPark(); return; }
   park.msg = '필지 찾는 중…'; renderParkBar(); blankPark('토지이음 도시계획 열람을 여는 중…');
   try{
@@ -1017,21 +1012,46 @@ async function showPark(r){
     if(q) hit = await pnuByAddress(q).catch(()=>null);
     if(!hit){ const ll = interiorLonLat(boundariesForRow(r)); if(ll) hit = await pnuByPoint(ll).catch(()=>null); }
     if(seq !== park.seq) return;
-    if(!hit){ park.msg = '필지번호를 찾지 못했습니다 (위치 표기 확인)'; renderParkBar(); blankPark(); return; }
+    if(!hit){ park.msg = '필지번호를 찾지 못했습니다 (위치 표기 확인)'; renderParkBar(); blankPark(); upisWinMsg(park.msg); return; }
     park.pnu = hit.pnu; park.addr = hit.addr; park.msg = '';
-    openUpis();
-  }catch(e){ if(seq===park.seq){ park.msg = '필지 찾기 실패: '+e.message; renderParkBar(); blankPark(); } }
+    if(autoUpis()) openUpis(); else { renderParkBar(); blankPark(); }
+  }catch(e){ if(seq===park.seq){ park.msg = '필지 찾기 실패: '+e.message; renderParkBar(); blankPark(); upisWinMsg(park.msg); } }
 }
 function blankPark(text){
-  $('parkFrame').srcdoc = `<div style="font:13px 'Malgun Gothic',sans-serif;color:#6b776e;padding:40px;text-align:center;line-height:1.8">${esc(text || (park.name ? '위의 고시 버튼을 누르면 고시문 PDF가 열립니다.' : '왼쪽 표에서 공원을 고르세요.'))}</div>`;
+  $('parkFrame').srcdoc = `<div style="font:13px 'Malgun Gothic',sans-serif;color:#6b776e;padding:40px;text-align:center;line-height:1.8">${esc(text || (park.name ? (park.pnu ? '토지이음 「도시계획 열람」은 옆 창에 열립니다 (토지이음이 다른 사이트 안에 표시되는 것을 막고 있어서).\n고시이력의 📕PDF는 그 창에서 누르세요.\n\n위의 📕 고시 버튼을 누르면 고시문 PDF가 여기에 열립니다.' : '위의 📕 고시 버튼을 누르면 고시문 PDF가 여기에 열립니다.') : '왼쪽 표에서 공원을 고르세요.')).replace(/\n/g,'<br>')}</div>`;
 }
 function upisUrl(){ return `${EUM}/cp/cv/cvUpisDet.jsp?pnu=${park.pnu}`; }
-function openUpis(){ if(!park.pnu) return; park.view = 'upis'; $('parkFrame').removeAttribute('srcdoc'); $('parkFrame').src = upisUrl(); renderParkBar(); }
+// 토지이음 도시계획 열람은 X-Frame-Options: SAMEORIGIN → 대시보드 안에 넣을 수 없어 옆 창으로 연다
+let upisWin = null;
+const autoUpis = () => localStorage.getItem('auto_upis') !== '0';
+function upisFeatures(){
+  const w = Math.min(1150, screen.availWidth), h = screen.availHeight;
+  return `popup=yes,width=${w},height=${h},left=${screen.availWidth - w},top=0`;
+}
+function upisWinMsg(t){
+  try{ if(upisWin && !upisWin.closed && upisWin.location.href==='about:blank'){
+    upisWin.document.title='토지이음 도시계획 열람';
+    upisWin.document.body.innerHTML = `<p style="font:14px 'Malgun Gothic',sans-serif;color:#555;padding:40px">${esc(t)}</p>`; } }catch(e){}
+}
+function prepUpisWin(){
+  if(upisWin && !upisWin.closed) return;            // 이미 열린 창은 그대로 다시 씀 (화면 앞으로 끌어오지 않음)
+  upisWin = window.open('', 'eumUpis', upisFeatures());
+  upisWinMsg('토지이음 도시계획 열람을 여는 중…');
+}
+function openUpis(fromClick){
+  if(!park.pnu) return;
+  park.view = 'upis';
+  if(upisWin && !upisWin.closed){ upisWin.location.href = upisUrl(); if(fromClick) upisWin.focus(); }
+  else upisWin = window.open(upisUrl(), 'eumUpis', upisFeatures());
+  park.msg = upisWin ? '' : '팝업이 차단되었습니다. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트를 「항상 허용」해 주세요.';
+  renderParkBar(); blankPark();
+}
 function renderParkBar(){
   const b = $('parkBar');
   if(!park.name){ b.innerHTML = '<span class="pk-msg">왼쪽 표에서 공원·녹지를 고르면, 그 필지의 토지이음 도시계획 열람과 고시문이 여기에 뜹니다.</span>'; blankPark(); return; }
   let h = `<span class="pk-name">${esc(park.name)}</span><span class="pk-loc">${esc(park.addr || park.loc)}</span>`;
-  if(park.pnu) h += `<button class="chip${park.view==='upis'?' on':''}" data-act="upis" title="토지이음 도시계획 열람: 관련 고시 정보 → 고시별 조서정보 → 고시이력">🗺 도시계획 열람</button>`;
+  if(park.pnu) h += `<button class="chip${park.view==='upis'?' on':''}" data-act="upis" title="토지이음 도시계획 열람(옆 창): 관련 고시 정보 → 고시별 조서정보 → 고시이력">🗺 도시계획 열람 ↗</button>`;
+  h += `<label class="pk-msg" title="공원을 고를 때마다 옆 창의 토지이음 도시계획 열람을 그 필지로 바꿉니다"><input type="checkbox" data-act="auto"${autoUpis()?' checked':''}> 자동으로 열기</label>`;
   if(park.gosi.length){
     h += '<span class="pk-sep"></span><span class="pk-msg">이 행의 고시</span>';
     park.gosi.forEach((g,i)=> h += `<button class="chip${park.view==='g'+i?' on':''}" data-act="g${i}" title="고시문 PDF 바로 보기">📕 ${esc(g.org)} ${esc(g.no)}</button>`);
@@ -1042,7 +1062,8 @@ function renderParkBar(){
 $('parkBar').addEventListener('click', e=>{
   const a = e.target.closest('[data-act]'); if(!a) return;
   const act = a.dataset.act;
-  if(act==='upis') openUpis();
+  if(act==='auto'){ localStorage.setItem('auto_upis', a.checked ? '1' : '0'); return; }
+  if(act==='upis') openUpis(true);
   else if(act[0]==='g') openGosiPdf(park.gosi[+act.slice(1)], act);
 });
 
@@ -1149,9 +1170,6 @@ $('openNew').onclick = ()=>{
   }
   const n=notices[activeNotice]; if(n) window.open(n.url,'_blank');
 };
-np.addEventListener('dragover', e=>{ e.preventDefault(); np.classList.add('drop-on'); });
-np.addEventListener('dragleave', e=>{ if(!np.contains(e.relatedTarget)) np.classList.remove('drop-on'); });
-np.addEventListener('drop', e=>{ e.preventDefault(); np.classList.remove('drop-on'); addNoticeFiles(e.dataTransfer.files); });
 
 /* =====================================================================
    5. 패널 크기 조절
@@ -1178,7 +1196,7 @@ dragger($('gutterH'), ev=>{
 /* ---------- 초기화 ---------- */
 loadPlain(sampleData(), '양주시_공원녹지기본계획.xlsx');
 setBase(); showNotice(-1); renderParkBar();
-eumSubmit();
+// (토지이음 고시 목록 탭을 뺐으므로 처음에 불러오지 않음)
 window.addEventListener('beforeunload', e=>{ if(state.pending || (!dbx.path && $('stDirty').textContent.startsWith('●'))){ e.preventDefault(); e.returnValue=''; } });
 (async ()=>{
   try{
