@@ -1,0 +1,126 @@
+// ==UserScript==
+// @name         토지이음 고시이력 → 고시문 PDF 바로 열기
+// @namespace    https://sunjinup5-dotcom.github.io/yang-dashboard/
+// @version      1.0.0
+// @description  토지이음 「도시계획 열람」의 관련 고시 정보 표와 「고시별 조서정보」 고시이력 옆에 📕 PDF 버튼을 붙입니다. 누르면 상세 화면·첨부파일을 거치지 않고 고시문 PDF가 새 탭에서 열립니다.
+// @match        https://www.eum.go.kr/web/cp/cv/cvUpisDet.jsp*
+// @match        https://eum.go.kr/web/cp/cv/cvUpisDet.jsp*
+// @grant        none
+// @run-at       document-idle
+// @downloadURL  https://sunjinup5-dotcom.github.io/yang-dashboard/eum-gosi-pdf.user.js
+// @updateURL    https://sunjinup5-dotcom.github.io/yang-dashboard/eum-gosi-pdf.user.js
+// ==/UserScript==
+
+/*
+  하는 일
+  - 토지이음 화면이 직접 하는 일(고시 상세 열기 → 첨부파일 받기)을 버튼 한 번으로 이어서 할 뿐입니다.
+  - 토지이음 자기 사이트 안에서만 동작하고, 다른 곳으로 아무것도 보내지 않습니다.
+  - PDF 고르는 순서: 이름에 「고시문」이 있는 PDF → 고시번호가 들어간 PDF → 첫 번째 PDF.
+    PDF가 없으면(HWP만 있는 경우 등) 고시 상세 화면을 새 탭에 엽니다.
+*/
+(function () {
+  'use strict';
+  const W = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
+  const BASE = location.origin + '/web';
+  const MARK = 'data-pdfbtn';
+
+  // ---------- EUC-KR 인코딩 (토지이음은 파일 경로를 EUC-KR로 받음) ----------
+  let eucMap = null;
+  function eucEncode(s) {
+    if (!eucMap) {
+      eucMap = new Map();
+      const td = new TextDecoder('euc-kr');
+      for (let a = 0x81; a <= 0xFE; a++) for (let b = 0x41; b <= 0xFE; b++) {
+        const ch = td.decode(new Uint8Array([a, b]));
+        if (ch.length === 1 && ch !== '\uFFFD' && !eucMap.has(ch)) eucMap.set(ch, '%' + a.toString(16).toUpperCase() + '%' + b.toString(16).toUpperCase());
+      }
+    }
+    return [...s].map(c => c.charCodeAt(0) < 128 ? encodeURIComponent(c) : (eucMap.get(c) || encodeURIComponent(c))).join('');
+  }
+  const decode = buf => new TextDecoder('euc-kr').decode(buf);
+
+  // ---------- 고시 하나 → PDF ----------
+  function detUrl(chrg, year, no) {
+    return `${BASE}/gs/gv/gvGosiDet.jsp?seq=&gosi_no_chrg=${encodeURIComponent(chrg)}&gosi_no_year=${encodeURIComponent(year)}&gosi_no_no=${encodeURIComponent(no)}`;
+  }
+
+  function pickPdf(files, year, no) {
+    const pdfs = files.filter(f => /\.pdf$/i.test(f));
+    const num = new RegExp(year + '\\s*-\\s*' + no + '(?!\\d)');
+    return pdfs.find(f => /고시문/.test(f.split('/').pop()))
+        || pdfs.find(f => num.test(f.split('/').pop()))
+        || pdfs[0] || null;
+  }
+
+  async function openPdf(chrg, year, no, label) {
+    // 팝업 차단을 피하려고 클릭하자마자 새 탭부터 연다
+    const w = window.open('', '_blank');
+    if (w) {
+      w.document.title = label + ' 불러오는 중';
+      w.document.body.innerHTML = `<p style="font:15px sans-serif;padding:24px">📕 ${label} 고시문 PDF를 불러오는 중…</p>`;
+    }
+    const fallback = detUrl(chrg, year, no);
+    try {
+      const html = decode(await (await fetch(fallback, { credentials: 'same-origin' })).arrayBuffer());
+      const seq = (html.match(/name="seq"[^>]*value="(\d+)"/) || [])[1];
+      const files = [...html.matchAll(/download\('\/web\/FileDownload\.do',\s*'([^']+)'\)/g)].map(m => m[1]);
+      const file = pickPdf(files, year, no);
+      if (!seq || !file) throw new Error('PDF 첨부 없음');
+      const res = await fetch(`${BASE}/FileDownload.do`, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `file=${eucEncode(file)}&gosi=Y&seq=${seq}`
+      });
+      const buf = await res.arrayBuffer();
+      if (!res.ok || String.fromCharCode(...new Uint8Array(buf.slice(0, 5))) !== '%PDF-') throw new Error('PDF가 아님');
+      const url = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+      if (w) w.location.href = url; else window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+    } catch (e) {
+      console.warn('[고시 PDF]', label, e);
+      if (w) w.location.href = fallback; else window.open(fallback, '_blank');
+    }
+  }
+
+  // ---------- 버튼 ----------
+  function makeBtn(chrg, year, no, label) {
+    const b = document.createElement('a');
+    b.href = 'javascript:void(0)';
+    b.textContent = '📕PDF';
+    b.title = label + ' 고시문 PDF 바로 열기';
+    b.style.cssText = 'display:inline-block;margin:0 6px 0 3px;padding:0 5px;border:1px solid #c0392b;border-radius:3px;color:#c0392b;font-size:11px;line-height:17px;text-decoration:none;background:#fff;white-space:nowrap;vertical-align:middle';
+    b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); openPdf(chrg, year, no, label); });
+    return b;
+  }
+
+  // ① 「관련 고시 정보」 표의 고시제목과 ② 「고시별 조서정보」 팝업의 고시이력은 모두
+  //    <a href="javascript:gosiLayer('지구코드', '순번')"> 링크이고, 그 고시 정보는 화면이 받아 둔 ntfcByPnuData에 있음
+  function decorateGosiLinks() {
+    document.querySelectorAll('a[href^="javascript:gosiLayer"]:not([' + MARK + '])').forEach(a => {
+      const m = a.getAttribute('href').match(/gosiLayer\('([^']+)',\s*'(\d+)'\)/);
+      const list = m && W.ntfcByPnuData && W.ntfcByPnuData[m[1] + '_ntfcList'];
+      const it = list && list[+m[2]];
+      if (!it || !it.org_cd || !it.notice_no) return;   // 자료가 아직 안 왔으면 다음에 다시
+      a.setAttribute(MARK, '1');
+      const [year, no] = String(it.notice_no).split('-');
+      const btn = makeBtn(it.org_cd, year, no, `${it.organ_nm || ''} 고시 제${it.notice_no}호`);
+      if (a.closest('#gosi_hist')) a.after(btn); else a.before(btn);
+    });
+  }
+
+  // ③ 예비: 고시 상세로 가는 링크(gvGosiDet.jsp?gosi_no_chrg=..)가 있으면 거기에도
+  function decorateDetLinks() {
+    document.querySelectorAll('a[href*="gvGosiDet.jsp"][href*="gosi_no_chrg="]:not([' + MARK + '])').forEach(a => {
+      a.setAttribute(MARK, '1');
+      if (a.closest('.gosi_tree')) return;   // 팝업의 「고시내용 더보기」 버튼은 제외
+      const u = new URL(a.getAttribute('href'), location.href);
+      const chrg = u.searchParams.get('gosi_no_chrg'), year = u.searchParams.get('gosi_no_year'), no = u.searchParams.get('gosi_no_no');
+      if (!chrg || !year || !no) return;
+      a.before(makeBtn(chrg, year, no, `고시 제${year}-${no}호`));
+    });
+  }
+
+  function run() { decorateGosiLinks(); decorateDetLinks(); }
+  new MutationObserver(run).observe(document.body, { childList: true, subtree: true });
+  run();
+})();
