@@ -94,6 +94,18 @@
   #noticePanel:not([data-mode=mine]) .m-mine,
   #noticePanel:not([data-mode=park]) .m-park{display:none !important}
   #eumFrame,#parkFrame{flex:1;min-height:0;width:100%;border:none;background:#fff}
+  #attView{flex:1;min-height:0;display:flex;border-top:1px solid var(--line)}
+  #attView[hidden]{display:none!important}
+  #attView .att-list{width:300px;flex:none;overflow:auto;border-right:1px solid var(--line);font-size:12px;background:#fbfcfa}
+  #attView .att-list .hd{padding:7px 10px;color:var(--muted);border-bottom:1px solid var(--line)}
+  #attView .att-list a{display:block;padding:5px 10px;color:#1f2a22;text-decoration:none;border-bottom:1px solid #eef1ed;cursor:pointer;word-break:break-all}
+  #attView .att-list a:hover{background:#f1f5ef}
+  #attView .att-list a.on{background:#fff6e5;font-weight:600}
+  #attView .att-list a.hit::before{content:'★ ';color:#e8590c}
+  #attView .att-img{flex:1;overflow:auto;background:#f3f4f2;display:flex;align-items:flex-start;justify-content:center}
+  #attView .att-img img{max-width:100%;cursor:zoom-in}
+  #attView .att-img img.full{max-width:none;cursor:zoom-out}
+  #attView .att-img .msg{padding:30px;color:var(--muted);font-size:13px}
   .park-bar{flex:none;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fbfcfa}
   .park-bar .pk-name{font-weight:700}
   .sw{display:inline-block;width:12px;height:10px;border:2px solid;vertical-align:-1px;margin-right:3px}
@@ -200,6 +212,7 @@
       <div class="park-bar m-park" id="parkBar"></div>
       <div class="gosi-tbl m-park" id="gosiTbl"></div>
       <iframe name="parkFrame" id="parkFrame" class="m-park" title="선택 공원 도시계획 열람·고시문"></iframe>
+      <div id="attView" class="m-park" hidden><div class="att-list" id="attList"></div><div class="att-img" id="attImg"></div></div>
       <iframe name="eumFrame" id="eumFrame" class="m-eum" title="토지이음 고시정보"></iframe>
       <div class="notice-body m-mine">
         <div class="notice-list" id="noticeList"></div>
@@ -1117,6 +1130,7 @@ async function showPark(r){
   }catch(e){ if(seq===park.seq){ park.msg = '필지 찾기 실패: '+e.message; renderParkBar(); blankPark(); upisWinMsg(park.msg); } }
 }
 function blankPark(text){
+  showFrame();
   $('parkFrame').srcdoc = `<div style="font:13px 'Malgun Gothic',sans-serif;color:#6b776e;padding:40px;text-align:center;line-height:1.8">${esc(text || (park.name ? (park.pnu ? '위 표의 고시번호를 누르면 고시문 PDF가 여기에 열립니다.\n\n토지이음 「도시계획 열람」은 옆 창에 열립니다 (토지이음이 다른 사이트 안에 표시되는 것을 막고 있어서).' : '위 표의 고시번호를 누르면 고시문 PDF가 여기에 열립니다.') : '왼쪽 표에서 공원을 고르세요.')).replace(/\n/g,'<br>')}</div>`;
 }
 function upisUrl(){ return `${EUM}/cp/cv/cvUpisDet.jsp?pnu=${park.pnu}`; }
@@ -1211,7 +1225,7 @@ function getGosiPdf(g){
     const {seq, files} = await gosiDet(g);
     const pdfs = files.filter(f=>/\.pdf$/i.test(f)), num = new RegExp(g.no.replace('-','\\s*[-–]\\s*')+'(?!\\d)');
     const file = pdfs.find(f=>/고시문/.test(f.split('/').pop())) || pdfs.find(f=>num.test(f.split('/').pop())) || pdfs[0];
-    if(!file) return {url:`${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`, buf:null};   // PDF 없음 → 상세 화면
+    if(!file) return {url:null, buf:null, files, seq, det:`${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`};   // PDF 없음 → 첨부(도면 그림 등)를 대시보드에서 보여 줌
     const res = await fetch(`${EUM}/FileDownload.do`, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`file=${eucEncode(file)}&gosi=Y&seq=${seq}`});
     const buf = await res.arrayBuffer();
     if(!res.ok || String.fromCharCode(...new Uint8Array(buf.slice(0,5)))!=='%PDF-') throw new Error('PDF를 받지 못했습니다');
@@ -1219,14 +1233,67 @@ function getGosiPdf(g){
   })().catch(e=>{ pdfCache.delete(k); throw e; }));
   return pdfCache.get(k);
 }
+// ---- PDF가 없는 고시: 첨부파일(주로 지구별 도면 그림)을 대시보드 안에서 보기 ----
+function showFrame(){ $('attView').hidden = true; $('parkFrame').style.display = ''; }
+function parkDistrictKeys(){
+  // 「소공원2(남방)」→ 남방, 「소공원4(당청2)」→ 당청2, 위치의 동·리 이름도 함께
+  const keys = [];
+  const m = String(park.name||'').match(/\(([^)]+)\)/); if(m) keys.push(m[1].replace(/\s+/g,''));
+  const j = String(park.loc||'').match(/([가-힣]+?)(?:동|리)\s*\d/); if(j) keys.push(j[1]);
+  return [...new Set(keys.filter(k=>k && k.length>=2))];
+}
+const attCache = new Map();   // seq|file → blob URL
+async function fetchAttachment(seq, file){
+  const k = seq+'|'+file;
+  if(!attCache.has(k)) attCache.set(k, (async ()=>{
+    const res = await fetch(`${EUM}/FileDownload.do`, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`file=${eucEncode(file)}&gosi=Y&seq=${seq}`});
+    if(!res.ok) throw new Error('첨부파일을 받지 못했습니다');
+    const ext = file.split('.').pop().toLowerCase();
+    const type = {jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', gif:'image/gif', tif:'image/tiff', tiff:'image/tiff', pdf:'application/pdf'}[ext] || 'application/octet-stream';
+    return URL.createObjectURL(new Blob([await res.arrayBuffer()], {type}));
+  })().catch(e=>{ attCache.delete(k); throw e; }));
+  return attCache.get(k);
+}
+// 「…고시도(남방_545)_종합결정도(변경).jpg」→「남방_545 · 종합결정도(변경) .jpg」
+function shortName(n){
+  const m = n.match(/\(([^()]*)\)_([^/]+)\.(\w+)$/);
+  return m ? `${m[1]} · ${m[2]} .${m[3]}` : n.replace(/^.*?고시제?\s*\d{4}\s*-\s*\d+호_?/,'');
+}
+function showAttachments(g, x){
+  $('parkFrame').style.display = 'none'; $('attView').hidden = false;
+  const keys = parkDistrictKeys();
+  const name = f => f.split('/').pop();
+  const hit = f => keys.some(k=>name(f).replace(/\s+/g,'').includes(k));
+  const files = x.files.slice().sort((a,b)=> hit(b)-hit(a));
+  const nHit = files.filter(hit).length;
+  $('attList').innerHTML = `<div class="hd"><b>${esc(gk(g))}</b> · 고시문 PDF 없음<br>첨부 ${files.length}개${keys.length?` · ★ 이 공원 지구(${esc(keys.join(', '))}) ${nHit}개`:''}<br><a style="display:inline;padding:0;border:0;color:#1d5fb4;text-decoration:underline" href="${esc(x.det)}" target="_blank">토지이음 원문 화면 ↗</a></div>` +
+    files.map((f,i)=>`<a data-i="${i}" class="${hit(f)?'hit':''}" title="${esc(name(f))}">${esc(shortName(name(f)))}</a>`).join('');
+  const show = async i=>{
+    const f = files[i]; if(!f) return;
+    $('attList').querySelectorAll('a[data-i]').forEach(a=>a.classList.toggle('on', +a.dataset.i===i));
+    const ext = f.split('.').pop().toLowerCase(), box = $('attImg');
+    box.innerHTML = '<div class="msg">불러오는 중…</div>';
+    try{
+      const url = await fetchAttachment(x.seq, f);
+      if(/^(jpe?g|png|gif)$/.test(ext)) { box.innerHTML = `<img src="${url}" alt="${esc(name(f))}" title="누르면 원래 크기 / 맞춤">`; box.querySelector('img').onclick = e=>e.target.classList.toggle('full'); }
+      else if(ext==='pdf') box.innerHTML = `<iframe src="${url}" style="width:100%;height:100%;border:0"></iframe>`;
+      else box.innerHTML = `<div class="msg">${esc(name(f))}<br><br>이 형식(${esc(ext.toUpperCase())})은 브라우저에서 바로 볼 수 없습니다.<br><br><a href="${url}" download="${esc(name(f))}">내려받기</a></div>`;
+    }catch(e){ box.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+  };
+  $('attList').onclick = e=>{ const a = e.target.closest('a[data-i]'); if(a) show(+a.dataset.i); };
+  // 이 공원 지구 그림 → 아니면 첫 그림을 바로 보여 줌
+  const first = files.findIndex(f=>hit(f) && /\.(jpe?g|png|gif)$/i.test(f));
+  show(first>=0 ? first : Math.max(0, files.findIndex(f=>/\.(jpe?g|png|gif)$/i.test(f))));
+}
 async function openGosiPdf(g){
   park.view = gk(g); park.msg = `${gk(g)} 고시문 불러오는 중…`; renderParkBar(); renderGosiTable();
   const seq0 = park.seq;
   try{
-    const {url} = await getGosiPdf(g);
+    const x = await getGosiPdf(g);
     if(seq0 !== park.seq) return;
     park.msg = ''; renderParkBar();
-    $('parkFrame').removeAttribute('srcdoc'); $('parkFrame').src = url;
+    if(!x.url){ showAttachments(g, x); return; }
+    showFrame(); $('parkFrame').removeAttribute('srcdoc'); $('parkFrame').src = x.url;
   }catch(e){ if(seq0===park.seq){ park.msg = `${gk(g)}: ${e.message}`; renderParkBar(); } }
 }
 
@@ -1338,7 +1405,7 @@ async function extractAll(){
     let x;
     try{
       const {buf} = await getGosiPdf(g);
-      if(!buf) x = {state:'none', note:'고시문 PDF 없음 (첨부가 도면 그림·HWP뿐) — 고시번호를 누르면 토지이음 고시 상세가 열림'};
+      if(!buf) x = {state:'none', note:'고시문 PDF 없음 (첨부가 도면 그림·HWP뿐) — 고시번호를 누르면 첨부 도면이 열림'};
       else {
         const lines = await pdfLines(k, buf);
         if((lines.chars||0) < 200) x = {state:'none', note:'스캔본이라 글자를 읽을 수 없음 — PDF에서 확인'};
@@ -1429,7 +1496,7 @@ $('openNew').onclick = ()=>{
   if(mode==='eum'){ eumSubmit('_blank'); return; }
   if(mode==='park'){
     if(park.view==='upis' && park.pnu) window.open(upisUrl(), '_blank');
-    else if(park.view){ const g = park.gosi.find(x=>gk(x)===park.view); if(g) getGosiPdf(g).then(x=>window.open(x.url,'_blank')).catch(()=>{}); }
+    else if(park.view){ const g = park.gosi.find(x=>gk(x)===park.view); if(g) getGosiPdf(g).then(x=>window.open(x.url || x.det,'_blank')).catch(()=>{}); }
     return;
   }
   const n=notices[activeNotice]; if(n) window.open(n.url,'_blank');
