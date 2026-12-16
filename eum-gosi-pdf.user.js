@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토지이음 고시이력 → 고시문 PDF 바로 열기
 // @namespace    https://sunjinup5-dotcom.github.io/yang-dashboard/
-// @version      1.1.0
+// @version      1.1.1
 // @description  토지이음 「도시계획 열람」의 관련 고시 정보 표와 「고시별 조서정보」 고시이력 옆에 📕 PDF 버튼을 붙입니다. 누르면 상세 화면·첨부파일을 거치지 않고 고시문 PDF가 새 탭에서 열립니다.
 // @match        https://www.eum.go.kr/web/cp/cv/cvUpisDet.jsp*
 // @match        https://eum.go.kr/web/cp/cv/cvUpisDet.jsp*
@@ -125,8 +125,8 @@
   const DASH = ['https://sunjinup5-dotcom.github.io', 'http://localhost:8080'];
   let sentSig = '';
   function sendHistory() {
-    const op = window.opener; if (!op || op.closed) return;
-    const data = window.ntfcByPnuData; if (!data || typeof data !== 'object') return;
+    const op = W.opener || window.opener; if (!op || op.closed) return;
+    const data = W.ntfcByPnuData; if (!data || typeof data !== 'object') return;
     const pnu = (document.getElementById('pnu') || {}).value || new URLSearchParams(location.search).get('pnu') || '';
     const items = Object.keys(data).filter(k => /_ntfcList$/.test(k) && Array.isArray(data[k]) && data[k].length)
       .map(k => ({ wtnnc: k.replace(/_ntfcList$/, ''), ucode_nm: data[k][0].ucode_nm || '',
