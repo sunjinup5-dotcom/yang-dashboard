@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         토지이음 고시이력 → 고시문 PDF 바로 열기
 // @namespace    https://sunjinup5-dotcom.github.io/yang-dashboard/
-// @version      1.1.1
+// @version      1.2.0
 // @description  토지이음 「도시계획 열람」의 관련 고시 정보 표와 「고시별 조서정보」 고시이력 옆에 📕 PDF 버튼을 붙입니다. 누르면 상세 화면·첨부파일을 거치지 않고 고시문 PDF가 새 탭에서 열립니다.
 // @match        https://www.eum.go.kr/web/cp/cv/cvUpisDet.jsp*
 // @match        https://eum.go.kr/web/cp/cv/cvUpisDet.jsp*
@@ -121,21 +121,46 @@
     });
   }
 
-  // 대시보드가 연 창이면, 이 필지의 고시이력을 대시보드에 넘겨 고시 표를 채우게 함
+  // 양주 대시보드와 연결: 대시보드가 「고시이력 주세요」(yangju-eum-req)라고 물으면 물어 온 창에 답함.
+  // 대시보드가 연 창이면(opener) 먼저 보내기도 함. 보내는 것은 이 화면에 이미 나와 있는 고시이력뿐.
   const DASH = ['https://sunjinup5-dotcom.github.io', 'http://localhost:8080'];
-  let sentSig = '';
+  let sentSig = '', sentN = -1;
+  function collect() {
+    const data = W.ntfcByPnuData;
+    const pnu = (document.getElementById('pnu') || {}).value || new URLSearchParams(location.search).get('pnu') || '';
+    const items = data && typeof data === 'object' ? Object.keys(data).filter(k => /_ntfcList$/.test(k) && Array.isArray(data[k]) && data[k].length)
+      .map(k => ({ wtnnc: k.replace(/_ntfcList$/, ''), ucode_nm: data[k][0].ucode_nm || '',
+        list: data[k].filter(n => n && n.notice_no).map(n => ({ org_cd: n.org_cd, organ_nm: n.organ_nm, notice_no: n.notice_no, notice_date: n.notice_date, title: n.title })) })) : [];
+    // 아직 불러오는 중이면 null. 「조회된 데이터가 없습니다」가 보이면 고시이력이 없는 필지
+    const none = /조회된 데이터가 없습니다/.test((document.body && document.body.innerText) || '');
+    if (!items.length && !none) return null;
+    return { type: 'yangju-eum-ntfc', pnu, items };
+  }
+  function badge(text, ok) {
+    let b = document.getElementById('yj-dash-badge');
+    if (!b) { b = document.createElement('div'); b.id = 'yj-dash-badge';
+      b.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;font:12px Malgun Gothic,sans-serif;padding:6px 10px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.25)';
+      document.body.appendChild(b); }
+    b.style.background = ok ? '#2f7d4f' : '#666'; b.style.color = '#fff'; b.textContent = text;
+  }
+  function reply(target, origin) {
+    const m = collect(); if (!m) return false;
+    try { target.postMessage(m, origin); } catch (e) { return false; }
+    const n = m.items.reduce((s, it) => s + it.list.length, 0);
+    if (n !== sentN) { sentN = n; badge(`양주 대시보드로 고시이력 ${n}건 보냄`, true); }
+    return true;
+  }
+  window.addEventListener('message', e => {
+    if (!DASH.includes(e.origin) || !e.data || e.data.type !== 'yangju-eum-req' || !e.source) return;
+    if (!reply(e.source, e.origin)) badge('양주 대시보드: 고시이력 불러오는 중…', false);
+  });
   function sendHistory() {
     const op = W.opener || window.opener; if (!op || op.closed) return;
-    const data = W.ntfcByPnuData; if (!data || typeof data !== 'object') return;
-    const pnu = (document.getElementById('pnu') || {}).value || new URLSearchParams(location.search).get('pnu') || '';
-    const items = Object.keys(data).filter(k => /_ntfcList$/.test(k) && Array.isArray(data[k]) && data[k].length)
-      .map(k => ({ wtnnc: k.replace(/_ntfcList$/, ''), ucode_nm: data[k][0].ucode_nm || '',
-        list: data[k].filter(n => n && n.notice_no).map(n => ({ org_cd: n.org_cd, organ_nm: n.organ_nm, notice_no: n.notice_no, notice_date: n.notice_date, title: n.title })) }));
-    if (!items.length) return;
-    const sig = pnu + JSON.stringify(items).length + ':' + items.length;
+    const m = collect(); if (!m) return;
+    const sig = m.pnu + ':' + JSON.stringify(m.items).length;
     if (sig === sentSig) return;
     sentSig = sig;
-    DASH.forEach(o => { try { op.postMessage({ type: 'yangju-eum-ntfc', pnu, items }, o); } catch (e) {} });
+    DASH.forEach(o => reply(op, o));
   }
 
   function run() { decorateGosiLinks(); decorateDetLinks(); sendHistory(); }
