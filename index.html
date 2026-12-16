@@ -7,6 +7,8 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.2.1/ol.css">
 <script src="https://cdn.jsdelivr.net/npm/ol@v10.2.1/dist/ol.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/shpjs@6.1.0/dist/shp.min.js"></script>
 <style>
   :root{
     --bg:#f3f5f2; --panel:#ffffff; --line:#d9ded6; --ink:#1f2a22; --muted:#6b776e;
@@ -20,6 +22,9 @@
   header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.2px}
   header .sub{font-size:12px;opacity:.8}
   header .spacer{flex:1}
+  header .hinfo{font-size:12px;opacity:.95;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
+  header button:hover{background:rgba(255,255,255,.25);border-color:#fff}
 
   main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,1fr) 6px minmax(380px,1fr);gap:0;padding:10px}
   .right{display:grid;grid-template-rows:1fr 6px 1fr;min-height:0}
@@ -39,6 +44,7 @@
   button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
   button.primary:hover{background:#276a43}
   button.danger{color:var(--danger)}
+  button:disabled{opacity:.45;cursor:default}
   select,input[type=text],input[type=password]{border:1px solid var(--line);border-radius:5px;padding:5px 8px;background:#fff}
   input[type=file]{display:none}
 
@@ -54,17 +60,18 @@
   .grid thead .rn{z-index:3}
   .grid .cell{display:block;min-width:80px;padding:5px 8px;outline:none;white-space:pre-wrap;word-break:break-all}
   .grid .cell:focus{box-shadow:inset 0 0 0 2px var(--accent);background:#fff}
+  .grid .cell.fx{color:#3f5b8c;background:#f4f7fc;cursor:default}
   .grid tr.hdr td{background:#f4f7f2;font-weight:600}
   .grid tr.sel td{background:var(--sel)}
   .grid tr.sel .rn{background:#f3e7b5;color:var(--ink)}
   .grid td.dirty .cell{background:#fff1e6}
-  .status{flex:none;font-size:12px;color:var(--muted);padding:5px 12px;border-top:1px solid var(--line);display:flex;gap:14px}
+  .status{flex:none;font-size:12px;color:var(--muted);padding:5px 12px;border-top:1px solid var(--line);display:flex;gap:14px;flex-wrap:wrap}
+  .status .warn{color:#b8540f;font-weight:600}
   .empty{padding:40px;text-align:center;color:var(--muted);font-size:13px;line-height:1.7}
 
   /* ---------- 지도 ---------- */
   #map{flex:1;min-height:0;position:relative}
   .map-note{position:absolute;left:10px;bottom:10px;z-index:5;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:5px;font-size:12px;padding:5px 9px;color:var(--muted)}
-  .ol-popup{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap}
 
   /* ---------- 고시문 ---------- */
   .notice-body{flex:1;min-height:0;display:grid;grid-template-columns:190px 1fr}
@@ -83,8 +90,19 @@
   .seg button{border:none;border-radius:0;padding:5px 10px}
   .seg button.on{background:var(--accent);color:#fff}
   .eum-form{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
-  #noticePanel.mode-eum .mine-only,#noticePanel.mode-mine .eum-only{display:none !important}
-  #eumFrame{flex:1;min-height:0;width:100%;border:none;background:#fff}
+  #noticePanel:not([data-mode=eum]) .m-eum,
+  #noticePanel:not([data-mode=mine]) .m-mine,
+  #noticePanel:not([data-mode=park]) .m-park{display:none !important}
+  #eumFrame,#parkFrame{flex:1;min-height:0;width:100%;border:none;background:#fff}
+  .park-bar{flex:none;padding:7px 12px;border-bottom:1px solid var(--line);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fbfcfa}
+  .park-bar .pk-name{font-weight:700}
+  .park-bar .pk-loc{color:var(--muted)}
+  .park-bar .pk-sep{width:1px;height:16px;background:var(--line);margin:0 2px}
+  .park-bar .chip{border:1px solid #e0b4ae;color:#a4342a;background:#fff;border-radius:12px;padding:2px 9px;font-size:12px}
+  .park-bar .chip:hover{background:#fdf0ee}
+  .park-bar .chip.on{background:#a4342a;color:#fff;border-color:#a4342a}
+  .park-bar .pk-msg{color:var(--muted);font-size:12px}
+  .park-empty{flex:1;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -93,6 +111,8 @@
   <h1>양주시 공원녹지 기본계획 대시보드</h1>
   <span class="sub">Yangju Parks &amp; Green Space Master Plan</span>
   <span class="spacer"></span>
+  <span class="hinfo" id="dbxInfo"></span>
+  <button id="dbxBtn" title="Dropbox의 비교표·경계 도면을 불러옵니다">Dropbox 연결</button>
 </header>
 
 <main id="main">
@@ -100,7 +120,7 @@
   <section class="panel" id="excelPanel">
     <div class="panel-head">
       <h2>📊 계획 데이터</h2>
-      <label class="btn">엑셀 불러오기<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv"></label>
+      <label class="btn" title="내 컴퓨터의 엑셀 파일 열기 (Dropbox와 연동되지 않음)">엑셀 불러오기<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv"></label>
       <button id="addRow">+ 행</button>
       <button id="addCol">+ 열</button>
       <button id="delRow" class="danger">선택 행 삭제</button>
@@ -110,7 +130,7 @@
     </div>
     <div class="grid-wrap" id="gridWrap"></div>
     <div class="sheet-tabs" id="sheetTabs"></div>
-    <div class="status"><span id="stFile">파일: (예시 데이터)</span><span id="stSize"></span><span id="stDirty"></span></div>
+    <div class="status"><span id="stFile">파일: (예시 데이터)</span><span id="stSize"></span><span id="stDirty"></span><span id="stLock" class="warn"></span></div>
   </section>
 
   <div class="gutter-v" id="gutterV"></div>
@@ -127,6 +147,7 @@
           <option value="gray">회색지도</option>
           <option value="midnight">야간지도</option>
         </select>
+        <label class="hint"><input type="checkbox" id="showBnd" checked> 경계</label>
         <span class="grow"></span>
         <input type="password" id="vkey" placeholder="브이월드 API 키" style="width:170px">
         <button id="applyKey">적용</button>
@@ -138,11 +159,11 @@
     <div class="gutter-h" id="gutterH"></div>
 
     <!-- ===== 오른쪽 아래: 고시문 ===== -->
-    <section class="panel mode-eum" id="noticePanel">
+    <section class="panel" id="noticePanel" data-mode="eum">
       <div class="panel-head">
         <h2>📄 고시문</h2>
-        <div class="seg"><button id="tabEum" class="on">토지이음 고시</button><button id="tabMine">내 파일</button></div>
-        <form id="eumForm" class="eum-only eum-form" method="post" target="eumFrame" accept-charset="EUC-KR"
+        <div class="seg"><button id="tabPark">선택 공원</button><button id="tabEum" class="on">토지이음 고시</button><button id="tabMine">내 파일</button></div>
+        <form id="eumForm" class="m-eum eum-form" method="post" target="eumFrame" accept-charset="EUC-KR"
               action="https://www.eum.go.kr/web/gs/gv/gvGosiList.jsp#listSize">
           <input type="hidden" name="selSggCd" value="41630">
           <input type="hidden" name="listSize" value="50">
@@ -159,13 +180,15 @@
           <button type="button" class="kw" data-q="녹지">녹지</button>
           <button type="button" id="eumHome" title="양주시 전체 고시 목록">⌂</button>
         </form>
-        <label class="btn mine-only">파일 추가<input type="file" id="noticeFile" accept=".pdf,.png,.jpg,.jpeg,.gif,.txt,.hwp,.hwpx" multiple></label>
-        <span class="hint mine-only">PDF · 이미지 · TXT (끌어다 놓기 가능)</span>
+        <label class="btn m-mine">파일 추가<input type="file" id="noticeFile" accept=".pdf,.png,.jpg,.jpeg,.gif,.txt,.hwp,.hwpx" multiple></label>
+        <span class="hint m-mine">PDF · 이미지 · TXT (끌어다 놓기 가능)</span>
         <span class="grow"></span>
         <button id="openNew" title="새 창에서 열기">↗ 새 창</button>
       </div>
-      <iframe name="eumFrame" id="eumFrame" class="eum-only" title="토지이음 고시정보"></iframe>
-      <div class="notice-body mine-only">
+      <div class="park-bar m-park" id="parkBar"></div>
+      <iframe name="parkFrame" id="parkFrame" class="m-park" title="선택 공원 도시계획 열람·고시문"></iframe>
+      <iframe name="eumFrame" id="eumFrame" class="m-eum" title="토지이음 고시정보"></iframe>
+      <div class="notice-body m-mine">
         <div class="notice-list" id="noticeList"></div>
         <div class="notice-view" id="noticeView"></div>
       </div>
@@ -175,14 +198,26 @@
 
 <script>
 /* =====================================================================
-   1. 엑셀 (SheetJS)
+   0. 공통
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+function esc(v){ return String(v).replace(/[&<>"]/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch])); }
+const nm = s => String(s ?? '').replace(/[\s·ㆍ]/g,'');   // 공원명 대조용 (공백·가운뎃점 무시)
+const hhmm = () => new Date().toTimeString().slice(0,5);
+
+/* =====================================================================
+   1. 엑셀
+   - 예시 데이터 / 내 컴퓨터 파일: SheetJS 또는 ExcelJS
+   - Dropbox 비교표: ExcelJS (글자색·병합·수식·링크 등 서식을 그대로 두고 값만 바꿔 저장)
    ===================================================================== */
 const state = {
   fileName: '양주시_공원녹지기본계획.xlsx',
-  sheets: [],          // [{name, rows: [[...],[...]]}]
+  sheets: [],          // [{name, rows:[[표시값]], ws?, cinfo?:[[{fx,rich,color,bold,slave}]], hdr:{...}}]
   active: 0,
   selRow: -1,
   dirty: new Set(),    // "sheet:r:c"
+  xwb: null,           // ExcelJS 통합문서 (서식 유지 모드)
+  pending: false,      // Dropbox에 아직 저장 안 된 수정
 };
 
 // 예시 데이터 (실제 자료가 아닌 틀 확인용 샘플)
@@ -203,76 +238,196 @@ function sampleData(){
   ];
 }
 
+// 머리글 위치 찾기: 앞쪽 8행 안에서 공원명·위치·위도·경도 열
+function detectHeader(rows){
+  const pick = (re) => { for(let r=0;r<Math.min(8,rows.length);r++){ const c=(rows[r]||[]).findIndex(h=>re.test(String(h).trim())); if(c>=0) return {r,c}; } return null; };
+  const name = pick(/^(공원·녹지명|공원ㆍ녹지명|공원녹지명|공원명|녹지명|명칭|시설명|name)$/i) || pick(/(공원명|명칭)/);
+  const loc  = pick(/^위치$/) || pick(/^(소재지|주소|위치)/);
+  const lat  = pick(/^(위도|lat|latitude|y좌표|Y)$/i);
+  const lon  = pick(/^(경도|lon|lng|longitude|x좌표|X)$/i);
+  let first = name ? name.r+1 : 1;
+  // 서식 있는 표: 연번(숫자)이 처음 나오는 행부터 자료
+  for(let r=first; r<Math.min(rows.length, first+12); r++){ if(typeof rows[r]?.[0]==='number'){ first=r; break; } }
+  return { name: name?name.c:-1, loc: loc?loc.c:-1, lat: lat?lat.c:-1, lon: lon?lon.c:-1, first };
+}
+
+function loadPlain(sheets, fileName){
+  state.xwb = null; state.pending = false;
+  state.sheets = sheets.map(s=>({...s, hdr:detectHeader(s.rows)}));
+  state.fileName = fileName; state.active = 0; state.selRow = -1; state.dirty.clear();
+  $('stFile').textContent = '파일: ' + fileName; $('stDirty').textContent=''; $('stLock').textContent='';
+  renderTabs(); renderGrid(); syncMapPoints();
+}
 function loadWorkbook(wb, fileName){
-  state.sheets = wb.SheetNames.map(n => {
+  loadPlain(wb.SheetNames.map(n => {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:'', raw:true});
     return {name:n, rows: rows.length ? rows : [['']]};
+  }), fileName);
+}
+
+/* ---------- ExcelJS: 셀 → 표시값 ---------- */
+function argbToCss(col){
+  const a = col && col.argb; if(!a || a.length<6) return '';
+  const hex = a.length===8 ? a.slice(2) : a;
+  return /^[0-9a-f]{6}$/i.test(hex) && hex.toUpperCase()!=='000000' ? '#'+hex : '';
+}
+function fmtDate(d){ return isNaN(d) ? '' : d.toISOString().slice(0,10); }
+function fmtNum(v, fmt){
+  if(typeof v!=='number' || !fmt || !/[#0]/.test(fmt)) return v;
+  const dec = ((fmt.split(';')[0].split('.')[1]||'').match(/0/g)||[]).length;
+  return fmt.includes(',') ? v.toLocaleString('ko-KR',{minimumFractionDigits:dec,maximumFractionDigits:dec}) : (dec? v.toFixed(dec): v);
+}
+function cellInfo(cell){
+  let v = cell.value, rich = null, fx = false;
+  if(v && typeof v==='object' && !(v instanceof Date)){
+    if(v.richText){ rich = v.richText; v = rich.map(t=>t.text).join(''); }
+    else if('formula' in v || 'sharedFormula' in v){ fx = true; v = v.result; if(v && typeof v==='object' && !(v instanceof Date)) v = v.error || ''; }
+    else if('text' in v){ v = (v.text && v.text.richText) ? v.text.richText.map(t=>t.text).join('') : v.text; }
+    else if('error' in v){ v = v.error; }
+    else v = '';
+  }
+  if(v instanceof Date) v = fmtDate(v);
+  if(v==null) v = '';
+  return { v, show: fmtNum(v, cell.numFmt), rich, fx, color: argbToCss(cell.font && cell.font.color), bold: !!(cell.font && cell.font.bold) };
+}
+function wsToSheet(ws){
+  const R = ws.rowCount, C = Math.max(ws.columnCount, 1);
+  const rows = [], cinfo = [];
+  for(let r=1;r<=R;r++){
+    const row = ws.getRow(r), vr = [], ir = [];
+    for(let c=1;c<=C;c++){
+      const cell = row.getCell(c);
+      if(cell.isMerged && cell.master && cell.master.address!==cell.address){ vr.push(''); ir.push({slave:true}); continue; }
+      const ci = cellInfo(cell); vr.push(ci.v); ir.push(ci);
+    }
+    rows.push(vr); cinfo.push(ir);
+  }
+  // 병합 칸: 대표 칸에 colspan·rowspan
+  const addr = a => { const m = a.match(/^([A-Z]+)(\d+)$/); let c=0; for(const ch of m[1]) c = c*26 + ch.charCodeAt(0)-64; return [ +m[2]-1, c-1 ]; };
+  (ws.model.merges || []).forEach(rg=>{
+    const [a,b] = rg.split(':'); if(!b) return;
+    const [r1,c1] = addr(a), [r2,c2] = addr(b);
+    const ci = cinfo[r1] && cinfo[r1][c1]; if(!ci || ci.slave) return;
+    ci.cs = c2-c1+1; ci.rs = r2-r1+1;
   });
+  // 열 너비 (엑셀 글자 수 → 픽셀)
+  const widths = Array.from({length:C}, (_,i)=>{ const w = ws.getColumn(i+1).width; return w ? Math.round(Math.max(40, Math.min(360, w*7.2))) : 0; });
+  const s = {name:ws.name, ws, rows: rows.length?rows:[['']], cinfo, widths};
+  s.hdr = detectHeader(s.rows);
+  return s;
+}
+async function loadExcelJS(buf, fileName, keep){
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  const prevSheet = keep ? cur()?.name : null, prevKey = keep ? selKey() : null;
+  state.xwb = wb; state.pending = false; state.dirty.clear();
+  state.sheets = wb.worksheets.map(wsToSheet);
   state.fileName = fileName;
-  state.active = 0; state.selRow = -1; state.dirty.clear();
-  document.getElementById('stFile').textContent = '파일: ' + fileName;
+  const ai = prevSheet ? state.sheets.findIndex(s=>s.name===prevSheet) : -1;
+  state.active = ai>=0 ? ai : 0;
+  state.selRow = prevKey ? findRowByName(cur(), prevKey) : -1;
+  $('stDirty').textContent='';
   renderTabs(); renderGrid(); syncMapPoints();
+  if(state.selRow>=0) highlightFeature(state.selRow, false);
 }
 
 function cur(){ return state.sheets[state.active]; }
 function width(rows){ return rows.reduce((m,r)=>Math.max(m,r.length),0) || 1; }
 function colName(i){ let s=''; i++; while(i){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26);} return s; }
+function rowName(s, r){ return s && s.hdr.name>=0 ? String(s.rows[r]?.[s.hdr.name] ?? '').trim() : ''; }
+function selKey(){ return state.selRow>=0 ? rowName(cur(), state.selRow) : null; }
+function findRowByName(s, name){
+  if(!s || s.hdr.name<0 || !name) return -1;
+  const k = nm(name);
+  for(let r=s.hdr.first; r<s.rows.length; r++) if(nm(s.rows[r][s.hdr.name])===k) return r;
+  return -1;
+}
 
 function renderTabs(){
-  const el = document.getElementById('sheetTabs');
+  const el = $('sheetTabs');
   el.innerHTML = '';
   state.sheets.forEach((s,i)=>{
     const b = document.createElement('button');
     b.textContent = s.name; if(i===state.active) b.className='on';
-    b.onclick = ()=>{ state.active=i; state.selRow=-1; renderTabs(); renderGrid(); syncMapPoints(); };
-    b.ondblclick = ()=>{ const n=prompt('시트 이름 변경', s.name); if(n){ s.name=n; markDirty(); renderTabs(); } };
+    b.onclick = ()=>{ state.active=i; state.selRow=-1; renderTabs(); renderGrid(); syncMapPoints(); clearBndSel(); };
+    b.ondblclick = ()=>{ if(lockedStructure()) return; const n=prompt('시트 이름 변경', s.name); if(n){ s.name=n; markDirty(); renderTabs(); } };
     el.appendChild(b);
   });
   const add = document.createElement('button');
   add.textContent = '＋'; add.title = '시트 추가';
-  add.onclick = ()=>{ state.sheets.push({name:'Sheet'+(state.sheets.length+1), rows:[['']]}); state.active=state.sheets.length-1; markDirty(); renderTabs(); renderGrid(); syncMapPoints(); };
+  add.onclick = ()=>{ if(lockedStructure()) return; state.sheets.push({name:'Sheet'+(state.sheets.length+1), rows:[['']], hdr:{name:-1,loc:-1,lat:-1,lon:-1,first:1}}); state.active=state.sheets.length-1; markDirty(); renderTabs(); renderGrid(); syncMapPoints(); };
   el.appendChild(add);
 }
 
+function cellHtml(s, r, c){
+  const ci = s.cinfo?.[r]?.[c];
+  if(ci && ci.rich){
+    return ci.rich.map(t=>{ const col = argbToCss(t.font && t.font.color); const b = t.font && t.font.bold;
+      return (col||b) ? `<span style="${col?'color:'+col+';':''}${b?'font-weight:700':''}">${esc(t.text)}</span>` : esc(t.text); }).join('');
+  }
+  const v = ci ? ci.show : s.rows[r]?.[c];
+  return esc(v ?? '');
+}
 function renderGrid(){
   const s = cur(), rows = s.rows, w = width(rows);
-  const q = document.getElementById('search').value.trim().toLowerCase();
-  let h = '<table class="grid"><thead><tr><th class="rn"></th>';
+  const q = $('search').value.trim().toLowerCase();
+  const keepTop = s.hdr.first;
+  const fixed = !!s.widths;
+  let h = `<table class="grid"${fixed?' style="table-layout:fixed;min-width:0"':''}>`;
+  if(fixed) h += '<colgroup><col style="width:42px">' + Array.from({length:w},(_,c)=>`<col style="width:${s.widths[c]||64}px">`).join('') + '</colgroup>';
+  h += '<thead><tr><th class="rn"></th>';
   for(let c=0;c<w;c++) h += `<th>${colName(c)}</th>`;
   h += '</tr></thead><tbody>';
   rows.forEach((r,ri)=>{
-    if(q && ri>0 && !r.some(v=>String(v).toLowerCase().includes(q))) return;
-    h += `<tr data-r="${ri}" class="${ri===0?'hdr':''} ${ri===state.selRow?'sel':''}"><th class="rn">${ri+1}</th>`;
+    if(q && ri>=keepTop && !r.some(v=>String(v).toLowerCase().includes(q))) return;
+    h += `<tr data-r="${ri}" class="${ri<keepTop?'hdr':''} ${ri===state.selRow?'sel':''}"><th class="rn">${ri+1}</th>`;
     for(let c=0;c<w;c++){
-      const v = r[c] ?? '';
+      const ci = s.cinfo?.[ri]?.[c];
+      if(ci && ci.slave && !(q && ri>=keepTop)) continue;   // 병합된 칸은 대표 칸이 차지
       const d = state.dirty.has(`${state.active}:${ri}:${c}`) ? 'dirty' : '';
-      h += `<td class="${d}"><span class="cell" contenteditable="true" data-r="${ri}" data-c="${c}">${esc(v)}</span></td>`;
+      const st = ci && !ci.rich && (ci.color||ci.bold) ? ` style="${ci.color?'color:'+ci.color+';':''}${ci.bold?'font-weight:700':''}"` : '';
+      const ro = ci && (ci.fx || ci.slave);
+      const span = ci && !(q && ri>=keepTop) ? `${ci.cs>1?` colspan="${ci.cs}"`:''}${ci.rs>1?` rowspan="${ci.rs}"`:''}` : '';
+      h += `<td class="${d}"${span}><span class="cell${ci&&ci.fx?' fx':''}"${st} contenteditable="${ro?'false':'true'}" data-r="${ri}" data-c="${c}"${ci&&ci.fx?' title="수식 칸: 엑셀에서 계산됩니다"':''}>${cellHtml(s,ri,c)}</span></td>`;
     }
     h += '</tr>';
   });
   h += '</tbody></table>';
-  document.getElementById('gridWrap').innerHTML = h;
-  document.getElementById('stSize').textContent = `${rows.length}행 × ${w}열`;
+  $('gridWrap').innerHTML = h;
+  $('stSize').textContent = `${rows.length}행 × ${w}열`;
 }
-
-function esc(v){ return String(v).replace(/[&<>]/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch])); }
 
 function markDirty(){
-  document.getElementById('stDirty').textContent = '● 저장되지 않은 수정사항 있음';
-  document.getElementById('stDirty').style.color = '#c06a1f';
+  $('stDirty').textContent = dbx.path ? '● 저장 대기' : '● 저장되지 않은 수정사항 있음';
+  $('stDirty').style.color = '#c06a1f';
+}
+function lockedStructure(){
+  if(!state.xwb) return false;
+  alert('서식·수식 보호를 위해 이 파일에서는 행·열·시트 추가·삭제와 시트 이름 변경을 막아 두었습니다.\n엑셀에서 직접 하시면 대시보드에 자동으로 반영됩니다.');
+  return true;
 }
 
-const gridWrap = document.getElementById('gridWrap');
+const gridWrap = $('gridWrap');
 // 셀 편집 반영
 gridWrap.addEventListener('blur', e=>{
-  const t = e.target; if(!t.classList || !t.classList.contains('cell')) return;
-  const r = +t.dataset.r, c = +t.dataset.c, rows = cur().rows;
+  const t = e.target; if(!t.classList || !t.classList.contains('cell') || t.contentEditable!=='true') return;
+  const s = cur(), r = +t.dataset.r, c = +t.dataset.c, rows = s.rows;
   let v = t.innerText.replace(/\n$/,'');
-  const old = rows[r]?.[c] ?? '';
-  if(String(old) === v) return;
-  if(v !== '' && !isNaN(v) && v.trim() !== '' && !/^0\d/.test(v)) v = Number(v);
+  const ci = s.cinfo?.[r]?.[c];
+  const shown = ci ? String(ci.show) : String(rows[r]?.[c] ?? '');
+  if(shown === v) return;
+  const num = v.replace(/,/g,'');
+  if(v !== '' && num.trim()!=='' && !isNaN(num) && !/^0\d/.test(num)) v = Number(num);
   while(rows[r].length <= c) rows[r].push('');
   rows[r][c] = v;
+  if(state.xwb && s.ws){
+    const cell = s.ws.getCell(r+1, c+1);
+    cell.value = (v==='' ? null : v);
+    s.cinfo[r][c] = cellInfo(cell);
+    t.innerHTML = cellHtml(s, r, c);
+    state.pending = true;
+    scheduleSave();
+  }
   state.dirty.add(`${state.active}:${r}:${c}`);
   t.parentElement.classList.add('dirty');
   markDirty(); syncMapPoints();
@@ -286,70 +441,270 @@ gridWrap.addEventListener('keydown', e=>{
     next ? next.focus() : t.blur();
   } else if(e.key==='Escape'){ t.blur(); }
 });
-// 행 선택 → 지도 이동
+// 행 선택 → 지도 경계 + 고시
 gridWrap.addEventListener('click', e=>{
   const tr = e.target.closest('tr[data-r]'); if(!tr) return;
-  selectRow(+tr.dataset.r, true);
+  const r = +tr.dataset.r;
+  if(r === state.selRow) return;
+  selectRow(r, true);
 });
 function selectRow(r, zoom){
   state.selRow = r;
   gridWrap.querySelectorAll('tr.sel').forEach(x=>x.classList.remove('sel'));
   const tr = gridWrap.querySelector(`tr[data-r="${r}"]`); if(tr) tr.classList.add('sel');
   highlightFeature(r, zoom);
-  openGosiForRow(r);
+  if(r >= cur().hdr.first && rowName(cur(), r)) showPark(r);
 }
 
-document.getElementById('search').addEventListener('input', renderGrid);
-document.getElementById('addRow').onclick = ()=>{
+$('search').addEventListener('input', renderGrid);
+$('addRow').onclick = ()=>{
+  if(lockedStructure()) return;
   const s = cur(), at = state.selRow>=0 ? state.selRow+1 : s.rows.length;
   s.rows.splice(at,0,new Array(width(s.rows)).fill(''));
   state.dirty.clear(); markDirty(); renderGrid();
   selectRow(at,false); gridWrap.querySelector(`.cell[data-r="${at}"][data-c="0"]`)?.focus();
 };
-document.getElementById('addCol').onclick = ()=>{
+$('addCol').onclick = ()=>{
+  if(lockedStructure()) return;
   const s = cur(), w = width(s.rows);
   s.rows.forEach((r,i)=>{ while(r.length<w) r.push(''); r.push(i===0?'새 항목':''); });
   markDirty(); renderGrid();
 };
-document.getElementById('delRow').onclick = ()=>{
+$('delRow').onclick = ()=>{
+  if(lockedStructure()) return;
   if(state.selRow<0) return alert('삭제할 행을 먼저 클릭해 선택하세요.');
   if(!confirm(`${state.selRow+1}행을 삭제할까요?`)) return;
   cur().rows.splice(state.selRow,1); state.selRow=-1; state.dirty.clear();
   markDirty(); renderGrid(); syncMapPoints();
 };
-document.getElementById('xlsxFile').onchange = async e=>{
+$('xlsxFile').onchange = async e=>{
   const f = e.target.files[0]; if(!f) return;
+  if(dbx.path && !confirm('지금 Dropbox 비교표와 연동 중입니다. 내 컴퓨터 파일을 열면 연동이 멈춥니다. 계속할까요?')){ e.target.value=''; return; }
+  dbxStopFile();
   const buf = await f.arrayBuffer();
-  loadWorkbook(XLSX.read(buf, {type:'array'}), f.name.replace(/\.(xls|csv)$/i,'.xlsx'));
+  if(/\.xlsx$/i.test(f.name)){ await loadExcelJS(buf, f.name); $('stFile').textContent = '파일: ' + f.name + ' (내 컴퓨터)'; }
+  else loadWorkbook(XLSX.read(buf, {type:'array'}), f.name.replace(/\.(xls|csv)$/i,'.xlsx'));
   e.target.value='';
 };
-document.getElementById('download').onclick = ()=>{
+function saveBlob(blob, name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000); }
+async function downloadCurrent(suffix){
   document.activeElement?.blur?.();   // 편집 중인 셀 반영
+  const stamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const base = state.fileName.replace(/\.xlsx$/i,'') + `_${suffix}_${stamp}.xlsx`;
+  if(state.xwb){
+    const buf = await state.xwb.xlsx.writeBuffer();
+    saveBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), base);
+    return;
+  }
   const wb = XLSX.utils.book_new();
   state.sheets.forEach(s=>{
     const ws = XLSX.utils.aoa_to_sheet(s.rows);
     ws['!cols'] = Array.from({length:width(s.rows)},(_,c)=>({wch:Math.min(40,Math.max(8,...s.rows.map(r=>String(r[c]??'').length*1.6)))}));
     XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0,31));
   });
-  const stamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
-  XLSX.writeFile(wb, state.fileName.replace(/\.xlsx$/i,'') + `_수정_${stamp}.xlsx`);
-  state.dirty.clear(); renderGrid();
-  document.getElementById('stDirty').textContent = '✓ 다운로드 완료';
-  document.getElementById('stDirty').style.color = '#2f7d4f';
+  XLSX.writeFile(wb, base);
+}
+$('download').onclick = async ()=>{
+  await downloadCurrent('수정');
+  if(!dbx.path){ state.dirty.clear(); renderGrid(); $('stDirty').textContent = '✓ 다운로드 완료'; $('stDirty').style.color = '#2f7d4f'; }
 };
 
 /* =====================================================================
-   2. 지도 (OpenLayers + 브이월드 WMTS)
+   2. Dropbox 연동 (브라우저에서 바로, 서버 없음)
+   - 로그인: OAuth PKCE. 앱 키는 각자 처음 한 번 입력 → 그 브라우저에만 저장.
+   - 팀 폴더: 계정의 root namespace 기준으로 경로를 씀.
+   - 저장: 내가 불러온 버전(rev) 위에만 덮어씀. 그 사이 엑셀에서 바뀌었으면 충돌로 알림.
+   - 반영: 15초마다 버전을 확인해, 엑셀에서 바뀌었으면 다시 불러옴.
+   ===================================================================== */
+const DBX_API = 'https://api.dropboxapi.com', DBX_CONTENT = 'https://content.dropboxapi.com';
+const dbx = { acc:null, exp:0, root:null, path:null, rev:null, name:'', timer:null };
+const redirectUri = location.origin + location.pathname;
+const b64url = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const hdrJson = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+function dbxInfo(t){ $('dbxInfo').textContent = t || ''; }
+
+async function dbxLogin(){
+  let key = localStorage.getItem('dbx_app_key');
+  if(!key){
+    key = (prompt('Dropbox 앱 키(App key)를 붙여 넣으세요.\n(Dropbox 개발자 콘솔 → 앱 → 설정 탭의 「앱 키」. 이 브라우저에만 저장됩니다)') || '').trim();
+    if(!key) return;
+    localStorage.setItem('dbx_app_key', key);
+  }
+  const v = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  sessionStorage.setItem('dbx_v', v);
+  const ch = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))));
+  location.href = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({
+    client_id:key, response_type:'code', code_challenge:ch, code_challenge_method:'S256',
+    redirect_uri:redirectUri, token_access_type:'offline' });
+}
+async function dbxFinishLogin(){
+  const p = new URLSearchParams(location.search);
+  if(p.get('error')){ history.replaceState(null,'',redirectUri); dbxInfo('Dropbox 연결이 취소되었습니다'); return; }
+  const code = p.get('code'), v = sessionStorage.getItem('dbx_v');
+  if(!code || !v) return;
+  history.replaceState(null,'',redirectUri);
+  sessionStorage.removeItem('dbx_v');
+  const r = await fetch(DBX_API+'/oauth2/token', {method:'POST', body:new URLSearchParams({
+    code, grant_type:'authorization_code', client_id:localStorage.getItem('dbx_app_key'), code_verifier:v, redirect_uri:redirectUri })});
+  const j = await r.json();
+  if(!j.refresh_token) throw new Error(j.error_description || j.error || '토큰 발급 실패');
+  localStorage.setItem('dbx_refresh', j.refresh_token);
+  dbx.acc = j.access_token; dbx.exp = Date.now() + (j.expires_in-60)*1000;
+}
+async function dbxToken(){
+  if(dbx.acc && Date.now() < dbx.exp) return dbx.acc;
+  const r = await fetch(DBX_API+'/oauth2/token', {method:'POST', body:new URLSearchParams({
+    grant_type:'refresh_token', refresh_token:localStorage.getItem('dbx_refresh'), client_id:localStorage.getItem('dbx_app_key') })});
+  const j = await r.json();
+  if(!j.access_token){ const e = new Error('Dropbox 로그인이 만료되었습니다. 다시 연결해 주세요'); e.auth = true; throw e; }
+  dbx.acc = j.access_token; dbx.exp = Date.now() + (j.expires_in-60)*1000;
+  return dbx.acc;
+}
+async function dbxHeaders(extra){
+  const h = Object.assign({Authorization:'Bearer '+await dbxToken()}, extra);
+  if(dbx.root) h['Dropbox-API-Path-Root'] = hdrJson({'.tag':'root', root:dbx.root});
+  return h;
+}
+async function dbxErr(r){ const t = await r.text(); const e = new Error(t.slice(0,300)); e.status = r.status; e.body = t; return e; }
+async function rpc(ep, body){
+  const r = await fetch(DBX_API+'/2/'+ep, {method:'POST', headers:await dbxHeaders({'Content-Type':'application/json'}), body:JSON.stringify(body ?? null)});
+  if(!r.ok) throw await dbxErr(r);
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+}
+async function dbxDownload(path){
+  const r = await fetch(DBX_CONTENT+'/2/files/download', {method:'POST', headers:await dbxHeaders({'Dropbox-API-Arg':hdrJson({path})})});
+  if(!r.ok) throw await dbxErr(r);
+  let meta = null; try{ meta = JSON.parse(r.headers.get('Dropbox-API-Result')); }catch(_){}
+  const buf = await r.arrayBuffer();
+  if(!meta) meta = await rpc('files/get_metadata', {path});
+  return {buf, meta};
+}
+async function dbxUpload(path, buf, rev){
+  const r = await fetch(DBX_CONTENT+'/2/files/upload', {method:'POST',
+    headers:await dbxHeaders({'Content-Type':'application/octet-stream',
+      'Dropbox-API-Arg':hdrJson({path, mode:{'.tag':'update', update:rev}, autorename:false, mute:false, strict_conflict:true})}),
+    body:buf});
+  if(!r.ok) throw await dbxErr(r);
+  return r.json();
+}
+async function dbxSearchLatest(query, ext, exactName, prefer){
+  const res = await rpc('files/search_v2', {query, options:{file_extensions:[ext], max_results:100, file_status:'active'}});
+  let ms = (res.matches||[]).map(m=>m.metadata && m.metadata.metadata).filter(m=>m && m['.tag']==='file' && !m.name.startsWith('~$'));
+  if(exactName) ms = ms.filter(m=>m.name===exactName);
+  if(prefer){ const p = ms.filter(m=>prefer.test(m.path_display)); if(p.length) ms = p; }
+  ms.sort((a,b)=> String(b.server_modified).localeCompare(String(a.server_modified)));
+  return ms[0] || null;
+}
+
+async function dbxConnect(){
+  dbxInfo('Dropbox 연결 중…');
+  const acct = await rpc('users/get_current_account', null);
+  dbx.root = acct.root_info && acct.root_info.root_namespace_id;
+  $('dbxBtn').textContent = 'Dropbox 연결됨 ▾';
+  dbxInfo((acct.name && acct.name.display_name ? acct.name.display_name+' · ' : '') + '자료 불러오는 중…');
+  const tasks = [dbxOpenExcel(), dbxLoadBoundaries()];
+  const res = await Promise.allSettled(tasks);
+  const errs = res.filter(x=>x.status==='rejected').map(x=>x.reason && x.reason.message);
+  dbxInfo((dbx.name ? '비교표: '+dbx.name : '') + (errs.length ? '  ⚠ '+errs.join(' / ') : ''));
+}
+function dbxStopFile(){ dbx.path = null; dbx.rev = null; dbx.name=''; clearInterval(dbx.timer); dbx.timer = null; $('stLock').textContent=''; }
+
+async function dbxOpenExcel(force){
+  let path = !force && localStorage.getItem('dbx_xlsx_path');
+  if(!path){
+    const m = await dbxSearchLatest('조성현황 비교표', 'xlsx');
+    if(!m) throw new Error('Dropbox에서 「조성현황 비교표」 엑셀을 찾지 못했습니다');
+    if(!confirm(`이 엑셀 파일과 연동할까요?\n\n${m.path_display}\n(수정: ${String(m.server_modified).replace('T',' ').slice(0,16)})\n\n[취소]를 누르면 경로를 직접 입력할 수 있습니다.`)){
+      const p = prompt('연동할 엑셀 파일의 Dropbox 경로를 입력하세요 (/로 시작)', m.path_display);
+      if(!p) throw new Error('엑셀 파일을 고르지 않았습니다');
+      path = p.trim();
+    } else path = m.path_display;
+    localStorage.setItem('dbx_xlsx_path', path);
+  }
+  await dbxReloadExcel(path, false);
+  clearInterval(dbx.timer);
+  dbx.timer = setInterval(dbxPoll, 15000);
+  checkLock();
+}
+async function dbxReloadExcel(path, keep){
+  const {buf, meta} = await dbxDownload(path);
+  dbx.path = meta.path_display || path; dbx.rev = meta.rev; dbx.name = meta.name;
+  await loadExcelJS(buf, meta.name, keep);
+  $('stFile').textContent = '파일: Dropbox · ' + meta.name;
+  setSync(`✓ 최신 (${hhmm()} 불러옴)`, '#2f7d4f');
+}
+function setSync(t, color){ $('stDirty').textContent = t; $('stDirty').style.color = color || '#c06a1f'; }
+
+let saveTimer = null, saving = false;
+function scheduleSave(){
+  if(!dbx.path) return;
+  setSync('● 저장 대기…');
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 2500);
+}
+async function saveNow(){
+  if(!dbx.path || !state.xwb) return;
+  if(saving){ scheduleSave(); return; }
+  saving = true; setSync('⇡ Dropbox에 저장 중…');
+  try{
+    state.xwb.calcProperties = Object.assign(state.xwb.calcProperties || {}, {fullCalcOnLoad:true});
+    const buf = await state.xwb.xlsx.writeBuffer();
+    const m = await dbxUpload(dbx.path, buf, dbx.rev);
+    dbx.rev = m.rev; state.pending = false; state.dirty.clear();
+    gridWrap.querySelectorAll('td.dirty').forEach(td=>td.classList.remove('dirty'));
+    setSync(`✓ Dropbox에 저장됨 (${hhmm()})`, '#2f7d4f');
+  }catch(e){
+    if(e.status===409) onConflict();
+    else setSync('⚠ 저장 실패: ' + (e.auth ? e.message : '잠시 뒤 다시 시도합니다'), '#b23b3b'), e.auth || scheduleSave();
+  }finally{ saving = false; }
+}
+async function onConflict(){
+  setSync('⚠ 다른 곳(엑셀)에서 먼저 바뀌어 저장하지 않았습니다', '#b23b3b');
+  if(confirm('엑셀(또는 다른 사람)이 이 파일을 먼저 바꿨습니다.\n\n[확인] 내 수정본을 따로 내려받아 두고, 최신 파일을 다시 불러옵니다.\n[취소] 그대로 둡니다 (저장되지 않은 상태 유지).')){
+    await downloadCurrent('대시보드수정본');
+    await dbxReloadExcel(dbx.path, true);
+  }
+}
+async function dbxPoll(){
+  if(!dbx.path || saving || document.hidden) return;
+  try{
+    const m = await rpc('files/get_metadata', {path:dbx.path});
+    if(m.rev !== dbx.rev){
+      if(state.pending || document.activeElement?.classList?.contains('cell')) onConflict();
+      else { await dbxReloadExcel(dbx.path, true); setSync(`↻ 엑셀에서 바뀐 내용 반영 (${hhmm()})`, '#2f7d4f'); }
+    }
+    checkLock();
+  }catch(e){ if(e.auth) setSync('⚠ '+e.message, '#b23b3b'); }
+}
+async function checkLock(){
+  if(!dbx.path) return;
+  const i = dbx.path.lastIndexOf('/');
+  try{ await rpc('files/get_metadata', {path: dbx.path.slice(0,i+1) + '~$' + dbx.path.slice(i+1)});
+       $('stLock').textContent = '⚠ 이 파일이 엑셀에서 열려 있습니다. 엑셀에서 저장하면 대시보드 수정이 덮일 수 있습니다';
+  }catch(_){ $('stLock').textContent = ''; }
+}
+
+$('dbxBtn').onclick = async ()=>{
+  if(!localStorage.getItem('dbx_refresh')) return dbxLogin();
+  const a = prompt('Dropbox 메뉴: 번호를 입력하세요\n1 = 다시 불러오기\n2 = 연동할 엑셀 파일 바꾸기\n3 = 연결 끊기 (이 브라우저에서 로그인 정보 삭제)', '1');
+  try{
+    if(a==='1'){ await dbxConnect(); }
+    else if(a==='2'){ localStorage.removeItem('dbx_xlsx_path'); await dbxOpenExcel(true); dbxInfo('비교표: '+dbx.name); }
+    else if(a==='3'){ ['dbx_refresh','dbx_xlsx_path'].forEach(k=>localStorage.removeItem(k)); dbx.acc=null; dbxStopFile(); $('dbxBtn').textContent='Dropbox 연결'; dbxInfo('연결을 끊었습니다'); }
+  }catch(e){ dbxInfo('⚠ '+e.message); }
+};
+
+/* =====================================================================
+   3. 지도 (OpenLayers + 브이월드 WMTS) · 공원·녹지 경계
    ===================================================================== */
 const YANGJU = ol.proj.fromLonLat([127.0457, 37.7853]);
 const KEY_STORE = 'vworld_api_key';
 let vkey = localStorage.getItem(KEY_STORE) || '';
-document.getElementById('vkey').value = vkey;
+$('vkey').value = vkey;
 
 const baseLayer = new ol.layer.Tile();
 const pointSrc = new ol.source.Vector();
 const pointLayer = new ol.layer.Vector({
-  source: pointSrc,
+  source: pointSrc, zIndex: 10,
   style: f => new ol.style.Style({
     image: new ol.style.Circle({
       radius: f.get('sel') ? 9 : 6,
@@ -362,16 +717,31 @@ const pointLayer = new ol.layer.Vector({
     })
   })
 });
+// 경계: 평소 옅은 초록(공원)·청록(녹지), 고른 공원은 빨간 테두리 + 반투명 빨강
+const ST = {
+  park:  new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(47,125,79,.75)', width:1}), fill:new ol.style.Fill({color:'rgba(47,125,79,.10)'})}),
+  green: new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(20,120,140,.7)', width:1}), fill:new ol.style.Fill({color:'rgba(20,120,140,.08)'})}),
+};
+const bndSrc = new ol.source.Vector();
+const bndLayer = new ol.layer.Vector({
+  source: bndSrc, zIndex: 5,
+  style: f => f.get('sel')
+    ? new ol.style.Style({ stroke:new ol.style.Stroke({color:'#e11d1d', width:3}), fill:new ol.style.Fill({color:'rgba(225,29,29,.28)'}),
+        text:new ol.style.Text({text:f.get('name')||'', font:'700 12px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#8f1111'}), stroke:new ol.style.Stroke({color:'#fff', width:3}), overflow:true}) })
+    : ST[f.get('kind')] || ST.park
+});
+const bndIdx = new Map();   // 공원명(공백 무시) → [경계]
 const map = new ol.Map({
   target: 'map',
-  layers: [baseLayer, pointLayer],
+  layers: [baseLayer, bndLayer, pointLayer],
   view: new ol.View({center: YANGJU, zoom: 12, maxZoom: 19}),
   controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine()])
 });
+$('showBnd').onchange = e => bndLayer.setVisible(e.target.checked);
 
 function setBase(){
-  const type = document.getElementById('baseLayer').value;
-  const note = document.getElementById('mapNote');
+  const type = $('baseLayer').value;
+  const note = $('mapNote');
   if(!vkey){
     baseLayer.setSource(new ol.source.OSM());
     note.textContent = '브이월드 API 키를 입력하면 브이월드 지도로 전환됩니다 (현재: OpenStreetMap)';
@@ -386,37 +756,61 @@ function setBase(){
   src.on('tileloaderror', ()=>{ note.textContent='브이월드 타일 로드 실패 — API 키 또는 등록 도메인을 확인하세요'; note.style.display=''; });
   src.on('tileloadend', ()=>{ note.style.display='none'; });
   baseLayer.setSource(src);
-  // 영상+지명: 하이브리드는 투명 레이어라 영상지도 아래 깔기
   if(type==='Hybrid'){
     const sat = new ol.layer.Tile({source:new ol.source.XYZ({url:`https://api.vworld.kr/req/wmts/1.0.0/${vkey}/Satellite/{z}/{y}/{x}.jpeg`, maxZoom:19}), zIndex:-1});
     sat.set('hybridBase',true); map.addLayer(sat);
   }
 }
 function clearHybrid(){ map.getLayers().getArray().filter(l=>l.get('hybridBase')).forEach(l=>map.removeLayer(l)); }
-document.getElementById('baseLayer').onchange = ()=>{ clearHybrid(); setBase(); };
-document.getElementById('applyKey').onclick = ()=>{
-  vkey = document.getElementById('vkey').value.trim();
+$('baseLayer').onchange = ()=>{ clearHybrid(); setBase(); };
+$('applyKey').onclick = ()=>{
+  vkey = $('vkey').value.trim();
   vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
   clearHybrid(); setBase();
 };
-document.getElementById('homeBtn').onclick = ()=> map.getView().animate({center:YANGJU, zoom:12, duration:500});
+$('homeBtn').onclick = ()=> map.getView().animate({center:YANGJU, zoom:12, duration:500});
 
-// 엑셀의 위도/경도 열 → 지도 포인트
-function findCols(hdr){
-  const idx = re => hdr.findIndex(h => re.test(String(h).trim()));
-  return {
-    lat: idx(/^(위도|lat|latitude|y좌표|Y)$/i),
-    lon: idx(/^(경도|lon|lng|longitude|x좌표|X)$/i),
-    name: idx(/(공원명|명칭|이름|name)/i),
-  };
+// 경계 SHP(Dropbox) → 지도. 변환 파일을 따로 만들지 않고 브라우저에서 바로 읽음.
+async function readShp(base){
+  const [s, d, p, c] = await Promise.all(['.shp','.dbf','.prj','.cpg'].map(ext =>
+    dbxDownload(base+ext).then(x=>x.buf).catch(()=>null)));
+  if(!s || !d) throw new Error(base.split('/').pop()+' 파일이 없습니다');
+  const prj = p ? new TextDecoder().decode(p) : undefined;
+  const cpg = c ? new TextDecoder().decode(c).trim() : 'UTF-8';
+  return shp.combine([shp.parseShp(s, prj), shp.parseDbf(d, cpg)]);
 }
+function addBoundaries(fc, kind){
+  const fs = new ol.format.GeoJSON().readFeatures(fc, {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'});
+  fs.forEach(f=>{
+    f.set('kind', kind);
+    const k = nm(f.get('name'));
+    if(k){ if(!bndIdx.has(k)) bndIdx.set(k, []); bndIdx.get(k).push(f); }
+  });
+  bndSrc.addFeatures(fs);
+  return fs.length;
+}
+async function dbxLoadBoundaries(){
+  const prefer = /52\. 기초자료 분석/;
+  const [pk, gr] = await Promise.all([
+    dbxSearchLatest('공원 현황도', 'shp', '공원 현황도.shp', prefer),
+    dbxSearchLatest('녹지 현황도', 'shp', '녹지 현황도.shp', prefer)]);
+  if(!pk && !gr) throw new Error('경계 도면(공원·녹지 현황도.shp)을 찾지 못했습니다');
+  bndSrc.clear(); bndIdx.clear();
+  let n = 0;
+  if(pk) n += addBoundaries(await readShp(pk.path_display.replace(/\.shp$/i,'')), 'park');
+  if(gr) n += addBoundaries(await readShp(gr.path_display.replace(/\.shp$/i,'')), 'green');
+  if(state.selRow>=0) highlightFeature(state.selRow, false);
+  return n;
+}
+
+// 엑셀의 위도/경도 열 → 지도 포인트 (있을 때만)
 function syncMapPoints(){
   pointSrc.clear();
-  const rows = cur()?.rows; if(!rows || !rows.length) return;
-  const c = findCols(rows[0]);
+  const s = cur(); if(!s) return;
+  const c = s.hdr;
   if(c.lat<0 || c.lon<0) return;
-  rows.forEach((r,i)=>{
-    if(i===0) return;
+  s.rows.forEach((r,i)=>{
+    if(i < c.first) return;
     const lat = parseFloat(r[c.lat]), lon = parseFloat(r[c.lon]);
     if(!isFinite(lat) || !isFinite(lon)) return;
     const f = new ol.Feature({geometry:new ol.geom.Point(ol.proj.fromLonLat([lon,lat])), row:i, label: c.name>=0 ? String(r[c.name]) : ''});
@@ -424,28 +818,225 @@ function syncMapPoints(){
     pointSrc.addFeature(f);
   });
 }
+let selBnd = [];
+function clearBndSel(){ selBnd.forEach(f=>f.set('sel',false)); selBnd = []; }
+function boundariesForRow(r){ return bndIdx.get(nm(rowName(cur(), r))) || []; }
 function highlightFeature(r, zoom){
   let hit = null;
   pointSrc.getFeatures().forEach(f=>{ const on = f.get('row')===r; f.set('sel',on); if(on) hit=f; });
-  if(hit && zoom) map.getView().animate({center:hit.getGeometry().getCoordinates(), zoom:Math.max(map.getView().getZoom(),15), duration:400});
+  clearBndSel();
+  selBnd = boundariesForRow(r);
+  selBnd.forEach(f=>f.set('sel',true));
+  if(!zoom) return;
+  if(selBnd.length){
+    const ext = ol.extent.createEmpty(); selBnd.forEach(f=>ol.extent.extend(ext, f.getGeometry().getExtent()));
+    map.getView().fit(ext, {padding:[50,50,50,50], maxZoom:17, duration:450});
+  } else if(hit) map.getView().animate({center:hit.getGeometry().getCoordinates(), zoom:Math.max(map.getView().getZoom(),15), duration:400});
 }
-// 지도 포인트 클릭 → 엑셀 행 선택
+// 지도 클릭 → 엑셀 행 선택 (지금 시트에 없으면 다른 시트에서 찾음)
 map.on('singleclick', e=>{
   const f = map.forEachFeatureAtPixel(e.pixel, f=>f);
   if(!f) return;
-  const r = f.get('row');
-  document.getElementById('search').value=''; renderGrid();
+  let si = state.active, r = f.get('row');
+  if(r==null){
+    const name = f.get('name'); if(!name) return;
+    r = findRowByName(cur(), name);
+    if(r<0){ si = state.sheets.findIndex(s=>findRowByName(s,name)>=0); if(si<0){ alert(`「${name}」은(는) 지금 표에서 찾지 못했습니다 (이름 표기가 다를 수 있음)`); return; } r = findRowByName(state.sheets[si], name); }
+  }
+  if(si!==state.active){ state.active = si; renderTabs(); syncMapPoints(); }
+  $('search').value=''; renderGrid();
   selectRow(r,false);
   gridWrap.querySelector(`tr[data-r="${r}"]`)?.scrollIntoView({block:'center'});
 });
 map.on('pointermove', e=>{ map.getTargetElement().style.cursor = map.hasFeatureAtPixel(e.pixel) ? 'pointer' : ''; });
 
 /* =====================================================================
-   3. 고시문 뷰어
+   4. 고시문
    ===================================================================== */
-const notices = [];   // {name, type, url, text}
-let activeNotice = -1;
+const np = $('noticePanel');
+let mode = 'eum';
+function setMode(m){
+  mode = m; np.dataset.mode = m;
+  $('tabPark').classList.toggle('on', m==='park');
+  $('tabEum').classList.toggle('on', m==='eum');
+  $('tabMine').classList.toggle('on', m==='mine');
+}
+$('tabPark').onclick = ()=> { setMode('park'); if(!park.name) renderParkBar(); };
+$('tabEum').onclick = ()=> setMode('eum');
+$('tabMine').onclick = ()=> setMode('mine');
 
+/* ---------- 4-1. 선택 공원: 토지이음 도시계획 열람 + 고시 PDF ----------
+   - 도시계획 열람: 공원 위치(지번)로 필지번호(PNU)를 브이월드 주소검색에서 찾아 토지이음 화면을 띄움.
+     위치로 못 찾으면 경계 안쪽 한 점의 필지로 찾음. (브이월드 키 필요)
+     관련 고시 정보·조서정보·고시이력은 토지이음 화면 그대로이고,
+     「토지이음 고시이력 → PDF」 확장 스크립트를 설치했으면 거기 📕PDF 버튼이 붙음.
+   - 고시 PDF: 표의 그 행에 적힌 고시번호마다 버튼. 누르면 토지이음에서 그 고시문 PDF를 바로 받아 보여줌.
+     (토지이음 고시 목록·상세·첨부 다운로드는 모든 사이트에 공개된 기능) */
+const EUM = 'https://www.eum.go.kr/web';
+const park = { name:'', loc:'', gosi:[], pnu:null, addr:'', msg:'', view:'', seq:0 };
+const decEuc = buf => new TextDecoder('euc-kr').decode(buf);
+let eucMap = null;
+function eucEncode(s){
+  if(!eucMap){ eucMap = new Map(); const td = new TextDecoder('euc-kr');
+    for(let a=0x81;a<=0xFE;a++) for(let b=0x41;b<=0xFE;b++){ const ch = td.decode(new Uint8Array([a,b]));
+      if(ch.length===1 && ch!=='\uFFFD' && !eucMap.has(ch)) eucMap.set(ch, '%'+a.toString(16).toUpperCase()+'%'+b.toString(16).toUpperCase()); } }
+  return [...s].map(c=> c.charCodeAt(0)<128 ? encodeURIComponent(c) : (eucMap.get(c)||encodeURIComponent(c))).join('');
+}
+function jsonp(url, ms=9000){
+  return new Promise((res, rej)=>{
+    const cb = 'vw_' + Date.now() + '_' + Math.floor(Math.random()*1e6);
+    const s = document.createElement('script');
+    const done = ()=>{ clearTimeout(t); delete window[cb]; s.remove(); };
+    const t = setTimeout(()=>{ done(); rej(new Error('응답 없음')); }, ms);
+    window[cb] = d => { done(); res(d); };
+    s.onerror = ()=>{ done(); rej(new Error('불러오기 실패')); };
+    s.src = url + '&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+
+// 행에 적힌 고시번호 모으기: 양주시고시 2021-288 / 양주시 고시 제2021-276호 / 국토교통부고시 제2026-319호 / 경기도 고시 제2013-213호 …
+function extractGosi(row){
+  const text = row.map(v=>String(v??'')).join(' | ');
+  const out = [], seen = new Set();
+  const re = /(국토교통부|경기도\s*양주시|양주시|경기도(?:\s*제\s*\d\s*청)?)\s*고시\s*(?:제\s*)?(\d{4})\s*-\s*(\d+)\s*호?/g;
+  for(const m of text.matchAll(re)){
+    const raw = m[1].replace(/\s+/g,'');
+    const org = /국토교통부/.test(raw) ? '국토교통부' : /양주시/.test(raw) ? '양주시' : '경기도';
+    const no = `${m[2]}-${m[3]}`, k = org+no;
+    if(!seen.has(k)){ seen.add(k); out.push({org, no}); }
+  }
+  return out;
+}
+function parseJibun(loc){
+  const m = String(loc||'').match(/((?:[가-힣]+(?:읍|면)\s*)?[가-힣]+?(?:동|리|가))\s*(산\s*)?(\d+(?:-\d+)?)/);
+  return m ? `경기도 양주시 ${m[1].replace(/\s+/g,' ')} ${m[2]?'산':''}${m[3]}` : null;
+}
+async function pnuByAddress(q){
+  const u = 'https://api.vworld.kr/req/search?' + new URLSearchParams({service:'search', request:'search', version:'2.0',
+    size:'1', page:'1', query:q, type:'address', category:'parcel', format:'json', errorformat:'json', key:vkey});
+  const d = await jsonp(u);
+  const it = d && d.response && d.response.result && d.response.result.items && d.response.result.items[0];
+  return it && /^\d{19}$/.test(it.id) ? {pnu:it.id, addr:(it.address && it.address.parcel) || q} : null;
+}
+async function pnuByPoint(lonlat){
+  const u = 'https://api.vworld.kr/req/data?' + new URLSearchParams({service:'data', request:'GetFeature', data:'LP_PA_CBND_BUBUN', key:vkey,
+    geomFilter:`POINT(${lonlat[0]} ${lonlat[1]})`, crs:'EPSG:4326', geometry:'false', attribute:'true', size:'1', format:'json', errorformat:'json',
+    domain: location.origin});
+  const d = await jsonp(u);
+  const f = d && d.response && d.response.result && d.response.result.featureCollection && d.response.result.featureCollection.features[0];
+  return f && f.properties && f.properties.pnu ? {pnu:f.properties.pnu, addr:f.properties.addr || ''} : null;
+}
+function interiorLonLat(feats){
+  const g = feats[0] && feats[0].getGeometry(); if(!g) return null;
+  let p = null;
+  if(g.getType()==='Polygon') p = g.getInteriorPoint().getCoordinates();
+  else if(g.getType()==='MultiPolygon') p = g.getInteriorPoints().getCoordinates()[0];
+  return p ? ol.proj.toLonLat(p) : null;
+}
+
+async function showPark(r){
+  const s = cur(), seq = ++park.seq;
+  Object.assign(park, { name: rowName(s,r), loc: s.hdr.loc>=0 ? String(s.rows[r][s.hdr.loc]??'') : '', gosi: extractGosi(s.rows[r]),
+                        pnu:null, addr:'', view:'', msg:'' });
+  setMode('park');
+  if(!vkey){ park.msg = '브이월드 키를 지도 칸에 넣으면 이 공원의 토지이음 「도시계획 열람」이 자동으로 뜹니다'; renderParkBar(); blankPark(); return; }
+  park.msg = '필지 찾는 중…'; renderParkBar(); blankPark('토지이음 도시계획 열람을 여는 중…');
+  try{
+    let hit = null; const q = parseJibun(park.loc);
+    if(q) hit = await pnuByAddress(q).catch(()=>null);
+    if(!hit){ const ll = interiorLonLat(boundariesForRow(r)); if(ll) hit = await pnuByPoint(ll).catch(()=>null); }
+    if(seq !== park.seq) return;
+    if(!hit){ park.msg = '필지번호를 찾지 못했습니다 (위치 표기 확인)'; renderParkBar(); blankPark(); return; }
+    park.pnu = hit.pnu; park.addr = hit.addr; park.msg = '';
+    openUpis();
+  }catch(e){ if(seq===park.seq){ park.msg = '필지 찾기 실패: '+e.message; renderParkBar(); blankPark(); } }
+}
+function blankPark(text){
+  $('parkFrame').srcdoc = `<div style="font:13px 'Malgun Gothic',sans-serif;color:#6b776e;padding:40px;text-align:center;line-height:1.8">${esc(text || (park.name ? '위의 고시 버튼을 누르면 고시문 PDF가 열립니다.' : '왼쪽 표에서 공원을 고르세요.'))}</div>`;
+}
+function upisUrl(){ return `${EUM}/cp/cv/cvUpisDet.jsp?pnu=${park.pnu}`; }
+function openUpis(){ if(!park.pnu) return; park.view = 'upis'; $('parkFrame').removeAttribute('srcdoc'); $('parkFrame').src = upisUrl(); renderParkBar(); }
+function renderParkBar(){
+  const b = $('parkBar');
+  if(!park.name){ b.innerHTML = '<span class="pk-msg">왼쪽 표에서 공원·녹지를 고르면, 그 필지의 토지이음 도시계획 열람과 고시문이 여기에 뜹니다.</span>'; blankPark(); return; }
+  let h = `<span class="pk-name">${esc(park.name)}</span><span class="pk-loc">${esc(park.addr || park.loc)}</span>`;
+  if(park.pnu) h += `<button class="chip${park.view==='upis'?' on':''}" data-act="upis" title="토지이음 도시계획 열람: 관련 고시 정보 → 고시별 조서정보 → 고시이력">🗺 도시계획 열람</button>`;
+  if(park.gosi.length){
+    h += '<span class="pk-sep"></span><span class="pk-msg">이 행의 고시</span>';
+    park.gosi.forEach((g,i)=> h += `<button class="chip${park.view==='g'+i?' on':''}" data-act="g${i}" title="고시문 PDF 바로 보기">📕 ${esc(g.org)} ${esc(g.no)}</button>`);
+  }
+  if(park.msg) h += `<span class="pk-msg">${esc(park.msg)}</span>`;
+  b.innerHTML = h;
+}
+$('parkBar').addEventListener('click', e=>{
+  const a = e.target.closest('[data-act]'); if(!a) return;
+  const act = a.dataset.act;
+  if(act==='upis') openUpis();
+  else if(act[0]==='g') openGosiPdf(park.gosi[+act.slice(1)], act);
+});
+
+const ORG_MATCH = { 양주시: t=>/양주시/.test(t), 국토교통부: t=>/국토교통부/.test(t), 경기도: t=>/^경기도(제\s*\d\s*청)?\s*고시/.test(t.replace(/\s+/g,'')) };
+const ORG_EUC = { 국토교통부:'%B1%B9%C5%E4%B1%B3%C5%EB%BA%CE', 경기도:'%B0%E6%B1%E2%B5%B5', 양주시:'%BE%E7%C1%D6%BD%C3' };
+async function findGosiSeq(g){
+  for(const q of [`selSggCd=41630&gosino=${g.no}`, `gosino=${g.no}&gosichrg=${ORG_EUC[g.org]}`]){
+    const h = decEuc(await (await fetch(`${EUM}/gs/gv/gvGosiList.jsp?listSize=50&${q}`)).arrayBuffer());
+    const rows = [...h.matchAll(/<tr class="center">([\s\S]*?)<\/tr>/g)].map(m=>({
+      t: ((m[1].match(/title="([^"]*고시[^"]*)"/)||[])[1]||'').trim(), seq: (m[1].match(/gvGosiDet\.jsp\?seq=(\d+)/)||[])[1] })).filter(x=>x.seq);
+    const hit = rows.find(x=> ORG_MATCH[g.org](x.t) && new RegExp(g.no.replace('-','\\s*-\\s*')+'(?!\\d)').test(x.t));
+    if(hit) return hit.seq;
+  }
+  return null;
+}
+const pdfCache = new Map();
+async function openGosiPdf(g, act){
+  park.view = act; park.msg = `${g.org} ${g.no} 고시문 불러오는 중…`; renderParkBar();
+  const seq0 = park.seq;
+  try{
+    let url = pdfCache.get(g.org+g.no);
+    if(!url){
+      const seq = await findGosiSeq(g);
+      if(!seq) throw new Error('토지이음에서 이 고시를 찾지 못했습니다');
+      const html = decEuc(await (await fetch(`${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`)).arrayBuffer());
+      const files = [...html.matchAll(/download\('\/web\/FileDownload\.do',\s*'([^']+)'\)/g)].map(m=>m[1]);
+      const pdfs = files.filter(f=>/\.pdf$/i.test(f)), num = new RegExp(g.no.replace('-','\\s*-\\s*')+'(?!\\d)');
+      const file = pdfs.find(f=>/고시문/.test(f.split('/').pop())) || pdfs.find(f=>num.test(f.split('/').pop())) || pdfs[0];
+      if(!file){ url = `${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`; }   // PDF 없음 → 상세 화면
+      else {
+        const res = await fetch(`${EUM}/FileDownload.do`, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`file=${eucEncode(file)}&gosi=Y&seq=${seq}`});
+        const buf = await res.arrayBuffer();
+        if(!res.ok || String.fromCharCode(...new Uint8Array(buf.slice(0,5)))!=='%PDF-') throw new Error('PDF를 받지 못했습니다');
+        url = URL.createObjectURL(new Blob([buf], {type:'application/pdf'}));
+      }
+      pdfCache.set(g.org+g.no, url);
+    }
+    if(seq0 !== park.seq) return;
+    park.msg = ''; renderParkBar();
+    $('parkFrame').removeAttribute('srcdoc'); $('parkFrame').src = url;
+  }catch(e){ if(seq0===park.seq){ park.msg = `${g.org} ${g.no}: ${e.message}`; renderParkBar(); } }
+}
+
+/* ---------- 4-2. 토지이음 고시 목록 (토지이음 화면을 그대로 연결, 내려받지 않음) ----------
+   양주시 지역(시군구 41630)으로 거른 고시 목록: 양주시·경기도·국토교통부 고시가 모두 나온다.
+   검색어는 토지이음과 같은 EUC-KR로 보내야 해서 form(accept-charset)으로 제출한다. */
+const eumForm = $('eumForm');
+function eumSubmit(target){
+  eumForm.target = target || 'eumFrame';
+  eumForm.submit();
+  eumForm.target = 'eumFrame';
+}
+function eumSearch({q='', org='', no=''}={}){
+  $('eumQ').value = q; $('eumOrg').value = org; $('eumNo').value = no;
+  setMode('eum'); eumSubmit();
+}
+eumForm.addEventListener('submit', ()=>{ $('eumNo').value=''; });
+$('eumHome').onclick = ()=> eumSearch();
+document.querySelectorAll('.eum-form .kw').forEach(b=> b.onclick = ()=> eumSearch({q:b.dataset.q, org:$('eumOrg').value}));
+$('eumOrg').onchange = ()=> eumSearch({q:$('eumQ').value, org:$('eumOrg').value});
+
+/* ---------- 4-3. 내 파일 ---------- */
+const notices = [];   // {name, ext, url, text}
+let activeNotice = -1;
 function addNoticeFiles(files){
   setMode('mine');
   [...files].forEach(f=>{
@@ -457,7 +1048,7 @@ function addNoticeFiles(files){
   showNotice(notices.length-1);
 }
 function renderNoticeList(){
-  const el = document.getElementById('noticeList');
+  const el = $('noticeList');
   if(!notices.length){ el.innerHTML = '<div class="empty" style="padding:20px 10px">등록된 고시문 없음</div>'; return; }
   el.innerHTML = '';
   notices.forEach((n,i)=>{
@@ -471,66 +1062,29 @@ function renderNoticeList(){
 }
 function showNotice(i){
   activeNotice = i; renderNoticeList();
-  const v = document.getElementById('noticeView'), n = notices[i];
+  const v = $('noticeView'), n = notices[i];
   if(!n){ v.innerHTML = '<div class="empty">공원녹지 기본계획 관련 <b>고시문</b> 파일을 추가하거나<br>이 영역으로 끌어다 놓으세요.<br><span style="font-size:12px">PDF · 이미지(PNG/JPG) · TXT 지원</span></div>'; return; }
   if(n.ext==='pdf') v.innerHTML = `<iframe src="${n.url}#view=FitH"></iframe>`;
   else if(/png|jpe?g|gif/.test(n.ext)) v.innerHTML = `<img src="${n.url}">`;
   else if(n.ext==='txt') v.innerHTML = `<pre>${esc(n.text ?? '불러오는 중…')}</pre>`;
   else v.innerHTML = `<div class="empty">${esc(n.name)}<br>HWP/HWPX는 브라우저에서 바로 볼 수 없습니다.<br>PDF로 변환해 올려주세요.</div>`;
 }
-document.getElementById('noticeFile').onchange = e=>{ addNoticeFiles(e.target.files); e.target.value=''; };
-document.getElementById('openNew').onclick = ()=>{
+$('noticeFile').onchange = e=>{ addNoticeFiles(e.target.files); e.target.value=''; };
+$('openNew').onclick = ()=>{
   if(mode==='eum'){ eumSubmit('_blank'); return; }
+  if(mode==='park'){
+    if(park.view==='upis' && park.pnu) window.open(upisUrl(), '_blank');
+    else if(park.view && park.view[0]==='g'){ const u = pdfCache.get(park.gosi[+park.view.slice(1)].org + park.gosi[+park.view.slice(1)].no); if(u) window.open(u,'_blank'); }
+    return;
+  }
   const n=notices[activeNotice]; if(n) window.open(n.url,'_blank');
 };
-
-/* ---------- 토지이음 고시 (토지이음 화면을 그대로 연결, 내려받지 않음) ----------
-   양주시 지역(시군구 41630)으로 거른 고시 목록: 양주시·경기도·국토교통부 고시가 모두 나온다.
-   검색어는 토지이음과 같은 EUC-KR로 보내야 해서 form(accept-charset)으로 제출한다. */
-let mode = 'eum';
-const eumForm = document.getElementById('eumForm');
-function eumSubmit(target){
-  eumForm.target = target || 'eumFrame';
-  eumForm.submit();
-  eumForm.target = 'eumFrame';
-}
-function eumSearch({q='', org='', no=''}={}){
-  document.getElementById('eumQ').value = q;
-  document.getElementById('eumOrg').value = org;
-  document.getElementById('eumNo').value = no;
-  setMode('eum'); eumSubmit();
-}
-eumForm.addEventListener('submit', ()=>{ document.getElementById('eumNo').value=''; });
-document.getElementById('eumHome').onclick = ()=> eumSearch();
-document.querySelectorAll('.eum-form .kw').forEach(b=> b.onclick = ()=> eumSearch({q:b.dataset.q, org:document.getElementById('eumOrg').value}));
-document.getElementById('eumOrg').onchange = ()=> eumSearch({q:document.getElementById('eumQ').value, org:document.getElementById('eumOrg').value});
-
-function setMode(m){
-  mode = m;
-  np.classList.remove('mode-eum','mode-mine'); np.classList.add('mode-'+m);
-  document.getElementById('tabEum').classList.toggle('on', m==='eum');
-  document.getElementById('tabMine').classList.toggle('on', m==='mine');
-}
-document.getElementById('tabEum').onclick = ()=> setMode('eum');
-document.getElementById('tabMine').onclick = ()=> setMode('mine');
-
-// 엑셀 행에 고시번호(예: 양주시 고시 제2024-264호)가 있으면 토지이음에서 그 번호로 찾기
-function openGosiForRow(r){
-  const rows = cur()?.rows; if(!rows || r<=0) return;
-  rows[0].forEach((h,c)=>{
-    if(!/고시/.test(String(h))) return;
-    const m = String(rows[r]?.[c] ?? '').match(/(\d{4})\s*-\s*(\d+)/);
-    if(m && !openGosiForRow.done){ openGosiForRow.done = true; eumSearch({no:`${m[1]}-${m[2]}`}); }
-  });
-  openGosiForRow.done = false;
-}
-const np = document.getElementById('noticePanel');
 np.addEventListener('dragover', e=>{ e.preventDefault(); np.classList.add('drop-on'); });
 np.addEventListener('dragleave', e=>{ if(!np.contains(e.relatedTarget)) np.classList.remove('drop-on'); });
 np.addEventListener('drop', e=>{ e.preventDefault(); np.classList.remove('drop-on'); addNoticeFiles(e.dataTransfer.files); });
 
 /* =====================================================================
-   4. 패널 크기 조절
+   5. 패널 크기 조절
    ===================================================================== */
 function dragger(gutter, onMove){
   gutter.addEventListener('mousedown', e=>{
@@ -540,22 +1094,30 @@ function dragger(gutter, onMove){
     document.addEventListener('mousemove',move); document.addEventListener('mouseup',up);
   });
 }
-dragger(document.getElementById('gutterV'), ev=>{
-  const m = document.getElementById('main').getBoundingClientRect();
+dragger($('gutterV'), ev=>{
+  const m = $('main').getBoundingClientRect();
   const x = Math.min(Math.max(ev.clientX - m.left - 10, 320), m.width - 340);
-  document.getElementById('main').style.gridTemplateColumns = `${x}px 6px 1fr`;
+  $('main').style.gridTemplateColumns = `${x}px 6px 1fr`;
 });
-dragger(document.getElementById('gutterH'), ev=>{
-  const r = document.getElementById('right').getBoundingClientRect();
+dragger($('gutterH'), ev=>{
+  const r = $('right').getBoundingClientRect();
   const y = Math.min(Math.max(ev.clientY - r.top, 150), r.height - 150);
-  document.getElementById('right').style.gridTemplateRows = `${y}px 6px 1fr`;
+  $('right').style.gridTemplateRows = `${y}px 6px 1fr`;
 });
 
 /* ---------- 초기화 ---------- */
-state.sheets = sampleData();
-renderTabs(); renderGrid(); syncMapPoints(); setBase(); showNotice(-1);
+loadPlain(sampleData(), '양주시_공원녹지기본계획.xlsx');
+setBase(); showNotice(-1); renderParkBar();
 eumSubmit();
-window.addEventListener('beforeunload', e=>{ if(document.getElementById('stDirty').textContent.startsWith('●')){ e.preventDefault(); e.returnValue=''; } });
+window.addEventListener('beforeunload', e=>{ if(state.pending || (!dbx.path && $('stDirty').textContent.startsWith('●'))){ e.preventDefault(); e.returnValue=''; } });
+(async ()=>{
+  try{
+    await dbxFinishLogin();
+    if(localStorage.getItem('dbx_refresh')) await dbxConnect();
+  }catch(e){ dbxInfo('⚠ ' + e.message); }
+})();
+// 시험·점검용 (화면에는 영향 없음)
+window.dashDebug = { state, dbx, park, loadExcelJS, addBoundaries, bndIdx, extractGosi, parseJibun, selectRow, findGosiSeq, openGosiPdf };
 </script>
 </body>
 </html>
