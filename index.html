@@ -206,7 +206,8 @@
   <section class="panel" id="excelPanel">
     <div class="panel-head">
       <h2>📊 비교 현황</h2>
-      <label class="btn" title="엑셀(.xlsx) = 비교표 열기 · PDF·한글(HWPX) = 표를 읽어 비교표에 계획 블록(8열)으로 넣기 — 표 칸에 끌어다 놓아도 됩니다">📂 파일 첨부<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv,.pdf,.hwpx,.hwp"></label>
+      <label class="btn" title="자료 첨부: 엑셀(.xlsx) = 비교표 열기 · PDF·한글(HWPX) = 표를 읽어 비교표에 계획 블록(8열)으로 넣기. 여러 개를 함께 골라도 됩니다. 표 칸에 끌어다 놓아도 됩니다">📂 자료 첨부<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv,.pdf,.hwpx,.hwp" multiple></label>
+      <label class="btn" title="폴더 지정: 폴더 안(하위 폴더 포함)에서 엑셀 비교표를 먼저 열고, PDF·한글(HWPX) 자료를 하나씩 확인 창으로 넣습니다. 다른 파일은 건너뜁니다. 폴더를 표 칸에 끌어다 놓아도 됩니다">📁 폴더 지정<input type="file" id="xlsxDir" webkitdirectory directory multiple></label>
       <button id="addRow" title="선택한 행 아래에 행 추가 (위 행 서식 복사)">+ 행</button>
       <button id="addCol">+ 열</button>
       <button id="delRow" class="danger">선택 행 삭제</button>
@@ -241,7 +242,8 @@
         <button id="homeBtn" title="양주시 전체 보기">⌂ 양주시</button>
         <button class="maxbtn" data-max="mapPanel" title="크게 보기 (Alt+2 · 다시 누르거나 Esc로 원래대로)">⛶</button>
         <div style="flex-basis:100%;height:0"></div>
-        <label class="btn" title="SHP 파일 첨부: .zip 하나, 또는 .shp·.dbf·.prj(·.cpg)를 함께 고르세요. 지도에 끌어다 놓아도 됩니다">📂 SHP 첨부<input type="file" id="shpFile" accept=".zip,.shp,.dbf,.prj,.cpg,.shx" multiple></label>
+        <label class="btn" title="SHP 자료 첨부: .zip, 또는 .shp·.dbf·.prj(·.cpg)를 함께 고르세요 (여러 세트 가능). 지도에 끌어다 놓아도 됩니다">📂 자료 첨부<input type="file" id="shpFile" accept=".zip,.shp,.dbf,.prj,.cpg,.shx" multiple></label>
+        <label class="btn" title="폴더 지정: 폴더 안(하위 폴더 포함)의 SHP를 모두 찾아 세트마다 레이어로 그립니다. SHP가 아닌 파일은 건너뜁니다. 폴더를 지도에 끌어다 놓아도 됩니다">📁 폴더 지정<input type="file" id="shpDir" webkitdirectory directory multiple></label>
         <span class="shp-list" id="shpList"><span class="hint">첨부한 SHP가 여기에 표시됩니다</span></span>
       </div>
       <div id="map"><div class="map-note" id="mapNote"></div></div>
@@ -552,9 +554,10 @@ function renderGrid(){
 
 // 파일을 아직 안 연 상태: 첨부 칸
 function renderEmpty(){
-  $('gridWrap').innerHTML = `<label class="dropzone" for="xlsxFile"><span class="big">📂</span><b>파일을 여기에 끌어다 놓거나 클릭해서 첨부하세요</b>
+  $('gridWrap').innerHTML = `<label class="dropzone" for="xlsxFile"><span class="big">📂</span><b>파일이나 폴더를 여기에 끌어다 놓거나 클릭해서 첨부하세요</b>
     <span><b>엑셀(.xlsx)</b> — 비교표를 서식(병합·글자색·배경색·틀 고정) 그대로 보여 주고, 고친 내용은 「⬇ 엑셀 다운로드」로 받습니다.<br>
-    <b>PDF·한글(HWPX)</b> — 보고서·조서의 표를 읽어 비교표에 계획 블록(8열)으로 넣습니다. 비교표가 없으면 표준 양식으로 새로 만듭니다.</span>
+    <b>PDF·한글(HWPX)</b> — 보고서·조서의 표를 읽어 비교표에 계획 블록(8열)으로 넣습니다. 비교표가 없으면 표준 양식으로 새로 만듭니다.<br>
+    <b>📁 폴더 지정</b> — 폴더 안의 엑셀을 먼저 열고, PDF·한글 자료를 하나씩 확인하며 넣습니다.</span>
     <span style="font-size:12px">파일은 이 브라우저 안에서만 열리고 어디에도 올라가지 않습니다. 마지막으로 연 파일은 다음에 열 때 자동으로 다시 열립니다.</span></label>`;
   $('stSize').textContent = ''; $('stFile').textContent = '파일: (없음)';
 }
@@ -831,13 +834,48 @@ async function openLocalExcel(f){
     else loadWorkbook(XLSX.read(buf, {type:'array'}), f.name.replace(/\.(xls|csv)$/i,'.xlsx'));
   }catch(err){ alert('파일을 읽지 못했습니다: ' + err.message); }
 }
-$('xlsxFile').onchange = async e=>{ const f = e.target.files[0]; e.target.value=''; if(f) await openLocalExcel(f); };
+// 여러 파일·폴더: 엑셀 비교표를 먼저 열고, PDF·HWPX는 하나씩 자료 넣기 창으로
+const DOC_EXT = /\.(xlsx|xls|csv|pdf|hwpx|hwp)$/i;
+async function attachDocs(list, fromFolder){
+  const files = [...list].filter(f=>!/^~\$/.test(f.name));            // 엑셀 임시 파일(~$…) 제외
+  const skipped = files.filter(f=>!DOC_EXT.test(f.name)).length;
+  const xls = files.filter(f=>/\.(xlsx|xls|csv)$/i.test(f.name)).sort((a,b)=>b.lastModified-a.lastModified);
+  const docs = files.filter(f=>/\.(pdf|hwpx)$/i.test(f.name)).sort((a,b)=>filePath(a).localeCompare(filePath(b), 'ko'));
+  const hwp = files.filter(f=>/\.hwp$/i.test(f.name));
+  if(!xls.length && !docs.length){
+    if(hwp.length) return startImport(hwp[0]);                         // .hwp 안내
+    return alert(fromFolder ? '이 폴더(하위 폴더 포함)에 엑셀·PDF·한글(HWPX) 파일이 없습니다.' : '엑셀(.xlsx · .xls · .csv), PDF, 한글(HWPX) 파일만 넣을 수 있습니다.');
+  }
+  const notes = [];
+  if(xls.length){
+    await openLocalExcel(xls[0]);
+    if(xls.length > 1) notes.push(`엑셀 ${xls.length}개 중 가장 최근에 고친 「${xls[0].name}」를 열었습니다`);
+  }
+  if(hwp.length) notes.push(`예전 한글(.hwp) ${hwp.length}개는 건너뜀 — HWPX나 PDF로 저장해 넣으세요`);
+  if(fromFolder && skipped) notes.push(`다른 파일 ${skipped}개 건너뜀`);
+  if(notes.length) alert(notes.join('\n'));
+  if(docs.length){ IMP.queue = docs; IMP.total = docs.length; IMP.batch = docs.length > 1; nextImport(); }
+}
+async function nextImport(){
+  while(IMP.queue && IMP.queue.length){
+    const f = IMP.queue.shift();
+    IMP.pos = IMP.total - IMP.queue.length;
+    await startImport(f);
+    if(!$('impDlg').hidden) return;          // 확인 창이 열림 → 닫힐 때 다음 파일
+    if(!state.xwb){ IMP.queue = []; break; } // 새 비교표 만들기를 취소함 → 모두 멈춤
+  }
+  IMP.queue = null; IMP.batch = false;
+}
+$('xlsxFile').onchange = async e=>{ const fs = [...e.target.files]; e.target.value=''; if(fs.length) await attachDocs(fs); };
+$('xlsxDir').onchange = async e=>{ const fs = [...e.target.files]; e.target.value=''; if(fs.length) await attachDocs(fs, true); };
 // 표 칸에 끌어다 놓기
 (()=>{
   const p = $('excelPanel');
   p.addEventListener('dragover', e=>{ if([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); p.classList.add('drop-on'); } });
   p.addEventListener('dragleave', e=>{ if(!p.contains(e.relatedTarget)) p.classList.remove('drop-on'); });
-  p.addEventListener('drop', e=>{ e.preventDefault(); p.classList.remove('drop-on'); const f = e.dataTransfer.files[0]; if(f) openLocalExcel(f); });
+  p.addEventListener('drop', async e=>{ e.preventDefault(); p.classList.remove('drop-on');
+    const {files, folder} = await filesFromDrop(e.dataTransfer);
+    if(files.length) attachDocs(files, folder); else if(folder) alert('폴더가 비어 있습니다.'); });
 })();
 // Ctrl+클릭: 칸의 링크 열기
 gridWrap.addEventListener('click', e=>{
@@ -1901,7 +1939,9 @@ async function startImport(f){
   // 이름 열이 없는 표는 기본으로 끔
   tables.forEach(t=>{ if(!t.map.includes('name')) t.on = false; });
   IMP.file = f.name; IMP.tables = tables;
-  $('impName').textContent = f.name;
+  $('impName').textContent = f.name + (IMP.batch ? `  (${IMP.pos}/${IMP.total})` : '');
+  $('impCancel').textContent = IMP.batch && IMP.queue.length ? '이 파일 건너뛰기' : '취소';
+  $('impX').title = IMP.batch && IMP.queue.length ? '닫기 (남은 자료도 넣지 않음)' : '닫기';
   $('impTitle').value = impTitleGuess(f.name);
   $('impDlg').hidden = false;
   impRenderTables(); impRenderCols(); impCompute();
@@ -1969,8 +2009,8 @@ function impRenderRows(){
   });
   $('impMsg').textContent = '';
 }
-function closeImport(){ $('impDlg').hidden = true; }
-$('impX').onclick = closeImport; $('impCancel').onclick = closeImport;
+function closeImport(){ $('impDlg').hidden = true; if(IMP.queue && IMP.queue.length) setTimeout(nextImport, 30); else { IMP.queue = null; IMP.batch = false; } }
+$('impX').onclick = ()=>{ if(IMP.queue) IMP.queue = []; closeImport(); }; $('impCancel').onclick = closeImport;
 
 /* ---------- 6-5. 비교표에 넣기 ---------- */
 function copyStyle(from, to){ ['font','fill','border','alignment','numFmt'].forEach(k=>{ if(from[k]) to[k] = JSON.parse(JSON.stringify(from[k])); }); }
@@ -2057,7 +2097,7 @@ function applyImport(){
     state.sheets[si] = wsToSheet(ws);
     recalc(state.sheets[si]);
   }
-  state.dirty.clear();
+  if(!IMP.batch || IMP.pos === 1) state.dirty.clear();
   dirty.forEach(([si,r,c])=> state.dirty.add(`${si}:${r-1}:${c-1}`));
   const first = [...bySheet.keys()][0];
   state.active = first; state.selRow = -1; state.pending = true;
@@ -2154,22 +2194,32 @@ function guessDbfEncoding(buf){
   const u8 = new Uint8Array(buf), hl = new DataView(buf).getUint16(8, true);
   try{ new TextDecoder('utf-8', {fatal:true}).decode(u8.subarray(hl)); return 'UTF-8'; }catch(_){ return 'EUC-KR'; }
 }
-async function parseShpFiles(files){
-  // .zip은 풀어서 안의 파일과 함께 이름별로 묶음
+const SHP_EXT = /\.(shp|dbf|prj|cpg|shx|zip)$/i;
+const filePath = f => f._path || f.webkitRelativePath || f.name;   // 폴더 안 상대 경로
+const fileDir = f => filePath(f).replace(/[^\\/]*$/, '');
+async function parseShpFiles(files, report={}){
+  // .zip은 풀어서 안의 파일과 함께, 같은 폴더·같은 이름끼리 한 세트로 묶음
   const all = [];
+  report.skipped = 0; report.missing = [];
   for(const f of files){
-    if(/\.zip$/i.test(f.name)) all.push(...await unzipFiles(await f.arrayBuffer()));
-    else all.push(f);
+    if(!SHP_EXT.test(f.name)){ report.skipped++; continue; }
+    if(/\.zip$/i.test(f.name)){
+      const zdir = filePath(f).replace(/\.zip$/i, '') + '/';
+      for(const z of await unzipFiles(await f.arrayBuffer())){ if(SHP_EXT.test(z.name) && !/\.zip$/i.test(z.name)){ z._path = zdir + z.name; all.push(z); } }
+    } else all.push(f);
   }
   const groups = new Map(), out = [];
   for(const f of all){
     const ext = (f.name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase(); if(!ext) continue;
-    const base = f.name.replace(/\.[^.]+$/,'');
-    if(!groups.has(base)) groups.set(base, {});
-    groups.get(base)[ext] = f;
+    const base = f.name.replace(/\.[^.]+$/,''), key = fileDir(f) + base.toLowerCase();
+    if(!groups.has(key)) groups.set(key, {base, dir: fileDir(f)});
+    groups.get(key)[ext] = f;
   }
-  for(const [base, g] of groups){
-    if(!g.shp){ if(g.dbf) throw new Error(`${base}.shp 파일이 없습니다 (.shp·.dbf·.prj를 함께 고르세요)`); continue; }
+  // 다른 폴더에 같은 이름이 있으면 레이어 이름에 폴더 이름을 붙여 구분
+  const baseCount = {}; for(const g of groups.values()) baseCount[g.base] = (baseCount[g.base]||0) + 1;
+  for(const g of groups.values()){
+    const base = baseCount[g.base] > 1 && g.dir ? g.dir.replace(/[\\/]$/,'').split(/[\\/]/).pop() + '/' + g.base : g.base;
+    if(!g.shp){ if(g.dbf) report.missing.push(base); continue; }
     const prj = g.prj ? await g.prj.text() : PRJ_5186;
     const dbfBuf = g.dbf ? await g.dbf.arrayBuffer() : null;
     let cpg = g.cpg ? (await g.cpg.text()).trim() : '';
@@ -2224,14 +2274,43 @@ function renderShpList(){
   el.querySelectorAll('input[data-id]').forEach(cb=> cb.onchange = ()=> shpLayers.find(x=>x.id===cb.dataset.id)?.layer.setVisible(cb.checked));
   el.querySelectorAll('button[data-x]').forEach(b=> b.onclick = ()=> removeShpLayer(b.dataset.x));
 }
-async function attachShp(files){
+async function attachShp(files, fromFolder){
   try{
-    const list = await parseShpFiles([...files]);
-    if(!list.length) return alert('SHP 파일을 찾지 못했습니다. .zip 하나, 또는 .shp·.dbf·.prj를 함께 골라 주세요.');
-    let n = 0; list.forEach(x=>{ n += addShpLayer(x.name, x.fc); });
-    if(list.some(x=>x.noPrj)) $('mapNote').textContent = '.prj가 없는 SHP는 GRS80 중부원점(EPSG:5186)으로 보고 그렸습니다', $('mapNote').style.display='';
+    const rep = {};
+    const list = await parseShpFiles([...files], rep);
+    if(!list.length){
+      return alert(fromFolder
+        ? `이 폴더(하위 폴더 포함)에서 SHP 파일을 찾지 못했습니다.${rep.missing.length ? '\n.shp 없이 .dbf만 있는 것: ' + rep.missing.join(', ') : ''}`
+        : rep.missing.length ? `${rep.missing.join(', ')}.shp 파일이 없습니다 (.shp·.dbf·.prj를 함께 고르세요)`
+        : 'SHP 파일을 찾지 못했습니다. .zip 하나, 또는 .shp·.dbf·.prj를 함께 골라 주세요.');
+    }
+    const before = shpLayers.length;
+    list.forEach(x=>{ addShpLayer(x.name, x.fc, {quiet: list.length > 1}); });
+    if(list.length > 1){   // 여러 세트: 모두 보이게 한 번에 맞춤
+      const ext = ol.extent.createEmpty();
+      shpLayers.slice(before).forEach(L=>{ const e = L.src.getExtent(); if(!ol.extent.isEmpty(e) && isFinite(e[0]) && Math.abs(e[0]) < 2.1e7) ol.extent.extend(ext, e); });
+      if(!ol.extent.isEmpty(ext)) map.getView().fit(ext, {padding:[40,40,40,40], maxZoom:16, duration:400});
+    }
+    const notes = [];
+    if(fromFolder || list.length > 1) notes.push(`SHP ${list.length}개 세트를 그렸습니다${rep.skipped ? ` (SHP가 아닌 파일 ${rep.skipped}개 건너뜀)` : ''}`);
+    if(rep.missing.length) notes.push(`.shp가 없어 못 그린 것: ${rep.missing.join(', ')}`);
+    if(list.some(x=>x.noPrj)) notes.push('.prj가 없는 SHP는 GRS80 중부원점(EPSG:5186)으로 보고 그렸습니다');
+    if(notes.length){ $('mapNote').textContent = notes.join(' · '); $('mapNote').style.display=''; }
     saveShps();
   }catch(e){ alert('SHP를 읽지 못했습니다: ' + e.message); }
+}
+// 끌어다 놓은 폴더를 하위 폴더까지 펼쳐 파일 목록으로
+async function filesFromDrop(dt){
+  const entries = [...(dt.items||[])].map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if(!entries.some(e=>e.isDirectory)) return {files: [...dt.files], folder: false};
+  const out = [];
+  const walk = async ent => {
+    if(ent.isFile){ const f = await new Promise((ok, no)=> ent.file(ok, no)); f._path = ent.fullPath.replace(/^\//,''); out.push(f); return; }
+    const rd = ent.createReader();
+    for(;;){ const batch = await new Promise((ok, no)=> rd.readEntries(ok, no)); if(!batch.length) break; for(const e of batch) await walk(e); }
+  };
+  for(const e of entries) await walk(e);
+  return {files: out, folder: true};
 }
 // 지도에 그린 SHP를 이 브라우저에 기억 (GeoJSON으로)
 function saveShps(){
@@ -2244,11 +2323,14 @@ async function restoreShps(){
   d.forEach(x=>{ try{ addShpLayer(x.name, x.fc, {quiet:true}); }catch(_){} });
 }
 $('shpFile').onchange = e=>{ const fs = [...e.target.files]; e.target.value=''; if(fs.length) attachShp(fs); };
+$('shpDir').onchange = e=>{ const fs = [...e.target.files]; e.target.value=''; if(fs.length) attachShp(fs, true); };
 (()=>{
   const p = $('mapPanel');
   p.addEventListener('dragover', e=>{ if([...e.dataTransfer.types].includes('Files')){ e.preventDefault(); p.classList.add('drop-on'); } });
   p.addEventListener('dragleave', e=>{ if(!p.contains(e.relatedTarget)) p.classList.remove('drop-on'); });
-  p.addEventListener('drop', e=>{ e.preventDefault(); p.classList.remove('drop-on'); if(e.dataTransfer.files.length) attachShp(e.dataTransfer.files); });
+  p.addEventListener('drop', async e=>{ e.preventDefault(); p.classList.remove('drop-on');
+    const {files, folder} = await filesFromDrop(e.dataTransfer);
+    if(files.length) attachShp(files, folder); else if(folder) alert('폴더가 비어 있습니다.'); });
 })();
 
 /* ---------- 제목·부제: 눌러서 바꾸고 이 브라우저에 기억 (대상지가 바뀔 때) ---------- */
