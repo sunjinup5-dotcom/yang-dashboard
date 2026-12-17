@@ -17,7 +17,7 @@
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:var(--ink);background:var(--bg)}
   body{display:flex;flex-direction:column}
-  header{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 18px;background:var(--accent);color:#fff}
+  header{position:relative;z-index:50;height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 18px;background:var(--accent);color:#fff}
   header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.2px;white-space:nowrap}
   header .sub{font-size:12px;opacity:.8;white-space:nowrap}
   header .spacer{flex:1}
@@ -167,12 +167,15 @@
   header .region-btn b{font-size:13.5px;color:var(--accent);font-weight:700}
   header .region-btn .chev{width:14px;height:14px;fill:none;stroke:#6b776e;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
   header .region-btn.open .chev{transform:rotate(180deg)}
-  .region-menu{z-index:1000;background:#fff;top:42px;right:0;left:auto;bottom:auto;min-width:300px;color:#222;border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.2)}
+  #regionMenu.region-menu{z-index:1000;background:#fff;top:42px;right:0;left:auto;bottom:auto;min-width:300px;color:#222;border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.2)}
   .region-menu .mh{font-weight:700;font-size:12.5px;padding:2px 6px 6px;color:#1f2a22}
-  .region-menu #regionList{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;max-height:260px;overflow:auto;margin:2px 0 6px}
-  .region-menu #regionList button{text-align:center;border:1px solid #e3e7e2;background:#fff;padding:6px 4px;border-radius:7px;cursor:pointer;font-size:12.5px;color:#1f2a22}
+  .region-menu #regionList{display:flex;flex-direction:column;gap:3px;height:calc(4 * 36px + 3 * 3px);overflow-y:auto;margin:2px 0 6px;padding-right:2px;scroll-snap-type:y proximity}
+  .region-menu #regionList button{flex:none;height:36px;display:flex;align-items:center;justify-content:space-between;border:1px solid #e3e7e2;background:#fff;padding:0 12px;border-radius:7px;cursor:pointer;font-size:13px;color:#1f2a22;scroll-snap-align:start}
+  .region-menu #regionList button small{font-size:11px;color:#8a948c}
   .region-menu #regionList button:hover{border-color:var(--accent);background:var(--accent-soft)}
   .region-menu #regionList button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .region-menu #regionList button.on small{color:rgba(255,255,255,.85)}
+  .region-menu .rl-none{color:var(--muted);font-size:12px;padding:10px 6px}
   .region-menu .mrow{display:flex;gap:4px;margin:4px 0 6px}
   .region-menu .mrow input{flex:1;padding:6px 9px;font-size:12.5px;border:1px solid #d5dbd3;border-radius:7px}
   .region-menu .mrow button{border-radius:7px;background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -199,8 +202,8 @@
   <span class="spacer"></span>
   <span class="hinfo" id="info"></span>
   <span class="region-wrap"><button id="regionBtn" class="region-btn" title="분석할 지역 바꾸기"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg><span class="lbl">분석 지역</span><b id="regionName">양주시</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-    <div class="menu region-menu" id="regionMenu" style="display:none"><div class="mh">지역 고르기</div><div id="regionList"></div>
-      <div class="mrow"><input id="regionQ" placeholder="다른 시·군·구 (예: 순천시, 강남구)"><button id="regionGo">찾기</button></div>
+    <div class="menu region-menu" id="regionMenu" style="display:none"><div class="mh">지역 고르기 <span class="hint">· 전국 85개 시</span></div>
+      <div class="mrow"><input id="regionQ" placeholder="시 이름으로 찾기 (예: 순천, 전북) · 군·구도 입력 가능"><button id="regionGo">찾기</button></div><div id="regionList"></div>
       <small>지역을 바꾸면 경계·공공 자료를 그 지역으로 다시 받습니다. 첨부 자료는 지역마다 따로 저장됩니다.</small></div></span>
   <input type="file" id="pickAny" multiple style="display:none">
   <input type="file" id="pickDir" webkitdirectory multiple style="display:none">
@@ -296,16 +299,30 @@ ol.proj.proj4.register(proj4);
 /* ---------- 지역 (헤더의 📍 지역 ▾) ----------
    지역을 바꾸면 경계·지도 범위·브이월드 시군구 코드·그림 제목이 그 지역으로 바뀐다.
    첨부 자료·보고서 자료는 지역마다 따로 저장(양주시 자료는 그대로). 현황백판·보고서 자료 ZIP은 양주시 것만 내장. */
+// 대한민국의 모든 시 (특별시·광역시·특별자치시 포함). sig = 시군구 코드(앞자리, 구가 있는 시는 4자리)
 const REGION_PRESET = [
-  {name:'양주시', full:'경기도 양주시', sig:'41630'},
-  {name:'청주시', full:'충청북도 청주시', sig:'4311'},
-  {name:'의정부시', full:'경기도 의정부시', sig:'41150'}, {name:'동두천시', full:'경기도 동두천시', sig:'41250'},
-  {name:'포천시', full:'경기도 포천시', sig:'41650'}, {name:'파주시', full:'경기도 파주시', sig:'41480'},
-  {name:'고양시', full:'경기도 고양시', sig:'4128'}, {name:'남양주시', full:'경기도 남양주시', sig:'41360'},
-  {name:'수원시', full:'경기도 수원시', sig:'4111'}, {name:'성남시', full:'경기도 성남시', sig:'4113'},
-  {name:'용인시', full:'경기도 용인시', sig:'4146'}, {name:'천안시', full:'충청남도 천안시', sig:'4413'},
-  {name:'충주시', full:'충청북도 충주시', sig:'43130'}, {name:'세종시', full:'세종특별자치시', sig:'36110'},
-];
+  ['서울특별시','서울특별시','11'],['부산광역시','부산광역시','26'],['대구광역시','대구광역시','27'],['인천광역시','인천광역시','28'],
+  ['광주광역시','광주광역시','29'],['대전광역시','대전광역시','30'],['울산광역시','울산광역시','31'],['세종시','세종특별자치시','36110'],
+  ['수원시','경기도','4111'],['성남시','경기도','4113'],['의정부시','경기도','41150'],['안양시','경기도','4117'],['부천시','경기도','4119'],
+  ['광명시','경기도','41210'],['평택시','경기도','41220'],['동두천시','경기도','41250'],['안산시','경기도','4127'],['고양시','경기도','4128'],
+  ['과천시','경기도','41290'],['구리시','경기도','41310'],['남양주시','경기도','41360'],['오산시','경기도','41370'],['시흥시','경기도','41390'],
+  ['군포시','경기도','41410'],['의왕시','경기도','41430'],['하남시','경기도','41450'],['용인시','경기도','4146'],['파주시','경기도','41480'],
+  ['이천시','경기도','41500'],['안성시','경기도','41550'],['김포시','경기도','41570'],['화성시','경기도','4159'],['광주시','경기도','41610'],
+  ['양주시','경기도','41630'],['포천시','경기도','41650'],['여주시','경기도','41670'],
+  ['춘천시','강원특별자치도','51110'],['원주시','강원특별자치도','51130'],['강릉시','강원특별자치도','51150'],['동해시','강원특별자치도','51170'],
+  ['태백시','강원특별자치도','51190'],['속초시','강원특별자치도','51210'],['삼척시','강원특별자치도','51230'],
+  ['청주시','충청북도','4311'],['충주시','충청북도','43130'],['제천시','충청북도','43150'],
+  ['천안시','충청남도','4413'],['공주시','충청남도','44150'],['보령시','충청남도','44180'],['아산시','충청남도','44200'],
+  ['서산시','충청남도','44210'],['논산시','충청남도','44230'],['계룡시','충청남도','44250'],['당진시','충청남도','44270'],
+  ['전주시','전북특별자치도','5211'],['군산시','전북특별자치도','52130'],['익산시','전북특별자치도','52140'],['정읍시','전북특별자치도','52180'],
+  ['남원시','전북특별자치도','52190'],['김제시','전북특별자치도','52210'],
+  ['목포시','전라남도','46110'],['여수시','전라남도','46130'],['순천시','전라남도','46150'],['나주시','전라남도','46170'],['광양시','전라남도','46230'],
+  ['포항시','경상북도','4711'],['경주시','경상북도','47130'],['김천시','경상북도','47150'],['안동시','경상북도','47170'],['구미시','경상북도','47190'],
+  ['영주시','경상북도','47210'],['영천시','경상북도','47230'],['상주시','경상북도','47250'],['문경시','경상북도','47280'],['경산시','경상북도','47290'],
+  ['창원시','경상남도','4812'],['진주시','경상남도','48170'],['통영시','경상남도','48220'],['사천시','경상남도','48240'],['김해시','경상남도','48250'],
+  ['밀양시','경상남도','48270'],['거제시','경상남도','48310'],['양산시','경상남도','48330'],
+  ['제주시','제주특별자치도','50110'],['서귀포시','제주특별자치도','50130'],
+].map(([name, do_, sig])=>({name, do:do_, full: do_===name || /특별자치시$/.test(do_) ? do_ : do_ + ' ' + name, sig}));
 const REGION = (()=>{ try{ const r = JSON.parse(localStorage.getItem('maps_region')||'null'); if(r && r.name && r.ll) return r; }catch(_){} return {name:'양주시', full:'경기도 양주시', sig:'41630', ll:[126.86, 37.68, 127.17, 37.96]}; })();
 const IS_YJ = REGION.sig==='41630';
 const RNS = IS_YJ ? '' : 'r' + (REGION.sig || encodeURIComponent(REGION.name)) + '/';    // 지역별 저장 칸
@@ -2174,8 +2191,12 @@ if(!IS_YJ) $('backdropBtn').style.display = 'none';     // 현황백판은 양�
 function renderRegionList(){
   const recent = (()=>{ try{ return JSON.parse(localStorage.getItem('maps_region_recent')||'[]'); }catch(_){ return []; } })();
   const all = [...REGION_PRESET]; recent.forEach(r=>{ if(!all.some(x=>x.name===r.name)) all.push(r); });
-  $('regionList').innerHTML = all.map((r,i)=>`<button data-ri="${i}" class="${r.name===REGION.name?'on':''}" title="${esc(r.full)}">${esc(r.name)}</button>`).join('');
-  $('regionList')._all = all;
+  const q = ($('regionQ').value||'').trim().replace(/\s+/g,'');
+  const shown = all.map((r,i)=>[r,i]).filter(([r])=> !q || (r.name + (r.do||r.full)).replace(/\s+/g,'').includes(q));
+  $('regionList').innerHTML = shown.length ? shown.map(([r,i])=>`<button data-ri="${i}" class="${r.name===REGION.name && (r.full===REGION.full)?'on':''}" title="${esc(r.full)}"><span>${esc(r.name)}</span><small>${esc(r.do || r.full.split(' ')[0])}</small></button>`).join('')
+    : `<div class="rl-none">목록에 없습니다 — 「찾기」로 검색</div>`;
+  $('regionList')._all = all; $('regionList')._shown = shown;
+  const on = $('regionList').querySelector('.on'); if(on && !q) on.scrollIntoView({block:'nearest'});
 }
 async function resolveRegion(r){
   busy(`${r.name} 위치 찾는 중…`);
@@ -2202,10 +2223,11 @@ async function switchRegion(r){
     location.hash = ''; location.reload();
   }catch(e){ busy(''); alert(e.message); }
 }
-$('regionBtn').onclick = e=>{ e.stopPropagation(); const m = $('regionMenu'); const show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('regionBtn').classList.toggle('open', show); if(show){ renderRegionList(); $('regionQ').focus(); } };
+$('regionBtn').onclick = e=>{ e.stopPropagation(); const m = $('regionMenu'); const show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('regionBtn').classList.toggle('open', show); if(show){ $('regionQ').value = ''; renderRegionList(); $('regionQ').focus(); } };
 $('regionMenu').addEventListener('click', e=>{ e.stopPropagation(); const b = e.target.closest('[data-ri]'); if(b) switchRegion($('regionList')._all[+b.dataset.ri]); });
-$('regionGo').onclick = ()=>{ const q = $('regionQ').value.trim(); if(q) switchRegion({name:q.split(/\s+/).pop(), full:q}); };
-$('regionQ').addEventListener('keydown', e=>{ if(e.key==='Enter') $('regionGo').click(); });
+$('regionGo').onclick = ()=>{ const q = $('regionQ').value.trim(); if(!q) return; const sh = $('regionList')._shown || []; const ex = sh.find(([r])=>r.name===q); if(ex) return switchRegion(ex[0]); switchRegion({name:q.split(/\s+/).pop(), full:q}); };
+$('regionQ').addEventListener('input', renderRegionList);
+$('regionQ').addEventListener('keydown', e=>{ if(e.key!=='Enter') return; const sh = $('regionList')._shown || []; if(sh.length===1) switchRegion(sh[0][0]); else $('regionGo').click(); });
 document.addEventListener('click', ()=>{ $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); });
 
 (async ()=>{
