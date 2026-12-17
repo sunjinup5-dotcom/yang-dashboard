@@ -93,6 +93,9 @@
   .dropzone:hover{border-color:var(--accent);background:var(--accent-soft)}
   .dropzone b{color:var(--ink);font-size:15px}
   .dropzone .big{font-size:38px;line-height:1}
+  /* 자료 첨부 아이콘 (구름 + 위 화살표) */
+  .ic-up{width:17px;height:17px;vertical-align:-3.5px;margin-right:3px;fill:none;stroke:#9a9a9a;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .ic-up.big{width:56px;height:56px;margin:0;stroke-width:1.3}
   .panel.drop-on{outline:3px dashed var(--accent);outline-offset:-6px}
   /* 크게 보기 */
   .panel.maxed{position:fixed;inset:8px;z-index:1000;box-shadow:0 10px 40px rgba(0,0,0,.25)}
@@ -180,7 +183,22 @@
   .park-bar .chip:hover{background:#fdf0ee}
   .park-bar .chip.on{background:#a4342a;color:#fff;border-color:#a4342a}
   .park-bar .pk-msg{color:var(--muted);font-size:12px}
-  .gosi-tbl{flex:none;max-height:42%;overflow:auto;border-bottom:1px solid var(--line);background:#fff}
+  .gosi-tbl{flex:1;min-height:0;overflow:auto;background:#fff}
+  /* 고시문 칸에는 고시이력 표만. 고시문 PDF·첨부는 서브 창(#subWin)에 */
+  #noticePanel #parkFrame,#noticePanel #attView{display:none!important}
+  .gosi-tbl .gosi-hint{padding:8px 10px;color:var(--muted);font-size:12px}
+  /* 서브 창: 대시보드 위에 떠 있는 창 (끌어서 이동, 오른쪽 아래 모서리로 크기, 최대화, ✕·Esc로 닫기) */
+  #subWin{position:fixed;z-index:1500;display:flex;flex-direction:column;background:#fff;border:1px solid #9fb3a5;border-radius:10px;
+    box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden;resize:both;min-width:360px;min-height:260px}
+  #subWin[hidden]{display:none}
+  #subWin.max{inset:8px!important;width:auto!important;height:auto!important;resize:none;border-radius:8px}
+  #subWin .sw-head{flex:none;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:#245f3d;color:#fff;cursor:move;user-select:none}
+  #subWin .sw-head b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #subWin .sw-head .sw-sub{font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #subWin .sw-head button{flex:none;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.45);color:#fff;padding:2px 9px;border-radius:5px;cursor:pointer;font-size:12px}
+  #subWin .sw-head button:hover{background:rgba(255,255,255,.28)}
+  #subWin iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}
+  body.sw-drag #subWin iframe{pointer-events:none}
   .gosi-tbl table{border-collapse:collapse;width:100%;font-size:12.5px}
   .gosi-tbl th,.gosi-tbl td{border:1px solid #e3e7e2;padding:4px 8px;text-align:left;white-space:nowrap}
   .gosi-tbl thead th{background:#f3f6f2;font-weight:600;position:sticky;top:0;z-index:1}
@@ -209,13 +227,14 @@
   <section class="panel" id="excelPanel">
     <div class="panel-head">
       <h2>📊 비교 현황</h2>
-      <label class="btn" title="자료 첨부: 엑셀(.xlsx) = 비교표 열기 · PDF·한글(HWPX) = 표를 읽어 비교표에 계획 블록(8열)으로 넣기. 여러 개를 함께 골라도 됩니다. 표 칸에 끌어다 놓아도 됩니다">📂 자료 첨부<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv,.pdf,.hwpx,.hwp" multiple></label>
+      <label class="btn" title="자료 첨부: 엑셀(.xlsx) = 비교표 열기 · PDF·한글(HWPX) = 표를 읽어 비교표에 계획 블록(8열)으로 넣기. 여러 개를 함께 골라도 됩니다. 표 칸에 끌어다 놓아도 됩니다"><svg class="ic-up" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5H6.2a4.2 4.2 0 0 1-.6-8.36 6 6 0 0 1 11.62-1.4A4.6 4.6 0 0 1 17.5 18.5H17"/><path d="M12 20.5v-9M8.6 14.6 12 11.2l3.4 3.4"/></svg>자료 첨부<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv,.pdf,.hwpx,.hwp" multiple></label>
       <label class="btn" title="폴더 지정: 폴더 안(하위 폴더 포함)에서 엑셀 비교표를 먼저 열고, PDF·한글(HWPX) 자료를 하나씩 확인 창으로 넣습니다. 다른 파일은 건너뜁니다. 폴더를 표 칸에 끌어다 놓아도 됩니다">📁 폴더 지정<input type="file" id="xlsxDir" webkitdirectory directory multiple></label>
       <button id="addRow" title="선택한 행 아래에 행 추가 (위 행 서식 복사)">+ 행</button>
       <button id="addCol">+ 열</button>
       <button id="delRow" class="danger">선택 행 삭제</button>
       <span class="grow"></span>
       <input type="text" id="search" placeholder="검색" style="width:110px">
+      <button id="saveBtn" title="저장 (Ctrl+S): 이 브라우저에 바로 저장하고, 크롬·엣지에서는 내 컴퓨터의 엑셀 파일에도 저장합니다. 처음 한 번은 저장할 곳을 묻고 다음부터는 같은 파일에 덮어씁니다. Shift+클릭(Ctrl+Shift+S) = 다른 이름으로 저장">💾 저장</button>
       <button id="download" class="primary">⬇ 엑셀 다운로드</button>
       <button class="maxbtn" data-max="excelPanel" title="크게 보기 (Alt+1 · 다시 누르거나 Esc로 원래대로)">⛶</button>
     </div>
@@ -242,10 +261,10 @@
         <span class="grow"></span>
         <input type="password" id="vkey" placeholder="브이월드 API 키" style="width:170px">
         <button id="applyKey">적용</button>
-        <button id="homeBtn" title="양주시 전체 보기">⌂ 양주시</button>
+        <button id="homeBtn" title="처음 위치(대상지 전체)로">⌂</button>
         <button class="maxbtn" data-max="mapPanel" title="크게 보기 (Alt+2 · 다시 누르거나 Esc로 원래대로)">⛶</button>
         <div style="flex-basis:100%;height:0"></div>
-        <label class="btn" title="SHP 자료 첨부: .zip, 또는 .shp·.dbf·.prj(·.cpg)를 함께 고르세요 (여러 세트 가능). 지도에 끌어다 놓아도 됩니다">📂 자료 첨부<input type="file" id="shpFile" accept=".zip,.shp,.dbf,.prj,.cpg,.shx" multiple></label>
+        <label class="btn" title="SHP 자료 첨부: .zip, 또는 .shp·.dbf·.prj(·.cpg)를 함께 고르세요 (여러 세트 가능). 지도에 끌어다 놓아도 됩니다"><svg class="ic-up" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5H6.2a4.2 4.2 0 0 1-.6-8.36 6 6 0 0 1 11.62-1.4A4.6 4.6 0 0 1 17.5 18.5H17"/><path d="M12 20.5v-9M8.6 14.6 12 11.2l3.4 3.4"/></svg>자료 첨부<input type="file" id="shpFile" accept=".zip,.shp,.dbf,.prj,.cpg,.shx" multiple></label>
         <label class="btn" title="폴더 지정: 폴더 안(하위 폴더 포함)의 SHP를 모두 찾아 세트마다 레이어로 그립니다. SHP가 아닌 파일은 건너뜁니다. 폴더를 지도에 끌어다 놓아도 됩니다">📁 폴더 지정<input type="file" id="shpDir" webkitdirectory directory multiple></label>
         <span class="shp-list" id="shpList"><span class="hint">첨부한 SHP가 여기에 표시됩니다</span></span>
       </div>
@@ -296,6 +315,11 @@
 </main>
 
 <!-- ===== 자료 넣기 확인 창 ===== -->
+<div id="subWin" hidden role="dialog" aria-label="고시문">
+  <div class="sw-head" id="swHead"><b id="swTitle">고시문</b><span class="sw-sub" id="swSub"></span><span style="flex:1"></span>
+    <button id="swPop" title="브라우저의 별도 창으로 열기">↗ 브라우저 창</button><button id="swMax" title="크게 / 원래대로 (머리 부분 두 번 누르기)">□</button><button id="swX" title="닫기 (Esc)">✕</button></div>
+  <iframe id="swFrame" title="고시문 보기"></iframe>
+</div>
 <div id="impDlg" class="dlg" hidden>
   <div class="dlg-box">
     <div class="dlg-head"><b>📄 자료 넣기</b> <span id="impName" class="hint"></span><span class="grow"></span><button id="impX" title="닫기">✕</button></div>
@@ -470,6 +494,7 @@ async function loadExcelJS(buf, fileName, keep){
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf);
   const prevSheet = keep ? cur()?.name : null, prevKey = keep ? selKey() : null;
+  if(!keep && state.fileName !== fileName) state.fileHandle = null;   // 다른 파일 → 저장 위치 새로
   state.xwb = wb; state.pending = false; state.dirty.clear();
   state.sheets = wb.worksheets.map(wsToSheet);
   state.fileName = fileName;
@@ -557,7 +582,7 @@ function renderGrid(){
 
 // 파일을 아직 안 연 상태: 첨부 칸
 function renderEmpty(){
-  $('gridWrap').innerHTML = `<label class="dropzone" for="xlsxFile"><span class="big">📂</span><b>파일이나 폴더를 여기에 끌어다 놓거나 클릭해서 첨부하세요</b>
+  $('gridWrap').innerHTML = `<label class="dropzone" for="xlsxFile"><svg class="ic-up big" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5H6.2a4.2 4.2 0 0 1-.6-8.36 6 6 0 0 1 11.62-1.4A4.6 4.6 0 0 1 17.5 18.5H17"/><path d="M12 20.5v-9M8.6 14.6 12 11.2l3.4 3.4"/></svg><b>파일이나 폴더를 여기에 끌어다 놓거나 클릭해서 첨부하세요</b>
     <span><b>엑셀(.xlsx)</b> — 비교표를 서식(병합·글자색·배경색·틀 고정) 그대로 보여 주고, 고친 내용은 「⬇ 엑셀 다운로드」로 받습니다.<br>
     <b>PDF·한글(HWPX)</b> — 보고서·조서의 표를 읽어 비교표에 계획 블록(8열)으로 넣습니다. 비교표가 없으면 표준 양식으로 새로 만듭니다.<br>
     <b>📁 폴더 지정</b> — 폴더 안의 엑셀을 먼저 열고, PDF·한글 자료를 하나씩 확인하며 넣습니다.</span>
@@ -627,7 +652,7 @@ function renderXl(s){
 function decodeURIComponentSafe(s){ try{ return decodeURI(s); }catch(_){ return s; } }
 
 function markDirty(){
-  $('stDirty').textContent = '● 다운로드하지 않은 수정사항 있음';
+  $('stDirty').textContent = '● 저장하지 않은 수정사항 있음 (💾 저장 · Ctrl+S)';
   $('stDirty').style.color = '#c06a1f';
 }
 function lockedStructure(){
@@ -833,6 +858,7 @@ async function openLocalExcel(f){
     if(/\.xlsx$/i.test(f.name)){
       await loadExcelJS(buf, f.name); $('stFile').textContent = '파일: ' + f.name + ' (내 컴퓨터)';
       idbPut('excel', {name:f.name, buf, at:Date.now()});
+      state.fileHandle = null; idbDel('excel_handle');            // 새로 첨부한 파일: 저장할 곳은 처음 저장할 때 고름
     }
     else loadWorkbook(XLSX.read(buf, {type:'array'}), f.name.replace(/\.(xls|csv)$/i,'.xlsx'));
   }catch(err){ alert('파일을 읽지 못했습니다: ' + err.message); }
@@ -900,8 +926,54 @@ let persistTimer = null;
 function persistSoon(){
   if(!state.xwb) return;
   clearTimeout(persistTimer);
-  persistTimer = setTimeout(async ()=>{ try{ const buf = await state.xwb.xlsx.writeBuffer(); await idbPut('excel', {name:state.fileName, buf, at:Date.now(), edited:true}); }catch(_){} }, 1200);
+  const t = setTimeout(async ()=>{ try{ const buf = await state.xwb.xlsx.writeBuffer(); await idbPut('excel', {name:state.fileName, buf, at:Date.now(), edited:true}); }catch(_){} if(persistTimer === t) persistTimer = null; }, 1200);
+  persistTimer = t;
 }
+/* ---------- 💾 저장 (Ctrl+S) ----------
+   ① 이 브라우저에 바로 저장 (창이 갑자기 꺼져도 다음에 열면 그대로)
+   ② 크롬·엣지: 내 컴퓨터의 .xlsx 파일에도 저장. 처음 한 번 저장할 곳을 고르면 다음부터 같은 파일에 덮어씀 */
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+let saving = false;
+async function saveNow(saveAs){
+  if(!state.sheets.length) return alert('먼저 엑셀 파일을 첨부하세요.');
+  if(saving) return; saving = true;
+  document.activeElement?.blur?.();                       // 편집 중인 칸 반영
+  const st = $('stDirty');
+  try{
+    if(!state.xwb){ await downloadCurrent('저장'); st.textContent = '✓ 파일로 받음 (' + hhmm() + ')'; return; }   // .xls·.csv로 연 표
+    clearTimeout(persistTimer); persistTimer = null;
+    state.xwb.calcProperties = Object.assign(state.xwb.calcProperties || {}, {fullCalcOnLoad:true});
+    const buf = await state.xwb.xlsx.writeBuffer();
+    await idbPut('excel', {name:state.fileName, buf, at:Date.now(), edited:true});
+    let where = '이 브라우저', note = '';
+    if(window.showSaveFilePicker){
+      try{
+        let hd = saveAs ? null : state.fileHandle;
+        if(hd && (await hd.queryPermission({mode:'readwrite'})) !== 'granted' && (await hd.requestPermission({mode:'readwrite'})) !== 'granted') hd = null;
+        if(!hd){
+          hd = await showSaveFilePicker({suggestedName: state.fileName.replace(/\.(xls|csv)$/i,'.xlsx'), types:[{description:'엑셀 통합 문서', accept:{[XLSX_TYPE]:['.xlsx']}}]});
+          state.fileHandle = hd; idbPut('excel_handle', {name: state.fileName, hd});
+        }
+        const w = await hd.createWritable(); await w.write(new Blob([buf], {type:XLSX_TYPE})); await w.close();
+        where = '내 컴퓨터 「' + hd.name + '」';
+        state.pending = false; state.dirty.clear(); renderGrid();
+      }catch(e){
+        if(e.name === 'AbortError') note = ' · 파일 저장은 취소함';
+        else if(/lock|busy|NoModification|InvalidState/i.test(e.name + e.message)) note = ' · 파일이 엑셀에서 열려 있어 저장하지 못함 (엑셀을 닫고 다시 저장)';
+        else note = ' · 파일 저장 실패: ' + e.message;
+      }
+    } else note = ' · 이 브라우저는 파일에 바로 저장을 지원하지 않습니다 (⬇ 엑셀 다운로드 사용)';
+    st.textContent = `✓ 저장됨 (${hhmm()}) — ${where}${note}`;
+    st.style.color = note ? '#c06a1f' : '#2f7d4f';
+  }catch(e){ alert('저장하지 못했습니다: ' + e.message); }
+  finally{ saving = false; }
+}
+$('saveBtn').onclick = e => saveNow(e.shiftKey);
+document.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && !e.altKey && (e.key==='s' || e.key==='S')){ e.preventDefault(); saveNow(e.shiftKey); }
+});
+// 자동 기억이 아직 안 끝났는데 창을 닫으려 하면 경고
+window.addEventListener('beforeunload', e=>{ if(persistTimer || saving){ e.preventDefault(); e.returnValue = ''; } });
 function saveBlob(blob, name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000); }
 async function downloadCurrent(suffix){
   document.activeElement?.blur?.();   // 편집 중인 셀 반영
@@ -925,7 +997,7 @@ async function downloadCurrent(suffix){
 $('download').onclick = async ()=>{
   await downloadCurrent('수정');
   if(!state.sheets.length) return alert('먼저 엑셀 파일을 첨부하세요.');
-  { state.pending = false; state.dirty.clear(); renderGrid(); $('stDirty').textContent = '✓ 다운로드 완료 (' + hhmm() + ')'; $('stDirty').style.color = '#2f7d4f'; }
+  { state.pending = false; state.dirty.clear(); renderGrid(); $('stDirty').textContent = '✓ 다운로드 완료 (' + hhmm() + ') — 받은 파일을 다음에 다시 첨부하세요'; $('stDirty').style.color = '#2f7d4f'; }
 };
 
 /* =====================================================================
@@ -985,17 +1057,21 @@ const map = new ol.Map({
 $('showVw').onchange = e => vwLayer.setVisible(e.target.checked);
 
 // 양주시 영역을 3×3으로 나눠 브이월드 데이터 API(GetFeature)로 받음. 도형·속성은 브이월드 원본 그대로.
-let vwLoading = null;
+let vwLoading = null, vwRetryTimer = null, vwRetries = 0;
+// ⚠ 표시를 누르면 바로 다시 시도 (label 안이라 체크박스가 바뀌지 않게 막음)
+document.addEventListener('click', e=>{ if(e.target.id==='vwCount' && /⚠/.test(e.target.textContent)){ e.preventDefault(); e.stopPropagation(); vwRetries = 0; loadVworldParks(); } }, true);
 async function loadVworldParks(){
   if(!vkey) return;
   if(vwLoading) return vwLoading;
   vwLoading = (async ()=>{
     $('vwCount').textContent = '(불러오는 중…)';
-    const [x0,y0,x1,y1] = [126.86, 37.68, 127.17, 37.96], n = 3, seen = new Set(), feats = [];
+    // 대상지 전체를 한 번에 (1,000개씩 몇 쪽). 예전처럼 9칸으로 나눠 묻지 않음 — 요청이 몰리면 브이월드가 키를 잠시 막음
+    const seen = new Set(), feats = [];
     let err = '';
-    for(let i=0;i<n;i++) for(let j=0;j<n;j++){
-      const bx = [x0+(x1-x0)*i/n, y0+(y1-y0)*j/n, x0+(x1-x0)*(i+1)/n, y0+(y1-y0)*(j+1)/n].map(v=>v.toFixed(5));
+    {
+      const bx = [126.86, 37.68, 127.17, 37.96].map(v=>v.toFixed(5));
       for(let page=1; page<=10; page++){
+        if(page > 1) await new Promise(r=>setTimeout(r, 700));
         const u = 'https://api.vworld.kr/req/data?' + new URLSearchParams({service:'data', request:'GetFeature', data:'LT_C_UPISUQ153', key:vkey, domain:location.origin,
           geomFilter:`BOX(${bx.join(',')})`, crs:'EPSG:4326', geometry:'true', attribute:'true', size:'1000', page:String(page), format:'json', errorformat:'json'});
         let d; try{ d = await jsonp(u, 20000); }catch(e){ err = e.message; break; }
@@ -1013,7 +1089,14 @@ async function loadVworldParks(){
       }
     }
     vwSrc.clear(); vwSrc.addFeatures(feats);
-    $('vwCount').textContent = feats.length ? `(${feats.length})` : (err ? '(⚠ '+err+')' : '(0)');
+    const vc = $('vwCount');
+    vc.textContent = feats.length ? `(${feats.length})` : (err ? `(⚠ ${err} — 눌러서 다시 시도)` : '(0)');
+    vc.style.cursor = err && !feats.length ? 'pointer' : '';
+    vc.title = err && !feats.length ? '브이월드에 다시 물어봅니다. 새로 받은 인증키는 브이월드에 반영될 때까지 잠시 「올바르지 않습니다」로 나올 수 있습니다.' : '';
+    // 인증키 거절: 새 키가 브이월드에 반영되기 전일 수 있으니 1분 뒤 한 번 더 (최대 5번)
+    clearTimeout(vwRetryTimer);
+    if(err && !feats.length && /인증키|KEY/i.test(err) && vwRetries < 5){ vwRetries++; vwRetryTimer = setTimeout(loadVworldParks, 60000); }
+    if(feats.length) vwRetries = 0;
     if(state.selRow>=0) highlightFeature(state.selRow, false);
   })().finally(()=>{ vwLoading = null; });
   return vwLoading;
@@ -1046,7 +1129,7 @@ $('baseLayer').onchange = ()=>{ clearHybrid(); setBase(); };
 $('applyKey').onclick = ()=>{
   vkey = $('vkey').value.trim();
   vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
-  clearHybrid(); setBase(); vwSrc.clear(); loadVworldParks();
+  clearHybrid(); setBase(); vwSrc.clear(); vwRetries = 0; loadVworldParks();
 };
 $('homeBtn').onclick = ()=> map.getView().animate({center:YANGJU, zoom:12, duration:500});
 
@@ -1173,7 +1256,18 @@ function eucEncode(s){
       if(ch.length===1 && ch!=='\uFFFD' && !eucMap.has(ch)) eucMap.set(ch, '%'+a.toString(16).toUpperCase()+'%'+b.toString(16).toUpperCase()); } }
   return [...s].map(c=> c.charCodeAt(0)<128 ? encodeURIComponent(c) : (eucMap.get(c)||encodeURIComponent(c))).join('');
 }
-function jsonp(url, ms=9000){
+// 브이월드는 요청이 짧은 시간에 몰리면 맞는 인증키도 한동안 「인증키 정보가 올바르지 않습니다」(INCORRECT_KEY)로 거절함
+// (조금 쉬면 다시 통과). 그래서 요청 수를 줄이고, 거절되면 1·2·4초 쉬었다가 다시 보낸다
+async function jsonp(url, ms=9000){
+  const vw = /api\.vworld\.kr/.test(url);
+  for(let i=0; ; i++){
+    const d = await jsonpOnce(url, ms);
+    const code = d && d.response && d.response.error && d.response.error.code;
+    if(!vw || code !== 'INCORRECT_KEY' || i >= 3) return d;
+    await new Promise(r=>setTimeout(r, 1000 * 2**i));
+  }
+}
+function jsonpOnce(url, ms=9000){
   return new Promise((res, rej)=>{
     const cb = 'vw_' + Date.now() + '_' + Math.floor(Math.random()*1e6);
     const s = document.createElement('script');
@@ -1289,7 +1383,7 @@ function openUpis(fromClick){
 }
 function renderParkBar(){
   const b = $('parkBar');
-  if(!park.name){ b.innerHTML = '<span class="pk-msg">왼쪽 표에서 공원·녹지를 고르면, 그 공원의 고시 목록(고시번호·공원명·면적)과 고시문이 여기에 뜹니다.</span>'; renderGosiTable(); blankPark(); return; }
+  if(!park.name){ b.innerHTML = '<span class="pk-msg">왼쪽 표에서 공원·녹지를 고르면, 그 공원의 고시이력(고시번호·공원명·면적)이 여기에 뜨고, 고시번호를 누르면 고시문이 서브 창으로 열립니다.</span>'; renderGosiTable(); blankPark(); return; }
   let h = `<span class="pk-name">${esc(park.name)}</span><span class="pk-loc">${esc(park.addr || park.loc)}</span>`;
   if(park.pnu) h += `<button class="chip${park.view==='upis'?' on':''}" data-act="upis" title="토지이음 도시계획 열람(옆 창): 관련 고시 정보 → 고시별 조서정보 → 고시이력">🗺 도시계획 열람 ↗</button>`;
   h += `<label class="pk-msg" title="공원을 고를 때마다 옆 창의 토지이음 도시계획 열람을 그 필지로 바꿉니다"><input type="checkbox" data-act="auto"${autoUpis()?' checked':''}> 자동으로 열기</label>`;
@@ -1390,6 +1484,44 @@ function fetchAttachment(seq, f){
   })().catch(e=>{ attCache.delete(k); throw e; }));
   return attCache.get(k);
 }
+/* 고시문 PDF를 쪽마다 그림으로 그려 보여 줌 (pdf.js).
+   브라우저 PDF 보기(내장 뷰어)에 맡기면 ① 「PDF는 열지 않고 내려받기」로 설정된 브라우저 ② 새로 쓴 창 안의 PDF를
+   내장 뷰어가 못 여는 경우에 빈 화면이 되므로, 직접 그린다. 내장 뷰어로 보는 링크는 따로 둠 */
+const PDFV_CSS = `.pdfv{flex:1;min-width:0;overflow:auto;background:#525659;padding:12px 0}
+ .pdfv canvas{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+ .pdfv .pmsg{color:#e8eae6;text-align:center;padding:30px;font:13px 'Malgun Gothic',sans-serif}
+ .zbar{display:inline-flex;gap:4px;align-items:center;white-space:nowrap;flex:none} .zbar button{font:12px 'Malgun Gothic',sans-serif;padding:2px 8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff;border-radius:4px;cursor:pointer}`;
+async function renderPdfView(doc, box, buf, zbar){
+  const token = (box._tok = (box._tok||0) + 1);
+  box.innerHTML = '<div class="pmsg">고시문을 그리는 중…</div>';
+  const lib = await loadPdfjs();
+  // ownerDocument: 글꼴을 그림을 그리는 창(고시문 보기 창·아래 칸)에 올려야 글자가 □로 안 나옴
+  const pdf = await lib.getDocument({data: new Uint8Array(buf.slice(0)), ownerDocument: doc,
+    cMapUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked:true,
+    standardFontDataUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/'}).promise;
+  if(box._tok !== token) return;
+  box.innerHTML = '';
+  let zoom = 1;
+  const win = doc.defaultView, dpr = Math.min(2, win.devicePixelRatio || 1);
+  const fitW = ()=> Math.max(300, box.clientWidth - 28);
+  const canv = [];
+  const apply = ()=> canv.forEach(c=>{ c.style.width = Math.round(fitW()*zoom) + 'px'; c.style.height = 'auto'; });
+  if(zbar){
+    zbar.innerHTML = `<span>${pdf.numPages}쪽</span><button data-z="-">−</button><button data-z="0">맞춤</button><button data-z="+">+</button>`;
+    zbar.onclick = e=>{ const z = e.target.dataset && e.target.dataset.z; if(!z) return; zoom = z==='0' ? 1 : Math.min(4, Math.max(.4, zoom * (z==='+' ? 1.25 : .8))); apply(); };
+  }
+  win.addEventListener('resize', apply);
+  for(let i=1; i<=pdf.numPages; i++){
+    if(box._tok !== token) return;
+    const page = await pdf.getPage(i);
+    const v1 = page.getViewport({scale:1});
+    const scale = Math.min(3, fitW() * 1.5 * dpr / v1.width);   // 확대해도 글자가 깨지지 않게 넉넉히
+    const vp = page.getViewport({scale});
+    const c = doc.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); c.title = i + '쪽';
+    canv.push(c); apply(); box.appendChild(c);
+    await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+  }
+}
 const VIEW_CSS = `body{margin:0;font:13px 'Malgun Gothic',sans-serif;color:#1f2a22;display:flex;flex-direction:column;height:100vh}
  .top{flex:none;padding:8px 12px;background:#2f7d4f;color:#fff;display:flex;gap:10px;align-items:center}
  .top b{font-size:14px} .top a{color:#fff} .top .sp{flex:1}
@@ -1401,6 +1533,7 @@ const VIEW_CSS = `body{margin:0;font:13px 'Malgun Gothic',sans-serif;color:#1f2a
  .att-img{flex:1;overflow:auto;background:#f3f4f2;display:flex;align-items:flex-start;justify-content:center}
  .att-img img{max-width:100%;cursor:zoom-in} .att-img img.full{max-width:none;cursor:zoom-out}
  .att-img iframe,.pdf{width:100%;height:100%;border:0;flex:1}
+ ${PDFV_CSS}
  .msg{padding:30px;color:#6b776e}`;
 let gosiWin = null;
 function gosiWinOpen(){
@@ -1441,31 +1574,74 @@ function showAttachments(g, x, root){
   const first = files.findIndex(f=>hit(f) && /\.(jpe?g|png|gif)$/i.test(f.name));
   show(first>=0 ? first : Math.max(0, files.findIndex(f=>/\.(jpe?g|png|gif)$/i.test(f.name))));
 }
-async function openGosiPdf(g){
-  park.view = gk(g); park.msg = `${gk(g)} 고시문 불러오는 중…`; renderParkBar(); renderGosiTable();
-  const seq0 = park.seq;
-  const w = gosiWinOpen();   // 누른 순간에 열어야 팝업 차단에 안 걸림
-  const head = `<b>📕 ${esc(gk(g))}</b>${g.date?` <span>${esc(g.date)}</span>`:''}<span class="sp"></span><span>${esc(park.name||'')}</span>`;
-  if(w) gosiWinWrite(w, gk(g)+' 고시문', head, '<div class="msg">고시문을 불러오는 중… (큰 PDF는 몇 초 걸립니다)</div>');
+// 고시번호를 누르면 고시문을 서브 창(대시보드 위에 떠 있는 창)에 보여 줌. 고시문 칸에는 고시이력 표만.
+// 서브 창은 페이지 안의 창이라 팝업 차단·창 뒤로 숨는 문제가 없음. 「↗ 브라우저 창」으로 진짜 별도 창도 열 수 있음
+const SW_KEY = 'subwin_rect';
+function subWinOpen(){
+  const sw = $('subWin');
+  if(sw.hidden){
+    let r = null; try{ r = JSON.parse(localStorage.getItem(SW_KEY)||'null'); }catch(_){}
+    const W = innerWidth, H = innerHeight;
+    if(!r || r.w > W || r.h > H){ const w = Math.min(900, Math.round(W*0.55)), hh = H - 90; r = {x: Math.max(8, W - w - 24), y: 70, w, h: hh}; }
+    Object.assign(sw.style, {left: Math.min(r.x, W-200)+'px', top: Math.max(0, Math.min(r.y, H-60))+'px', width: r.w+'px', height: r.h+'px'});
+    sw.hidden = false;
+  }
+  return $('swFrame').contentWindow;
+}
+function subWinClose(){ const sw = $('subWin'); if(sw.hidden) return; sw.hidden = true; $('swFrame').srcdoc = ''; park.view = ''; renderGosiTable(); }
+function subWinSave(){ const sw = $('subWin'); if(sw.hidden || sw.classList.contains('max')) return; const b = sw.getBoundingClientRect(); localStorage.setItem(SW_KEY, JSON.stringify({x:Math.round(b.left), y:Math.round(b.top), w:Math.round(b.width), h:Math.round(b.height)})); }
+(()=>{
+  const sw = $('subWin'), hd = $('swHead');
+  hd.addEventListener('pointerdown', e=>{
+    if(e.target.closest('button') || sw.classList.contains('max')) return;
+    const b = sw.getBoundingClientRect(), dx = e.clientX - b.left, dy = e.clientY - b.top;
+    document.body.classList.add('sw-drag'); hd.setPointerCapture(e.pointerId);
+    const mv = ev=>{ sw.style.left = Math.min(innerWidth-120, Math.max(-b.width+120, ev.clientX-dx))+'px'; sw.style.top = Math.min(innerHeight-40, Math.max(0, ev.clientY-dy))+'px'; };
+    const up = ()=>{ hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); document.body.classList.remove('sw-drag'); subWinSave(); };
+    hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up);
+  });
+  hd.addEventListener('dblclick', e=>{ if(!e.target.closest('button')) $('swMax').click(); });
+  // 오른쪽 아래 모서리로 크기를 바꾸는 동안 PDF 창이 마우스를 가로채지 않게
+  sw.addEventListener('pointerdown', e=>{ if(e.target===sw){ document.body.classList.add('sw-drag'); addEventListener('pointerup', ()=>{ document.body.classList.remove('sw-drag'); subWinSave(); }, {once:true}); } });
+  $('swMax').onclick = ()=>{ sw.classList.toggle('max'); $('swMax').textContent = sw.classList.contains('max') ? '❐' : '□'; };
+  $('swX').onclick = subWinClose;
+  $('swPop').onclick = ()=> gosiToWindow();
+  addEventListener('keydown', e=>{ if(e.key==='Escape' && !sw.hidden && !document.querySelector('.panel.maxed')){ e.preventDefault(); subWinClose(); } });
+})();
+// w(서브 창 안 또는 브라우저 별도 창)에 고시문 PDF, PDF가 없으면 첨부 도면을 그림
+async function gosiRender(w, g, withHead){
+  const k = gk(g);
+  const head = withHead ? `<b>📕 ${esc(k)}</b>${g.date?` <span>${esc(g.date)}</span>`:''}<span class="sp"></span><span>${esc(park.name||'')}</span>` : '';
+  const isSub = ()=> w === $('swFrame').contentWindow;
+  const onKey = d => d.addEventListener('keydown', e=>{ if(e.key==='Escape' && isSub()) subWinClose(); });
+  onKey(gosiWinWrite(w, k+' 고시문', head || '<span>고시문을 불러오는 중…</span>', '<div class="msg">고시문을 불러오는 중… (큰 PDF는 몇 초 걸립니다)</div>'));
   try{
     const x = await getGosiPdf(g);
-    if(seq0 !== park.seq && !w) return;
-    park.msg = w ? `${gk(g)} 고시문은 왼쪽 「고시문 보기」 창에 열렸습니다` : ''; renderParkBar();
-    if(w && !w.closed){
-      if(x.url) gosiWinWrite(w, gk(g)+' 고시문', head + `<a href="${x.url}" download="${esc(x.file ? x.file.name : gk(g)+'.pdf')}">내려받기</a> <a href="${esc(x.det)}" target="_blank">토지이음 원문 ↗</a>`, `<iframe class="pdf" src="${x.url}"></iframe>`);
-      else showAttachments(g, x, gosiWinWrite(w, gk(g)+' 첨부', head, '<div class="att-list"></div><div class="att-img"></div>'));
-      blankPark(`${gk(g)} 고시문은 왼쪽 「고시문 보기」 창에 열렸습니다.\n다른 고시번호를 누르면 같은 창이 바뀝니다.`);
-      return;
-    }
-    // 팝업이 막혔으면 대시보드 아래 칸에
-    park.msg = '팝업이 차단되어 아래 칸에 보여 줍니다. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트를 「항상 허용」하면 별도 창으로 열립니다.'; renderParkBar();
-    if(!x.url){ showAttachments(g, x); return; }
-    showFrame(); $('parkFrame').removeAttribute('srcdoc'); $('parkFrame').src = x.url;
+    if(w.closed || (isSub() && park.view !== k)) return;   // 닫았거나 그 사이 다른 고시를 누름
+    if(!x.url){ const d = gosiWinWrite(w, k+' 첨부', head || '<span>고시문 PDF가 없어 첨부 도면을 보여 줍니다</span>', '<div class="att-list"></div><div class="att-img"></div>'); onKey(d); showAttachments(g, x, d); return; }
+    const d = gosiWinWrite(w, k+' 고시문', (head ? head + ' ' : '') + `<span class="zbar"></span>${head?'':'<span class="sp"></span>'} <a href="${x.url}" download="${esc(x.file ? x.file.name : k+'.pdf')}">내려받기</a> <a href="${x.url}" target="_blank" title="브라우저의 PDF 보기로 새 탭에 열기 (글자 복사·검색)">PDF 보기로 열기</a> <a href="${esc(x.det)}" target="_blank">토지이음 원문 ↗</a>`, '<div class="pdfv"></div>');
+    onKey(d);
+    renderPdfView(d, d.querySelector('.pdfv'), x.buf, d.querySelector('.zbar'))
+      .catch(()=>{ d.querySelector('.pdfv').outerHTML = `<iframe class="pdf" src="${x.url}"></iframe>`; });
   }catch(e){
-    if(w && !w.closed) gosiWinWrite(w, gk(g), head, `<div class="msg">${esc(e.message)}</div>`);
-    park.msg = `${gk(g)}: ${e.message}`; renderParkBar();
+    if(!w.closed) onKey(gosiWinWrite(w, k, head || '<span>오류</span>', `<div class="msg">${esc(e.message)}</div>`));
+    park.msg = `${k}: ${e.message}`; renderParkBar();
   }
 }
+function openGosiPdf(g){
+  park.view = gk(g); park.msg = ''; renderParkBar(); renderGosiTable();
+  $('swTitle').textContent = '📕 ' + gk(g) + ' 고시문';
+  $('swSub').textContent = [g.date, park.name].filter(Boolean).join(' · ');
+  gosiRender(subWinOpen(), g, false);
+}
+// 지금 보고 있는 고시문을 브라우저의 별도 「고시문 보기」 창으로 (누른 순간 창을 열어야 팝업 차단에 안 걸림)
+function gosiToWindow(){
+  const g = park.gosi.find(x=>gk(x)===park.view); if(!g) return;
+  const w = gosiWinOpen();
+  if(!w){ park.msg = '팝업이 차단되어 브라우저 창을 열 수 없습니다. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트를 「항상 허용」해 주세요.'; renderParkBar(); return; }
+  gosiRender(w, g, true); w.focus();
+}
+window.gosiToWindow = gosiToWindow;
 
 /* ---------- 고시 표: 고시번호 · 공원명 · 면적(기정·변경·변경후) ----------
    면적은 고시문 PDF의 「공원(녹지) 결정(변경) 조서」에서 이 공원 줄을 찾아 원문 그대로 옮긴다.
@@ -1499,7 +1675,8 @@ function renderGosiTable(){
          `<td class="num">${r?esc(r.c):''}${r && r.b && !/^[-－]$/.test(r.b) ? ` <span class="muted">(${esc(r.b)})</span>` : ''}</td>` +
          `<td>${note}<span class="src"> · ${esc(g.src||'')}</span></td></tr>`;
   });
-  box.innerHTML = h + '</tbody></table>' + (histMsg ? `<div class="empty" style="padding:6px 10px">${esc(histMsg)}</div>` : '');
+  box.innerHTML = h + '</tbody></table>' + (histMsg ? `<div class="empty" style="padding:6px 10px">${esc(histMsg)}</div>` : '') +
+    '<div class="gosi-hint">고시번호를 누르면 고시문이 서브 창으로 열립니다 (끌어서 옮기기 · 오른쪽 아래 모서리로 크기 조절 · Esc로 닫기)</div>';
 }
 
 let pdfjsReady = null;
@@ -1666,7 +1843,7 @@ $('openNew').onclick = ()=>{
   if(mode==='eum'){ eumSubmit('_blank'); return; }
   if(mode==='park'){
     if(park.view==='upis' && park.pnu) window.open(upisUrl(), '_blank');
-    else if(park.view){ const g = park.gosi.find(x=>gk(x)===park.view); if(g) getGosiPdf(g).then(x=>window.open(x.url || x.det,'_blank')).catch(()=>{}); }
+    else if(park.view) gosiToWindow();
     return;
   }
   const n=notices[activeNotice]; if(n) window.open(n.url,'_blank');
@@ -2109,7 +2286,7 @@ function applyImport(){
   // 새 블록이 보이게 오른쪽으로
   const s = cur(), L2 = sheetLayout(s.ws), b = L2 && L2.blocks.find(x=>x.title===title);
   if(b){ const el = gridWrap.querySelector(`.cell[data-r="${L2.hdr-1}"][data-c="${b.c-1}"]`); el?.scrollIntoView({inline:'center', block:'nearest'}); }
-  $('stDirty').textContent = `● 「${title}」 블록에 ${recs.length}행 넣음 (주황 칸) — 다운로드하지 않은 수정사항 있음`;
+  $('stDirty').textContent = `● 「${title}」 블록에 ${recs.length}행 넣음 (주황 칸) — 저장하지 않은 수정사항 있음 (💾 저장 · Ctrl+S)`;
 }
 $('impOk').onclick = applyImport;
 
@@ -2122,7 +2299,7 @@ async function newStandardWorkbook(){
     const ws = wb.addWorksheet(n, {views:[{state:'frozen', xSplit:4, ySplit:6}]});
     [5.5, 14, 26, 26].forEach((w,i)=> ws.getColumn(i+1).width = w);
     ws.getCell('A1').value = `${n} 계획별 조성현황 비교`; ws.getCell('A1').font = {bold:true, size:14}; ws.mergeCells('A1:D1');
-    ws.getCell('A2').value = `※ 면적 ㎡. ${place} — 「📂 파일 첨부」로 넣은 PDF·한글 자료가 계획 블록(8열)으로 오른쪽에 붙습니다.`; ws.getCell('A2').font = {size:9, color:{argb:'FF555555'}};
+    ws.getCell('A2').value = `※ 면적 ㎡. ${place} — 「자료 첨부」로 넣은 PDF·한글 자료가 계획 블록(8열)으로 오른쪽에 붙습니다.`; ws.getCell('A2').font = {size:9, color:{argb:'FF555555'}};
     ['연번','구분','공원·녹지명','위치'].forEach((t,i)=>{ const c = ws.getCell(3, i+1); c.value = t; Object.assign(c, JSON.parse(JSON.stringify(head))); Object.assign(ws.getCell(4, i+1), JSON.parse(JSON.stringify(head))); ws.mergeCells(3, i+1, 4, i+1); });
     ws.getCell('A5').value = '자료 기준'; ws.mergeCells('A5:D5'); ws.getCell('A5').alignment = {horizontal:'center', vertical:'middle'}; ws.getCell('A5').fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFF2F2F2'}};
     ws.getCell('A6').value = '합계'; ws.mergeCells('A6:C6'); ws.getCell('D6').value = '면적 합계 / 개소 →';
@@ -2365,6 +2542,7 @@ setBase(); showNotice(-1); renderParkBar(); loadVworldParks();
     try{
       await loadExcelJS(x.buf, x.name);
       $('stFile').textContent = `파일: ${x.name} (지난번에 연 파일${x.edited?' · 고친 내용 포함':''})`;
+      const hx = await idbGet('excel_handle'); if(hx && hx.name === x.name && hx.hd) state.fileHandle = hx.hd;
       if(x.edited){ state.pending = true; markDirty(); }
     }catch(_){ idbDel('excel'); }
   }
