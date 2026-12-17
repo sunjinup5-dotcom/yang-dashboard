@@ -135,8 +135,15 @@
   .splitbtn button:first-child{border-radius:5px 0 0 5px}
   .splitbtn button:last-child{border-radius:0 5px 5px 0;border-left:none;padding:5px 7px}
   .menu{position:absolute;right:12px;bottom:44px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:4px;z-index:30;min-width:240px}
-  .menu button{display:block;width:100%;text-align:left;border:none;border-radius:4px;padding:7px 10px}
-  .menu button small{display:block;color:var(--muted);font-size:11px}
+  .menu label{display:flex;gap:8px;align-items:flex-start;padding:5px 8px;border-radius:4px;cursor:pointer;font-size:12.5px}
+  .menu label:hover{background:var(--accent-soft)}
+  .menu label input{margin-top:2px}
+  .menu small{display:block;color:var(--muted);font-size:11px}
+  .menu .mh{font-size:11px;font-weight:700;color:var(--muted);padding:6px 8px 2px}
+  .menu .mrow{display:flex;gap:6px;justify-content:flex-end;padding:6px 6px 2px;border-top:1px solid var(--line);margin-top:4px}
+  .menu .go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .fig .pick{flex:none;margin:0 2px 0 0;align-self:center;cursor:pointer}
+  #figList.picking .fig .pick{display:inline-block}
   .empty{padding:30px 16px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
 </style>
 </head>
@@ -203,13 +210,19 @@
       <button id="applyKey">적용</button>
       <span class="splitbtn">
         <button id="pngBtn" title="지금 지도 화면을 PNG로 저장">PNG</button>
-        <button id="saveMenuBtn" title="다른 형식으로 저장">▾</button>
+        <button id="saveMenuBtn" title="형식·그림을 여러 개 골라 한 번에 받기">▾</button>
       </span>
       <div class="menu" id="saveMenu" style="display:none">
-        <button data-fmt="png">PNG 이미지<small>지금 지도 화면 + 제목·방위표·축척</small></button>
-        <button data-fmt="gis">GIS (GeoJSON)<small>레이어별 GeoJSON · 래스터는 PNG+좌표파일</small></button>
-        <button data-fmt="shp">SHP<small>shp·shx·dbf·prj·qml (EPSG:5186) ZIP</small></button>
-        <button data-fmt="qgz">QGIS 프로젝트 (qgz)<small>색·범례 포함 · 압축을 풀고 .qgz를 여세요</small></button>
+        <div class="mh">형식 (여러 개 고르면 ZIP 하나로)</div>
+        <label><input type="checkbox" data-fmt="png" checked><span>PNG 이미지<small>지도 화면 + 제목·방위표·축척</small></span></label>
+        <label><input type="checkbox" data-fmt="gis"><span>GIS (GeoJSON)<small>레이어별 GeoJSON · 래스터는 PNG+좌표파일</small></span></label>
+        <label><input type="checkbox" data-fmt="shp"><span>SHP<small>shp·shx·dbf·prj·qml (EPSG:5186)</small></span></label>
+        <label><input type="checkbox" data-fmt="qgz"><span>QGIS 프로젝트 (qgz)<small>색·범례 포함 · 압축을 풀고 .qgz를 여세요</small></span></label>
+        <div class="mh">그림</div>
+        <label><input type="radio" name="scope" value="cur" checked><span>지금 그림</span></label>
+        <label><input type="radio" name="scope" value="multi"><span>여러 그림 <b id="pickCount">0</b>장<small>삽도 목록의 체크칸으로 고르기</small></span></label>
+        <div class="mrow"><button id="fmtAll" type="button">형식 모두</button><button id="saveGo" type="button" class="go">⬇ 받기</button></div>
+      </div>
       </div>
     </div>
   </section>
@@ -253,6 +266,7 @@ const FIGS = [
   ['도1','양주시 공원서비스권역 및 소외지역 분석도'],['도2','양주시 공원서비스 수준(30m 격자 중첩 횟수) 분석도'],
   ['도3','양주시 공원확충 후보부지 분석도'],['도4','양주시 집계구별 공원서비스 소외인구 분포도'],
   ['도5','양주시 공원서비스 소외지역 내 국공유지 현황도'],['도6','양주시 소외지역 내 연속 국공유지(1만㎡ 이상) 현황도'],
+  ['A1','양주시 공원 서비스율 분석 및 소외지역 도출'],['A2','양주시 공원서비스 소외지역 토지 소유 구분(국공유지·사유지)'],
 ].map(([no,title])=>({no, title, key:figKey(no,title)}));
 const CATS = [
   ['현황백판', n => n==='00'],
@@ -260,7 +274,7 @@ const CATS = [
   ['자연환경 (동물상·생태)', n => /^2-(3[2-9]|40)$/.test(n)],
   ['인문환경 (토지이용·시설·문화)', n => /^2-(4[1-9]|5\d|6[0-3])$/.test(n)],
   ['공원·녹지 현황', n => /^2-(6[4-9]|7\d)$/.test(n)],
-  ['공원서비스·후보부지 분석', n => /^도/.test(n)],
+  ['공원서비스·후보부지 분석', n => /^(도|A)/.test(n)],
 ];
 
 /* ---------- 색 (보고서 삽도와 같은 값) ---------- */
@@ -302,6 +316,8 @@ const API = {
   '2-67': {kind:'vw', upis:'plaza', layers:[[UPIS,'도시계획 공간시설']], src:'브이월드 도시계획(공간시설) 중 광장·공공공지'},
   '2-65': {kind:'svc', mode:'cover', src:'공원 경계 → 유치거리 버퍼 계산'},
   '도1':  {kind:'svc', mode:'cover', src:'공원 경계 → 유치거리 버퍼, 서비스권·소외지역 계산'},
+  'A1':  {kind:'svc2', src:'공원 경계 → 유치거리 버퍼 · 시가지(용도지역 주거·상업·공업) · 인구(첨부 시)'},
+  'A2':  {kind:'own', src:'분석 1의 소외 시가지 × 토지 소유 구분 필지'},
   '도2':  {kind:'svc', mode:'count', src:'공원 경계 → 30m 격자별 서비스권 중첩 횟수 계산'},
 };
 
@@ -345,6 +361,11 @@ const NEEDS = {
   '도4':  [N('집계구별 인구','통계청 SGIS 집계구 경계 + 인구 SHP','SHP·ZIP','인구·서비스인구')],
   '도5':  [N('소외지역 내 국공유지','토지소유정보로 거른 국공유지 필지 SHP','SHP·ZIP','소유구분')],
   '도6':  [N('연속 국공유지 (1만㎡ 이상)','국공유지를 합쳐 1만㎡ 이상만 남긴 SHP','SHP·ZIP','면적')],
+  'A1':  [N('공원 경계','브이월드 키가 있으면 자동(도시계획 공원). 더 정확하게는 「2-64 공원 현황도」에 공원 SHP 첨부','SHP·ZIP','공원 종류'),
+          N('시가지(분모)','브이월드 키가 있으면 자동(용도지역 중 주거·상업·공업). 없으면 여기에 시가화지역 SHP 첨부','SHP·ZIP',''),
+          N('(선택) 인구','통계청 SGIS 집계구 경계+인구 SHP, 또는 격자 인구 SHP — 여기에 첨부하면 인구 기준 서비스율·소외 인구 계산','SHP·ZIP','인구 필드(인구·pop·tot_ppltn 등)')],
+  'A2':  [N('토지 소유 구분 필지','국가공간정보포털 「토지소유정보」(양주시) 또는 연속지적도+소유구분 결합 SHP — 여기나 「2-53 토지소유 현황도」에 첨부. 보고서 자료 ZIP이 있으면 그 2-53 자료를 씀','SHP·ZIP','소유구분(국유지·도유지·군유지·개인·법인…)'),
+          N('공원 경계·시가지','분석 1과 같음','','')],
 };
 const FIELD_HINT = ['spcs_korea','종명','국명','나무종','수종','species','imsang_grp','임상','label','등급','grade','eczm_grad','시대','texture','토성','type','종류','level','학교급','status','소유구분','lndcvg_l_1','zone'];
 
@@ -1020,6 +1041,195 @@ async function buildSvc(fig, a){
     caveat:'유치거리는 위 표의 값을 썼습니다(도시공원법 시행규칙 기준을 단순화). 산지·하천까지 시 전체 면적에 들어가므로 시가지 기준 서비스율보다 낮게 나옵니다. 공원 유형은 시설 이름으로 추정했습니다.'};
 }
 
+// ---- 분석 1·2: 시가지·인구 기준 서비스율, 소외지역, 소유 구분 ----
+function polysOf(g){ if(!g) return []; const t = g.getType();
+  return t==='Polygon' ? [g.getCoordinates()] : t==='MultiPolygon' ? g.getCoordinates() : t==='GeometryCollection' ? g.getGeometries().flatMap(polysOf) : []; }
+function fillPolys(ctx, feats, toPx, ox=0, oy=0){
+  ctx.beginPath();
+  feats.forEach(f=> polysOf(f.getGeometry()).forEach(poly=> poly.forEach(ring=> ring.forEach((c,i)=>{ const [X,Y] = toPx(c); i ? ctx.lineTo(X-ox,Y-oy) : ctx.moveTo(X-ox,Y-oy); }))));
+  ctx.fill('evenodd');
+}
+async function svcCore(){
+  const b = await getBoundary();
+  const {parks, src} = await svcParks();
+  if(!parks.length) throw new Error('공원 경계를 받지 못했습니다');
+  const dist = svcDist();
+  const ext = b.geom.getExtent();
+  const lat = ol.proj.toLonLat(ol.extent.getCenter(ext))[1], k = 1/Math.cos(lat*Math.PI/180), res = 30*k;
+  const W = Math.ceil((ext[2]-ext[0])/res)+2, H = Math.ceil((ext[3]-ext[1])/res)+2;
+  const extent = [ext[0]-res, ext[3]+res-H*res, ext[0]-res+W*res, ext[3]+res];
+  const toPx = ([x,y]) => [(x-extent[0])/res, (extent[3]-y)/res];
+  const mask = maskFor(b.geom, W, H, extent, res);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d', {willReadFrequently:true});
+  ctx.fillStyle = ctx.strokeStyle = '#000'; ctx.lineJoin = ctx.lineCap = 'round';
+  parks.forEach(f=>{
+    const t = f.get('분류'), d = (t==='근린공원' && measure(f,'poly') >= 30000) ? dist['근린공원(3만㎡ 이상)'] : (dist[t] ?? dist['기타 공원']);
+    fillPolys(ctx, [f], toPx); ctx.lineWidth = 2*d*k/res; ctx.stroke();
+  });
+  const d = ctx.getImageData(0,0,W,H).data, cover = new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++) cover[i] = d[i*4+3] > 0 ? 1 : 0;
+  return {b, parks, src, W, H, extent, res, toPx, mask, cover};
+}
+const rasterize = (G, feats) => {
+  const cv = document.createElement('canvas'); cv.width = G.W; cv.height = G.H;
+  const ctx = cv.getContext('2d', {willReadFrequently:true}); ctx.fillStyle = '#000';
+  fillPolys(ctx, feats, G.toPx);
+  const d = ctx.getImageData(0,0,G.W,G.H).data, m = new Uint8Array(G.W*G.H);
+  for(let i=0;i<G.W*G.H;i++) m[i] = d[i*4+3] > 127 ? 1 : 0;
+  return m;
+};
+const POP_RE = /^(인구|총인구|pop|population|tot_?ppltn|tot_?pop|ppltn|인구수|val|value)$/i;
+async function urbanAndPop(){
+  // 분석 1에 첨부한 파일: 인구 필드가 있으면 인구, 아니면 시가지 면
+  const gj = new ol.format.GeoJSON();
+  let urban = null, urbanSrc = '', pop = null, popField = '';
+  for(const x of (await figFiles('A1')).length ? await parseFigFiles('A1') : []){
+    const fs = gj.readFeatures(x.fc, {featureProjection:'EPSG:3857'}).filter(f=>gtype(f.getGeometry())==='poly');
+    if(!fs.length) continue;
+    const pf = Object.keys(fs[0].getProperties()).find(k=>POP_RE.test(k)) || Object.keys(fs[0].getProperties()).find(k=>/인구|pop/i.test(k) && !/밀도|density/i.test(k));
+    if(pf){ pop = fs; popField = pf; } else { urban = (urban||[]).concat(fs); urbanSrc = '첨부한 시가지 파일'; }
+  }
+  if(!urban && vkey){
+    const b = await getBoundary();
+    const all = (await vwFeatures('LT_C_UQ111')).filter(f=>inCity(f, b));
+    const txt = f => Object.entries(f.getProperties()).filter(([k,v])=>k!=='geometry' && typeof v==='string').map(([k,v])=>v).join(' ');
+    const u = all.filter(f=>/주거|상업|공업/.test(txt(f)));
+    urban = u.length ? u : all; urbanSrc = u.length ? '브이월드 용도지역(주거·상업·공업)' : '브이월드 도시지역 전체';
+  }
+  return {urban, urbanSrc, pop, popField};
+}
+async function buildSvc2(fig){
+  const G = await svcCore();
+  const {urban, urbanSrc, pop, popField} = await urbanAndPop();
+  const N = G.W*G.H, cell = 900;
+  const um = urban ? rasterize(G, urban) : null;
+  const cls = new Uint8Array(N).fill(255);
+  let uAll = 0, uCov = 0, all = 0, cov = 0;
+  for(let i=0;i<N;i++){
+    if(!G.mask[i]) continue; all++; if(G.cover[i]) cov++;
+    if(um){ if(!um[i]) continue; uAll++; if(G.cover[i]){ uCov++; cls[i] = 0; } else cls[i] = 1; }
+    else cls[i] = G.cover[i] ? 0 : 1;
+  }
+  const PALU = [['시가지 내 서비스권', C(159,209,139,200)], ['소외지역(시가지)', C(230,57,70,220)]];
+  const LR = rasterL(um ? '서비스권·소외 시가지' : '서비스권·소외지역', classCanvas(G.W, G.H, cls, PALU.map(p=>p[1])), G.extent, PALU.map(([l,c],i)=>({value:i, label:l, color:c})));
+  const PR = catRenderer('분류', PAL.park.map(p=>p[0]).filter(v=>G.parks.some(f=>f.get('분류')===v)), 'poly', PAL.park);
+  const layers = [vectorL('분석 대상 공원', G.parks, PR, 'poly'), LR];
+  if(urban) layers.push(vectorL('시가지(분모)', urban, {type:'single', symbol:{kind:'Fill', color:[0,0,0,0], outline:[90,90,90,255], outline_width:.15, outline_style:'dash'}}, 'poly'));
+  const stats = [];
+  const tot = um ? uAll : all, ok = um ? uCov : cov;
+  stats.push({title: um ? '시가지 기준 서비스율' : '시 면적 기준 서비스율 (시가지 자료 없음)', geom:'poly', keepOrder:true, total:tot*cell,
+    rows:[{label:'서비스권', v:ok*cell, pct:ok/tot*100, color:PALU[0][1]}, {label:'소외지역', v:(tot-ok)*cell, pct:(tot-ok)/tot*100, color:PALU[1][1]}]});
+  // 읍면동별 소외지역
+  let emdRows = [];
+  if(G.b.emd.length){
+    emdRows = G.b.emd.map(f=>{
+      const m = rasterize(G, [f]); let a = 0, u = 0;
+      for(let i=0;i<N;i++){ if(!m[i] || cls[i]===255) continue; a++; if(cls[i]===1) u++; }
+      const nmv = String(f.get('emd')||f.get('emd_kor_nm')||f.get('adm_nm')||'').split(' ').pop();
+      return {label:nmv, v:u*cell, pct: a ? u/a*100 : 0, base:a*cell};
+    }).filter(r=>r.base>0).sort((x,y)=>y.v-x.v);
+    stats.push({title:'읍면동별 소외지역 (면적 · 그 읍면동 '+(um?'시가지':'면적')+' 중 %)', geom:'poly', keepOrder:true, total:emdRows.reduce((s,r)=>s+r.v,0), rows:emdRows, pctOwn:true});
+  }
+  // 인구 기준
+  let popRes = null;
+  if(pop){
+    let sAll = 0, sCov = 0; const byEmd = [];
+    const sc = document.createElement('canvas'), sctx = sc.getContext('2d', {willReadFrequently:true});
+    pop.forEach(f=>{
+      const pv = +String(f.get(popField)).replace(/,/g,''); if(!isFinite(pv) || pv<=0) return;
+      const e = f.getGeometry().getExtent(); const [x0,y0] = G.toPx([e[0],e[3]]), [x1,y1] = G.toPx([e[2],e[1]]);
+      const ox = Math.max(0, Math.floor(x0)), oy = Math.max(0, Math.floor(y0)), w = Math.min(G.W, Math.ceil(x1)+1)-ox, h = Math.min(G.H, Math.ceil(y1)+1)-oy;
+      let n = 0, c = 0;
+      if(w>0 && h>0){ sc.width = w; sc.height = h; sctx.fillStyle = '#000'; fillPolys(sctx, [f], G.toPx, ox, oy);
+        const d = sctx.getImageData(0,0,w,h).data;
+        for(let yy=0;yy<h;yy++) for(let xx=0;xx<w;xx++) if(d[(yy*w+xx)*4+3] > 127){ const i = (oy+yy)*G.W+ox+xx; n++; if(G.cover[i]) c++; } }
+      if(!n){ const [px,py] = G.toPx(repPoint(f.getGeometry())); const i = Math.floor(py)*G.W+Math.floor(px); n = 1; c = G.cover[i] ? 1 : 0; }
+      sAll += pv; sCov += pv*c/n;
+    });
+    popRes = {all:sAll, cov:sCov};
+    stats.unshift({title:'인구 기준 서비스율', geom:'count', keepOrder:true, total:sAll, unit:'명',
+      rows:[{label:'서비스권 안 인구', v:sCov, pct:sCov/sAll*100, color:PALU[0][1]}, {label:'소외 인구', v:sAll-sCov, pct:(sAll-sCov)/sAll*100, color:PALU[1][1]}]});
+  }
+  svcLast = {G, cls};
+  return {layers, stats, svc2:true, nParks:G.parks.length, urban:!!um, popRes, emdRows,
+    srcLabel:`${G.src} → 유치거리 버퍼(30m 격자) · 시가지: ${urbanSrc || '없음(시 전체)'}${pop ? ' · 인구: 첨부 파일('+popField+')' : ''} · ${today()}`,
+    caveat:'유치거리는 2-65 그림의 값(도시공원법 시행규칙 단순화)을 씁니다. 공원 유형은 시설 이름으로 추정했습니다.' + (um ? '' : ' 시가지 자료가 없어 시 전체 면적으로 나눴습니다(브이월드 키를 넣거나 시가화지역 SHP를 첨부하면 시가지 기준).') + (pop ? '' : ' 인구 SHP를 첨부하면 인구 기준 서비스율도 냅니다.')};
+}
+let svcLast = null;
+const OWN_PAL = [['국유지',C(198,40,40)],['공유지(도·시·군유지)',C(245,124,0)],['사유지(개인)',C(170,170,170)],['사유지(법인·종중 등)',C(120,120,140)],['기타·미상',C(220,220,220)]];
+function ownClass(v){
+  const s = String(v||'');
+  if(/국유|국가/.test(s)) return '국유지';
+  if(/도유|시유|군유|공유|시도|시군|지자체|구유/.test(s)) return '공유지(도·시·군유지)';
+  if(/개인|사유/.test(s)) return '사유지(개인)';
+  if(/법인|종중|종교|기타단체|외국/.test(s)) return '사유지(법인·종중 등)';
+  return '기타·미상';
+}
+async function parcelSource(){
+  const gj = new ol.format.GeoJSON();
+  for(const k of ['A2','2-53']){
+    if(!(await figFiles(k)).length) continue;
+    const fs = []; (await parseFigFiles(k)).forEach(x=> gj.readFeatures(x.fc, {featureProjection:'EPSG:3857'}).forEach(f=>{ if(gtype(f.getGeometry())==='poly') fs.push(f); }));
+    if(fs.length) return {fs, src:`${k==='A2'?'분석 2':'2-53'}에 첨부한 필지 파일`};
+  }
+  if(M){
+    const f = M.figures.find(x=>x.no==='2-53');
+    if(f){ const fs = []; for(const id of f.layers){ const S = M.layers[id]; if(!S || S.geom!=='poly') continue;
+      fs.push(...gj.readFeatures(await repFile(S.file), {featureProjection:'EPSG:3857'})); }
+      if(fs.length) return {fs, src:'보고서 자료 2-53'}; }
+  }
+  throw new Error('토지 소유 구분 필지가 없습니다. 왼쪽 「필요한 자료」의 필지 SHP를 첨부하세요');
+}
+async function buildOwn(fig){
+  const {fs, src} = await parcelSource();
+  const keys = Object.keys(fs[0].getProperties()).filter(k=>k!=='geometry');
+  const field = keys.find(k=>/^(소유구분|posesn_se|posesn_se_code_nm|소유자구분|own_?type|owner_?type)$/i.test(k)) || keys.find(k=>/소유|posesn|own/i.test(k));
+  if(!field) throw new Error('필지 파일에서 소유 구분 필드를 찾지 못했습니다 (필드 이름에 「소유」가 들어가야 함)');
+  await buildSvc2(FIGS.find(f=>f.key==='A1'));      // 유치거리·첨부 자료가 바뀌었을 수 있어 매번 새로
+  const {G, cls} = svcLast;
+  // 필지마다 소외지역 격자와 겹치는 면적 (작은 필지는 대표점으로)
+  const sc = document.createElement('canvas'), sctx = sc.getContext('2d', {willReadFrequently:true});
+  const sel = [];
+  fs.forEach(f=>{
+    const g = f.getGeometry(); const e = g.getExtent();
+    const [x0,y0] = G.toPx([e[0],e[3]]), [x1,y1] = G.toPx([e[2],e[1]]);
+    const ox = Math.max(0, Math.floor(x0)), oy = Math.max(0, Math.floor(y0)), w = Math.min(G.W, Math.ceil(x1)+1)-ox, h = Math.min(G.H, Math.ceil(y1)+1)-oy;
+    if(w<=0 || h<=0) return;
+    let n = 0, u = 0;
+    if(w*h > 4){ sc.width = w; sc.height = h; sctx.fillStyle = '#000'; fillPolys(sctx, [f], G.toPx, ox, oy);
+      const d = sctx.getImageData(0,0,w,h).data;
+      for(let yy=0;yy<h;yy++) for(let xx=0;xx<w;xx++) if(d[(yy*w+xx)*4+3] > 127){ n++; if(cls[(oy+yy)*G.W+ox+xx]===1) u++; } }
+    let area;
+    if(n){ if(!u) return; area = u*900; }
+    else{ const c = repPoint(g); if(!c) return; const [px,py] = G.toPx(c); if(cls[Math.floor(py)*G.W+Math.floor(px)]!==1) return; area = measure(f,'poly'); }
+    const c = f.clone(); c.set('소유분류', ownClass(f.get(field))); c.set('_under', area); c.set('_big', measure(f,'poly') > 2e5); sel.push(c);
+  });
+  if(!sel.length) throw new Error('소외지역 안에서 필지를 찾지 못했습니다');
+  const R = catRenderer('소유분류', OWN_PAL.map(p=>p[0]).filter(v=>sel.some(f=>f.get('소유분류')===v)), 'poly', OWN_PAL);
+  const agg = new Map(); let tot = 0;
+  sel.forEach(f=>{ const k = f.get('소유분류'), a = f.get('_under'); tot += a; const o = agg.get(k) || {v:0, n:0}; o.v += a; o.n++; agg.set(k, o); });
+  const merged = sel.some(f=>f.get('_big'));    // 20ha가 넘는 면 = 소유 구분별로 합쳐 둔 자료(보고서 자료) → 필지 수·목록에서 뺌
+  const st = {title:'소외지역 내 토지 소유 구분 (소외지역과 겹친 면적)', geom:'poly', total:tot, keepOrder:true,
+    rows: OWN_PAL.map(([l,c])=>({label:l, v:(agg.get(l)||{v:0}).v, pct:tot ? (agg.get(l)||{v:0}).v/tot*100 : 0, color:c})).filter(r=>r.v>0)};
+  const bigCls = new Set(sel.filter(f=>f.get('_big')).map(f=>f.get('소유분류')));
+  st.counts = {}; agg.forEach((o,k)=>{ if(!bigCls.has(k)) st.counts[k] = o.n; });
+  const pub = sel.filter(f=>!f.get('_big') && /국유지|공유지/.test(f.get('소유분류'))).map(f=>({f, a:f.get('_under')})).sort((x,y)=>y.a-x.a);
+  const lab = keys.find(k=>/^(지번|jibun|addr|주소|소재지|lnm_?lndcgr_?smbol)$/i.test(k)) || keys.find(k=>/지번|주소|jibun|addr/i.test(k));
+  const st2 = {title:'소외지역 내 국공유지 큰 필지 (상위 15)', geom:'poly', keepOrder:true, total:pub.reduce((s,x)=>s+x.a,0),
+    rows: pub.slice(0,15).map((x,i)=>({label:`${i+1}. ${lab ? x.f.get(lab) : ''} ${x.f.get('소유분류')==='국유지'?'(국)':'(공)'}`.trim(), v:x.a, pct:0}))};
+  st2.rows.forEach(r=> r.pct = st2.total ? r.v/st2.total*100 : 0);
+  return {layers:[vectorL(merged ? '토지 소유 구분' : '소외지역에 걸친 필지', sel, R, 'poly'), svcLayerFrom()], stats: pub.length ? [st, st2] : [st], own:true, nSel:sel.length, merged,
+    srcLabel:`${src}(필드: ${field}) × 분석 1 소외지역 · ${today()}`,
+    caveat:'필지가 소외지역(서비스권 밖, 시가지 자료가 있으면 그 안) 30m 격자와 겹친 면적을 셉니다(900㎡보다 작은 필지는 대표점 기준). 소유 구분은 필드 값의 글자(국유·도유·시유·군유·개인·법인 등)로 나눴습니다.'};
+}
+function svcLayerFrom(){
+  const {G, cls} = svcLast;
+  const c2 = new Uint8Array(cls.length).fill(255); for(let i=0;i<cls.length;i++) if(cls[i]===1) c2[i] = 0;
+  const L = rasterL('소외지역', classCanvas(G.W, G.H, c2, [C(230,57,70,70)]), G.extent, [{value:0, label:'소외지역', color:C(230,57,70,70)}]);
+  L.isBase = true; return L;
+}
+
 // ---- 현황백판 ----
 async function buildBase(fig){
   const layers = [];
@@ -1119,6 +1329,17 @@ function interpret(fig, r){
   }else if(api && k==='2-19'){
     out.push(`남향계(남동·남·남서향)가 ${fmt(sumPct(['남동향','남향','남서향']))}%, 북향계(북서·북·북동향)가 ${fmt(sumPct(['북서향','북향','북동향']))}%, 평지가 ${fmt(pct('평지'))}%입니다.`);
     out.push('남향 사면은 일조가 좋아 휴게·운동 공간과 초화류 식재에, 북향 사면은 그늘에 강한 식생과 보전 녹지에 알맞습니다.');
+  }else if(r.svc2){
+    const st0 = r.stats.find(x=>/서비스율/.test(x.title) && x.unit!=='명');
+    const sp = st0.rows[0].pct;
+    out.push(`분석 대상 공원 ${fmt(r.nParks,0)}개소의 유치거리로 보면, ${r.urban ? '시가지' : '시 전체 면적'}의 ${fmt(sp)}%가 공원서비스권이고 ${fmt(100-sp)}%(${amount(st0.rows[1].v,'poly')})가 소외지역입니다.`);
+    if(r.popRes) out.push(`인구 기준으로는 ${fmt(r.popRes.all,0)}명 중 ${fmt(r.popRes.cov/r.popRes.all*100)}%가 서비스권 안에 살고, 소외 인구는 약 ${fmt(r.popRes.all-r.popRes.cov,0)}명입니다.`);
+    if(r.emdRows && r.emdRows.length){ const t = r.emdRows.slice(0,3); out.push(`소외지역이 넓은 곳은 ${t.map(x=>`${x.label}(${amount(x.v,'poly')}, ${fmt(x.pct)}%)`).join(', ')} 순입니다. 이 읍면동의 소외지역이 공원 확충을 먼저 검토할 곳입니다.`); }
+    out.push('분석 2(소유 구분)에서 이 소외지역 안의 국공유지를 확인하면, 매입 없이 공원으로 쓸 수 있는 후보지를 좁힐 수 있습니다.');
+  }else if(r.own){
+    const p = l => (st.rows.find(x=>x.label===l)||{pct:0,v:0});
+    out.push(`소외지역 ${amount(st.total,'poly')} 가운데 국유지 ${fmt(p('국유지').pct)}%, 공유지 ${fmt(p('공유지(도·시·군유지)').pct)}%, 사유지 ${fmt(p('사유지(개인)').pct + p('사유지(법인·종중 등)').pct)}%입니다.`);
+    out.push(`국공유지 ${amount(p('국유지').v + p('공유지(도·시·군유지)').v,'poly')}는 매입 부담이 적은 공원 확충 후보입니다.` + (r.merged ? ' 지금 자료는 일부 소유 구분이 하나로 합쳐져 있어 그 부분은 필지 수·목록에서 뺐습니다. 필지 단위 SHP(토지소유정보)를 첨부하면 모든 국공유지 필지 목록이 나옵니다.' : '') + ' 아래 큰 필지부터 현황(건물·도로 여부)을 확인하세요.');
   }else if(r.svc && k!=='도2'){
     out.push(`분석 대상 공원은 ${fmt(r.nParks,0)}개소입니다. 유치거리를 적용하면 시 면적의 ${fmt(pct('공원서비스권'))}%가 공원서비스권이고 ${fmt(pct('서비스 소외지역'))}%가 소외지역입니다.`);
     out.push('소외지역의 대부분은 산지·농경지입니다. 소외지역 가운데 주거지가 있는 곳을 공원 확충 우선지역으로 보는 것이 좋습니다.');
@@ -1150,7 +1371,7 @@ async function refreshTags(){
 function renderList(){
   const q = $('figQ').value.trim().toLowerCase();
   const shown = FIGS.filter(f => !q || (f.no+' '+f.title).toLowerCase().includes(q));
-  $('figCount').textContent = `${FIGS.length}장`;
+  $('figCount').innerHTML = `${FIGS.length}장 <a href="#" id="pickAll" class="hint" title="보이는 그림을 모두 체크/해제 (여러 그림 한 번에 받기)">☑ 전체</a>`;
   let h = '';
   for(const [cat, test] of CATS){
     const fs = shown.filter(f=>test(f.no)); if(!fs.length) continue;
@@ -1158,15 +1379,29 @@ function renderList(){
     h += fs.map(f=>{ const t = tagCache.get(f.key) || {};
       const tags = (t.files ? '<span class="tag file" title="첨부 파일 있음">파일</span>' : '') + (t.api ? '<span class="tag api" title="API로 직접 그림">API</span>' : '')
         + (t.rep ? '<span class="tag rep" title="보고서 자료 있음">보고서</span>' : '') + (!t.files && !t.api && !t.rep ? '<span class="tag need" title="자료 첨부 필요">자료 필요</span>' : '');
-      return `<div class="fig${cur && cur.key===f.key?' on':''}" data-k="${esc(f.key)}"><span class="no">${esc(f.no==='00'?'':f.no)}</span><span class="t">${esc(f.title.replace(/^양주시 /,''))}</span>${tags}</div>`; }).join('');
+      return `<div class="fig${cur && cur.key===f.key?' on':''}" data-k="${esc(f.key)}"><input type="checkbox" class="pick" title="여러 그림 한 번에 받기에 넣기" ${picked.has(f.key)?'checked':''}><span class="no">${esc(f.no==='00'?'':/^A/.test(f.no)?'분석'+f.no.slice(1):f.no)}</span><span class="t">${esc(f.title.replace(/^양주시 /,''))}</span>${tags}</div>`; }).join('');
   }
   $('figList').innerHTML = h || '<div class="empty">찾는 그림이 없습니다</div>';
 }
-$('figList').onclick = e => { const d = e.target.closest('.fig'); if(d) showFigure(FIGS.find(f=>f.key===d.dataset.k)); };
+const picked = new Set(JSON.parse(localStorage.getItem('maps_picked')||'[]'));
+function pickedChanged(){ localStorage.setItem('maps_picked', JSON.stringify([...picked])); $('pickCount').textContent = picked.size; }
+$('figList').onclick = e => {
+  const d = e.target.closest('.fig'); if(!d) return;
+  if(e.target.classList.contains('pick')){ e.target.checked ? picked.add(d.dataset.k) : picked.delete(d.dataset.k); pickedChanged();
+    if(picked.size) document.querySelector('#saveMenu [name=scope][value=multi]').checked = true; return; }
+  showFigure(FIGS.find(f=>f.key===d.dataset.k));
+};
 $('figQ').oninput = renderList;
+document.querySelector('.split').addEventListener('click', e=>{
+  if(e.target.id!=='pickAll') return; e.preventDefault();
+  const keys = [...document.querySelectorAll('#figList .fig')].map(d=>d.dataset.k);
+  const all = keys.every(k=>picked.has(k));
+  keys.forEach(k=> all ? picked.delete(k) : picked.add(k)); pickedChanged(); renderList();
+});
 
 function availModes(fig){ const t = tagCache.get(fig.key) || {}; return {file:!!t.files, api:!!API[fig.key], report:!!t.rep}; }
 function pickMode(fig){
+  if(API[fig.key] && /^(svc2|own)$/.test(API[fig.key].kind)) return 'api';
   const av = availModes(fig), m = modeOf(fig.key);
   if(m && av[m]) return m;
   const a = API[fig.key], parkFile = !!(tagCache.get('2-64')||{}).files;
@@ -1189,8 +1424,8 @@ async function renderAttach(fig, mode, err){
   h += `<div class="box"><h3>${!av.api ? '필요한 자료' : nl.length ? '더 정확하게 하려면' : '내 자료로 바꾸기'}</h3>`;
   h += nl.map(n=>`<div class="need"><b>${esc(n.name)}</b><div>${n.from ? '어디서: '+esc(n.from)+'<br>' : ''}형식: ${esc(n.form)}${n.field ? ' · 분류: '+esc(n.field) : ''}</div></div>`).join('');
   if(!nl.length) h += `<div class="hint">이 그림용 GIS 파일이 있으면 첨부하세요. API 대신 그 파일로 그립니다.</div>`;
-  h += `<div class="drop" data-drop="${esc(fig.key==='00'?'__base__':fig.key)}">${fig.key==='00' ? '현황백판 PNG를' : '파일을'} 여기에 끌어다 놓거나 <u>눌러서 고르기</u><br><small>${fig.key==='00' ? '00_현황백판.png' : 'SHP는 shp·dbf·prj를 함께, 또는 ZIP 하나로 · GeoJSON · CSV'}</small></div></div>`;
-  if(files.length) h += `<div class="box"><h3>이 그림에 첨부한 파일</h3><ul class="flist">${files.map(f=>`<li><span title="${esc(f.name)}">📄 ${esc(f.name)}</span><button data-del="${esc(f.url)}" title="지우기">×</button></li>`).join('')}</ul></div>`;
+  h += `<div class="drop" data-drop="${esc(fig.key==='00'?'__base__':fig.key)}">${fig.key==='00' ? '현황백판 PNG를' : '파일을'} 여기에 끌어다 놓거나 <u>눌러서 고르기</u><br><small>${fig.key==='00' ? '00_현황백판.png' : '여러 파일을 한 번에 · SHP 세트 여러 개 · ZIP · GeoJSON · CSV'}</small></div>${fig.key==='00' ? '' : `<div style="text-align:right;margin-top:4px"><button data-dropdir="${esc(fig.key)}" title="폴더 안(하위 폴더 포함)의 SHP·GeoJSON·CSV·ZIP을 모두 첨부">📁 폴더째 고르기</button></div>`}</div>`;
+  if(files.length) h += `<div class="box"><h3>이 그림에 첨부한 파일 <span style="flex:1"></span><button data-delall="${esc(fig.key)}" style="padding:1px 6px;font-weight:400">모두 지우기</button></h3><ul class="flist">${files.map(f=>`<li><span title="${esc(f.name)}">📄 ${esc(f.name)}</span><button data-del="${esc(f.url)}" title="지우기">×</button></li>`).join('')}</ul></div>`;
   const hasBd = !!(await sGet(BKEY));
   h += `<div class="box"><h3>공통 자료</h3>
     <div class="row"><span>🗺 현황백판 PNG: ${hasBd ? '<span class="ok">첨부됨</span>' : '<span class="warn">없음</span>'}</span><button data-pick="__base__">고르기</button></div>
@@ -1202,16 +1437,20 @@ async function renderAttach(fig, mode, err){
 let pickTarget = null;
 function pickFor(target, accept){ pickTarget = target; const p = $('pickAny'); p.accept = accept || ''; p.click(); }
 $('pickAny').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; routeFiles(fs, pickTarget); };
-$('pickDir').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; routeFiles(fs, '__report__'); };
+$('pickDir').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; routeFiles(fs, pickTarget || '__report__'); };
 $('attachPane').addEventListener('click', async e=>{
+  const dd = e.target.closest('[data-dropdir]');
+  if(dd){ pickTarget = dd.dataset.dropdir; $('pickDir').click(); return; }
   const d = e.target.closest('[data-drop]');
   if(d){ pickFor(d.dataset.drop, d.dataset.drop==='__base__' ? '.png' : '.shp,.shx,.dbf,.prj,.cpg,.zip,.geojson,.json,.csv'); return; }
   const p = e.target.closest('[data-pick]');
   if(p){
-    if(p.dataset.pick==='__report__'){ if(confirm('보고서 자료를 고릅니다.\n확인 = ZIP 파일 고르기 · 취소 = 폴더 고르기')) pickFor('__report__', '.zip'); else $('pickDir').click(); }
+    if(p.dataset.pick==='__report__'){ if(confirm('보고서 자료를 고릅니다.\n확인 = ZIP 파일 고르기 · 취소 = 폴더 고르기')) pickFor('__report__', '.zip'); else { pickTarget = '__report__'; $('pickDir').click(); } }
     else pickFor('__base__', '.png');
     return;
   }
+  const xa = e.target.closest('[data-delall]');
+  if(xa){ if(!confirm('이 그림에 첨부한 파일을 모두 지울까요?')) return; for(const f of await figFiles(xa.dataset.delall)) await sDel(f.url); await refreshTags(); if(cur) showFigure(cur); return; }
   const x = e.target.closest('[data-del]');
   if(x){ await sDel(x.dataset.del); await refreshTags(); if(cur) showFigure(cur); }
 });
@@ -1237,7 +1476,7 @@ async function showFigure(fig, opts={}){
   history.replaceState(null, '', '#'+encodeURIComponent(fig.key));
   const mode = pickMode(fig);
   $('titleBox').style.display = '';
-  $('figTitle').textContent = (fig.no==='00' ? '' : /^도/.test(fig.no) ? `[${fig.no}] ` : `[그림 ${fig.no}] `) + fig.title;
+  $('figTitle').textContent = (fig.no==='00' ? '' : /^도/.test(fig.no) ? `[${fig.no}] ` : /^A/.test(fig.no) ? `[분석 ${fig.no.slice(1)}] ` : `[그림 ${fig.no}] `) + fig.title;
   $('figSrc').textContent = '';
   figLayers.forEach(l=>map.removeLayer(l)); figLayers = []; curRes = null;
   await renderAttach(fig, mode);
@@ -1252,7 +1491,7 @@ async function showFigure(fig, opts={}){
     await drawBoundary().catch(e=>console.warn(e));
     const a = API[fig.key];
     const r = mode==='file' ? await buildFile(fig, opts.field) : mode==='report' ? await buildReport(fig)
-      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='svc' ? await buildSvc(fig, a) : await buildBase(fig);
+      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : await buildBase(fig);
     if(seq !== showSeq) return;
     r.mode = mode;
     if(fig.key==='2-64'){ const p = +localStorage.getItem('maps_pop'); if(p) r.pop = p; }
@@ -1282,7 +1521,7 @@ function renderSide(fig, r){
       h += `<div class="ctl">분류 필드 (${esc(nm)}) <select data-field="${esc(nm)}">${fsel.cands.map(c=>`<option ${c.k===fsel.cur?'selected':''}>${esc(c.k)}</option>`).join('')}</select></div>`; });
     else h += `<div class="ctl">분류 필드 <select data-field="">${r.fieldSel.cands.map(c=>`<option ${c.k===r.fieldSel.cur?'selected':''}>${esc(c.k)}</option>`).join('')}</select></div>`;
   }
-  if(r.svc){
+  if(r.svc || r.svc2){
     h += `<div class="sec">유치거리 (m)</div><div class="ctl" style="display:grid;grid-template-columns:1fr 80px;gap:4px">${Object.entries(svcDist()).map(([k,v])=>`<span>${esc(k)}</span><input type="number" data-svc="${esc(k)}" value="${v}" step="50" min="0">`).join('')}</div>
       <div class="ctl"><button data-act="svc">다시 계산</button></div>`;
   }
@@ -1291,11 +1530,11 @@ function renderSide(fig, r){
     if(!st.rows.length) return;
     let rows = st.keepOrder ? st.rows : st.rows.slice().sort((a,b)=>b.v-a.v);
     if(st.top && rows.length > st.top) rows = rows.slice(0, st.top);
-    const unit = st.geom==='poly' ? 'ha' : st.geom==='line' ? 'km' : '개';
+    const unit = st.unit || (st.geom==='poly' ? 'ha' : st.geom==='line' ? 'km' : '개');
     const val = v => st.geom==='poly' ? fmt(ha(v),1) : st.geom==='line' ? fmt(km(v),1) : fmt(v,0);
     h += `<div class="sec">${esc(st.title)}</div><table class="st"><tr><th>분류</th><th>${unit}</th><th>%</th></tr>`;
     h += rows.map(x=>`<tr><td>${x.color ? `<span class="bar" style="background:${rgba(x.color)}"></span>` : ''}${esc(x.label)}${st.counts && st.counts[x.label] ? ` <span class="hint">${st.counts[x.label]}개소</span>` : ''}</td><td>${val(x.v)}</td><td>${fmt(x.pct)}</td></tr>`).join('');
-    h += `<tr><td><b>합계</b></td><td><b>${val(st.total)}</b></td><td>100.0</td></tr></table>`;
+    h += `<tr><td><b>합계</b></td><td><b>${val(st.total)}</b></td><td>${st.pctOwn ? '' : '100.0'}</td></tr></table>`;
   });
   if(r.text && r.text.length) h += `<div class="sec">해석</div><div class="interp">${r.text.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`;
   if(r.caveat) h += `<div class="caveat">※ ${esc(r.caveat)}</div>`;
@@ -1335,19 +1574,63 @@ function download(blob, name){ const a = document.createElement('a'); a.href = U
 $('saveMenuBtn').onclick = e => { e.stopPropagation(); const m = $('saveMenu'); m.style.display = m.style.display==='none' ? '' : 'none'; };
 document.addEventListener('click', e=>{ if(!e.target.closest('#saveMenu')) $('saveMenu').style.display = 'none'; });
 $('pngBtn').onclick = ()=> savePNG();
-$('saveMenu').onclick = async e=>{
-  const b = e.target.closest('[data-fmt]'); if(!b) return;
+$('saveMenu').addEventListener('click', e=> e.stopPropagation());
+$('fmtAll').onclick = ()=>{ const cs = [...document.querySelectorAll('#saveMenu [data-fmt]')]; const all = cs.every(c=>c.checked); cs.forEach(c=>c.checked = !all); };
+const FMT_NAME = {gis:'_GIS(GeoJSON)', shp:'_SHP', qgz:'_QGIS'};
+async function pngBlob(){
+  await new Promise(res=>{ map.once('rendercomplete', res); map.render(); });
+  return new Promise(res=> composePNG().toBlob(res, 'image/png'));
+}
+// 지금 그림을 고른 형식으로 dest(ZIP 안 폴더)에 넣기
+async function exportInto(dest, fmts){
+  const title = safeName($('figTitle').textContent);
+  if(fmts.includes('png')) dest.file(title + '.png', await pngBlob());
+  if(!curRes || !curRes.layers.length) return fmts.some(f=>f!=='png') ? `${title}: 레이어가 없어 PNG만 넣음` : null;
+  for(const f of fmts){
+    if(f==='png') continue;
+    const sub = fmts.length > 1 ? dest.folder(title + FMT_NAME[f]) : dest;
+    if(f==='gis') await exportGeoJSON(title, sub);
+    if(f==='shp') await exportSHP(title, sub);
+    if(f==='qgz') await exportQGZ(title, sub);
+  }
+  return null;
+}
+$('saveGo').onclick = async ()=>{
+  const fmts = [...document.querySelectorAll('#saveMenu [data-fmt]:checked')].map(c=>c.dataset.fmt);
+  const multi = document.querySelector('#saveMenu [name=scope]:checked').value==='multi';
+  if(!fmts.length) return alert('형식을 하나 이상 고르세요');
+  const figs = multi ? FIGS.filter(f=>picked.has(f.key)) : [cur];
+  if(!figs.length || !figs[0]) return alert(multi ? '삽도 목록의 체크칸으로 그림을 고르세요' : '그림을 먼저 고르세요');
   $('saveMenu').style.display = 'none';
-  if(b.dataset.fmt==='png') return savePNG();
-  if(!curRes || !curRes.layers.length){ alert('저장할 그림 레이어가 없습니다'); return; }
-  try{
-    busy('파일 만드는 중…');
+  // 하나만이면 그 파일 그대로
+  if(!multi && fmts.length===1){
     const title = safeName($('figTitle').textContent);
-    if(b.dataset.fmt==='gis') download(await exportGeoJSON(title), title + '_GIS(GeoJSON).zip');
-    if(b.dataset.fmt==='shp') download(await exportSHP(title), title + '_SHP.zip');
-    if(b.dataset.fmt==='qgz') download(await exportQGZ(title), title + '_QGIS.zip');
+    try{
+      busy('파일 만드는 중…');
+      if(fmts[0]==='png') return download(await pngBlob(), title + '.png');
+      if(!curRes || !curRes.layers.length) return alert('저장할 그림 레이어가 없습니다');
+      const fn = {gis:exportGeoJSON, shp:exportSHP, qgz:exportQGZ}[fmts[0]];
+      download(await fn(title), title + FMT_NAME[fmts[0]] + '.zip');
+    }catch(err){ console.error(err); alert('저장하지 못했습니다: '+err.message); }
+    finally{ busy(''); }
+    return;
+  }
+  const zip = new JSZip(), notes = [], back = cur;
+  try{
+    for(const [n, f] of figs.entries()){
+      if(multi){ busy(`(${n+1}/${figs.length}) ${f.no} 그리는 중…`); await showFigure(f); busy(`(${n+1}/${figs.length}) ${f.no} 파일 만드는 중…`); }
+      else busy('파일 만드는 중…');
+      if(multi && !curRes){ notes.push(`${f.no} ${f.title}: 그리지 못함 (자료 필요 또는 오류)`); continue; }
+      const dest = multi ? zip.folder(safeName($('figTitle').textContent)) : zip;
+      const w = await exportInto(dest, fmts); if(w) notes.push(w);
+    }
+    if(notes.length) zip.file('건너뛴 그림.txt', notes.join('\r\n'));
+    const name = multi ? `주제도_${figs.length}장_${today()}.zip` : safeName($('figTitle').textContent) + '_' + fmts.map(f=>f.toUpperCase()).join('·') + '.zip';
+    busy('ZIP 묶는 중…');
+    download(await zip.generateAsync({type:'blob', compression:'DEFLATE'}), name);
+    if(notes.length) info(`받기 완료 · ${notes.length}장은 건너뜀 (ZIP 안 「건너뛴 그림.txt」)`);
   }catch(err){ console.error(err); alert('저장하지 못했습니다: '+err.message); }
-  finally{ busy(''); }
+  finally{ busy(''); if(multi && back && back!==cur) showFigure(back); }
 };
 function composePNG(){
   const size = map.getSize(), c = document.createElement('canvas');
@@ -1380,12 +1663,9 @@ function composePNG(){
   ctx.textAlign = 'left';
   return c;
 }
-function savePNG(){
-  map.once('rendercomplete', ()=>{
-    try{ composePNG().toBlob(b=>download(b, safeName($('figTitle').textContent) + '.png'), 'image/png'); }
-    catch(e){ alert('PNG로 저장하지 못했습니다: '+e.message); }
-  });
-  map.render();
+async function savePNG(){
+  try{ download(await pngBlob(), safeName($('figTitle').textContent) + '.png'); }
+  catch(e){ alert('PNG로 저장하지 못했습니다: '+e.message); }
 }
 function exportProps(f){ const o = {}; for(const [k,v] of Object.entries(f.getProperties())) if(k!=='geometry' && !k.startsWith('_') && (v==null || typeof v!=='object')) o[k] = v; return o; }
 function fileBase(L, i){ return String(i+1).padStart(2,'0') + '_' + safeName(L.name).replace(/[^0-9A-Za-z가-힣_-]+/g,'_').slice(0,40); }
@@ -1405,14 +1685,14 @@ async function rasterFiles(folder, L, base){
 function readme(title){
   return `${title}\r\n만든 날: ${today()}\r\n${$('figSrc').textContent}\r\n\r\n` + (curRes.text||[]).join('\r\n') + (curRes.caveat ? '\r\n\r\n※ '+curRes.caveat : '') + '\r\n';
 }
-async function exportGeoJSON(title){
-  const zip = new JSZip();
+async function exportGeoJSON(title, into){
+  const zip = into || new JSZip();
   for(const [i, L] of curRes.layers.entries()){
     const base = fileBase(L, i);
     if(L.kind==='raster') await rasterFiles(zip, L, base); else zip.file(base+'.geojson', layerGeoJSON(L));
   }
   zip.file('읽어보기.txt', readme(title) + '\r\n좌표계: GeoJSON은 EPSG:4326(경위도), 래스터 PNG는 EPSG:3857(좌표파일 .pgw).\r\n');
-  return zip.generateAsync({type:'blob', compression:'DEFLATE'});
+  return into ? null : zip.generateAsync({type:'blob', compression:'DEFLATE'});
 }
 
 /* ---- SHP 쓰기 (EPSG:5186, UTF-8) ---- */
@@ -1514,8 +1794,8 @@ function splitByGeom(L){
   });
   return Object.entries(g).filter(([k,v])=>v.length);
 }
-async function exportSHP(title){
-  const zip = new JSZip(); let extra = '';
+async function exportSHP(title, into){
+  const zip = into || new JSZip(); let extra = '';
   for(const [i, L] of curRes.layers.entries()){
     const base = fileBase(L, i);
     if(L.kind==='raster'){ await rasterFiles(zip, L, base); extra += `${base}: 래스터라 SHP 대신 PNG+좌표파일(EPSG:3857)로 넣었습니다.\r\n`; continue; }
@@ -1528,7 +1808,7 @@ async function exportSHP(title){
     }
   }
   zip.file('읽어보기.txt', readme(title) + '\r\n좌표계: EPSG:5186 (GRS80 중부원점). 글자 인코딩 UTF-8. 같은 이름의 .qml이 있어 QGIS로 열면 색이 적용됩니다.\r\n' + extra);
-  return zip.generateAsync({type:'blob', compression:'DEFLATE'});
+  return into ? null : zip.generateAsync({type:'blob', compression:'DEFLATE'});
 }
 
 /* ---- QGIS 스타일(QML) · 프로젝트(qgz) ---- */
@@ -1567,8 +1847,8 @@ const SRS_ID = {'EPSG:4326':[3452,4326,'+proj=longlat +datum=WGS84 +no_defs','WG
 const SRS = a => { const [srsid, srid, p4, desc, pa, geo] = SRS_ID[a];
   return `<srs><spatialrefsys nativeFormat="Wkt"><wkt></wkt><proj4>${p4}</proj4><srsid>${srsid}</srsid><srid>${srid}</srid><authid>${a}</authid><description>${desc}</description><projectionacronym>${pa}</projectionacronym><ellipsoidacronym>EPSG:7030</ellipsoidacronym><geographicflag>${geo}</geographicflag></spatialrefsys></srs>`; };
 const qid = p => p + '_' + crypto.randomUUID().replace(/-/g,'_');     // QGIS는 「이름_UUID」 꼴 ID만 그대로 씀
-async function exportQGZ(title){
-  const zip = new JSZip(), data = zip.folder('data'), layers = [];
+async function exportQGZ(title, into){
+  const zip = into || new JSZip(), data = zip.folder('data'), layers = [];
   for(const [i, L] of curRes.layers.entries()){
     const base = fileBase(L, i);
     if(L.kind==='raster'){ await rasterFiles(data, L, base); layers.push({id:qid('r'+i), name:L.name, src:`./data/${base}.png`, raster:true, vis:L.ol.getVisible()}); continue; }
@@ -1607,7 +1887,7 @@ ${mls}
   const inner = new JSZip(); inner.file(title + '.qgs', qgs);
   zip.file(title + '.qgz', await inner.generateAsync({type:'blob', compression:'DEFLATE'}));
   zip.file('읽어보기.txt', readme(title) + '\r\n압축을 푼 뒤 「' + title + '.qgz」를 QGIS 3에서 여세요. data 폴더를 같은 자리에 두어야 합니다.\r\n');
-  return zip.generateAsync({type:'blob', compression:'DEFLATE'});
+  return into ? null : zip.generateAsync({type:'blob', compression:'DEFLATE'});
 }
 
 /* ---------- 시작 ---------- */
@@ -1616,7 +1896,7 @@ window.addEventListener('hashchange', ()=>{ const f = FIGS.find(x=>x.key===decod
   setBase();
   await loadReport();
   await loadBackdrop(false);
-  await refreshTags();
+  await refreshTags(); pickedChanged();
   if(M) info(`보고서 자료 ${M.built} 기준 첨부됨`);
   const want = decodeURIComponent(location.hash.slice(1));
   const f = FIGS.find(x=>x.key===want) || FIGS.find(x=>x.key==='2-17');

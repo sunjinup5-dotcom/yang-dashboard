@@ -83,7 +83,7 @@
   .grid.xl td.frc-edge{box-shadow:inset -2px 0 0 #9aa59d}
   .grid.xl tr.frr-edge td{border-bottom:2px solid #9aa59d}
   .grid.xl .rn{z-index:2}
-  .grid.xl tr.frr .rn{z-index:3}
+  .grid.xl tr.frr .rn{z-index:4}
   .grid.xl thead th{z-index:5}
   .grid.xl thead th.rn{z-index:6}
   .grid.xl a.lnk,.grid.xl .lnk{cursor:pointer}
@@ -261,14 +261,13 @@
         <span class="grow"></span>
         <input type="password" id="vkey" placeholder="브이월드 API 키" style="width:170px">
         <button id="applyKey">적용</button>
-        <button id="homeBtn" title="처음 위치(대상지 전체)로">⌂</button>
         <button class="maxbtn" data-max="mapPanel" title="크게 보기 (Alt+2 · 다시 누르거나 Esc로 원래대로)">⛶</button>
         <div style="flex-basis:100%;height:0"></div>
         <label class="btn" title="SHP 자료 첨부: .zip, 또는 .shp·.dbf·.prj(·.cpg)를 함께 고르세요 (여러 세트 가능). 지도에 끌어다 놓아도 됩니다"><svg class="ic-up" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5H6.2a4.2 4.2 0 0 1-.6-8.36 6 6 0 0 1 11.62-1.4A4.6 4.6 0 0 1 17.5 18.5H17"/><path d="M12 20.5v-9M8.6 14.6 12 11.2l3.4 3.4"/></svg>자료 첨부<input type="file" id="shpFile" accept=".zip,.shp,.dbf,.prj,.cpg,.shx" multiple></label>
         <label class="btn" title="폴더 지정: 폴더 안(하위 폴더 포함)의 SHP를 모두 찾아 세트마다 레이어로 그립니다. SHP가 아닌 파일은 건너뜁니다. 폴더를 지도에 끌어다 놓아도 됩니다">📁 폴더 지정<input type="file" id="shpDir" webkitdirectory directory multiple></label>
         <span class="shp-list" id="shpList"><span class="hint">첨부한 SHP가 여기에 표시됩니다</span></span>
       </div>
-      <div id="map"><div class="map-note" id="mapNote"></div></div>
+      <div id="map"><div class="map-note" id="mapNote"></div><div class="map-note" id="matchNote" style="display:none;bottom:auto;top:10px;max-width:70%;color:#a33b00"></div></div>
     </section>
 
     <div class="gutter-h" id="gutterH"></div>
@@ -313,6 +312,18 @@
     </section>
   </div>
 </main>
+<div class="dlg" id="dlDlg" hidden>
+  <div class="dlg-box" style="width:min(560px,94vw);height:auto">
+    <div class="dlg-head"><b>⬇ 엑셀 다운로드</b><span class="grow"></span><button id="dlCancel">닫기</button></div>
+    <div class="dlg-body" style="display:grid;grid-template-columns:80px 1fr;gap:10px 10px;align-items:center;font-size:13px">
+      <span>파일 이름</span><span style="display:flex;gap:4px;align-items:center"><input type="text" id="dlName" style="flex:1"> .xlsx</span>
+      <span>저장 위치</span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span id="dlDirName" style="flex:1"></span><button id="dlPickDir">📁 폴더 고르기</button><button id="dlResetDir" title="기본 다운로드 폴더로">기본</button></span>
+      <span>저장될 곳</span><code id="dlPath" style="background:#f3f6f2;padding:5px 8px;border-radius:4px;word-break:break-all"></code>
+      <span></span><span class="hint">고른 폴더는 기억해서 다음에도 그 폴더에 저장합니다. 브라우저 보안상 드라이브부터의 전체 경로는 읽을 수 없어 폴더 이름까지만 보입니다.</span>
+    </div>
+    <div class="dlg-foot"><span class="grow"></span><button id="dlGo" class="primary">⬇ 저장</button></div>
+  </div>
+</div>
 
 <!-- ===== 자료 넣기 확인 창 ===== -->
 <div id="subWin" hidden role="dialog" aria-label="고시문">
@@ -644,7 +655,7 @@ function renderXl(s){
     const base = trs[0] ? trs[0].offsetTop : 0;
     trs.forEach(tr=>{
       const top = hh + tr.offsetTop - base;
-      tr.querySelectorAll('td,th').forEach(td=>{ td.style.position='sticky'; td.style.top=top+'px'; td.style.zIndex = td.classList.contains('frc')||td.classList.contains('rn') ? 3 : 2; });
+      tr.querySelectorAll('td,th').forEach(td=>{ td.style.position='sticky'; td.style.top=top+'px'; td.style.zIndex = td.classList.contains('frc')||td.classList.contains('rn') ? 4 : 3; });
     });
   }
   $('stSize').textContent = `${rows.length}행 × ${w}열` + (fx||fy ? ` · 틀 고정 ${fy}행·${fx}열` : '');
@@ -994,11 +1005,60 @@ async function downloadCurrent(suffix){
   });
   XLSX.writeFile(wb, base);
 }
-$('download').onclick = async ()=>{
-  await downloadCurrent('수정');
+/* ⬇ 엑셀 다운로드: 파일 이름과 저장할 폴더를 고르는 창
+   크롬·엣지는 폴더를 한 번 고르면 기억해서 다음에도 그 폴더에 바로 저장. (브라우저 보안상 폴더의 전체 경로는 읽을 수 없어 폴더 이름만 표시)
+   다른 브라우저는 고른 이름으로 「다운로드」 폴더에 받음 */
+let dlDir = null;
+idbGet('dl_dir').then(h=>{ if(h) dlDir = h; }).catch(()=>{});
+async function workbookBlob(){
+  document.activeElement?.blur?.();
+  if(state.xwb){
+    state.xwb.calcProperties = Object.assign(state.xwb.calcProperties || {}, {fullCalcOnLoad:true});
+    return new Blob([await state.xwb.xlsx.writeBuffer()], {type:XLSX_TYPE});
+  }
+  const wb = XLSX.utils.book_new();
+  state.sheets.forEach(s=>{ const ws = XLSX.utils.aoa_to_sheet(s.rows); XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0,31)); });
+  return new Blob([XLSX.write(wb, {bookType:'xlsx', type:'array'})], {type:XLSX_TYPE});
+}
+function dlShowDir(){
+  $('dlDirName').textContent = dlDir ? '📁 ' + dlDir.name : (window.showDirectoryPicker ? '기본 「다운로드」 폴더 (폴더를 고르면 거기에 저장)' : '기본 「다운로드」 폴더 (이 브라우저는 폴더 고르기를 지원하지 않음)');
+  $('dlPath').textContent = (dlDir ? dlDir.name + ' \\ ' : '다운로드 \\ ') + dlFileName();
+}
+const dlFileName = () => { let n = $('dlName').value.trim().replace(/[\\/:*?"<>|]/g,'_') || '비교현황'; return /\.xlsx$/i.test(n) ? n : n + '.xlsx'; };
+$('download').onclick = ()=>{
   if(!state.sheets.length) return alert('먼저 엑셀 파일을 첨부하세요.');
-  { state.pending = false; state.dirty.clear(); renderGrid(); $('stDirty').textContent = '✓ 다운로드 완료 (' + hhmm() + ') — 받은 파일을 다음에 다시 첨부하세요'; $('stDirty').style.color = '#2f7d4f'; }
+  const stamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  $('dlName').value = localStorage.getItem('dl_name_'+state.fileName) || state.fileName.replace(/\.(xlsx|xls|csv)$/i,'') + `_수정_${stamp}`;
+  $('dlPickDir').style.display = window.showDirectoryPicker ? '' : 'none';
+  dlShowDir(); $('dlDlg').hidden = false; $('dlName').focus(); $('dlName').select();
 };
+$('dlName').oninput = dlShowDir;
+$('dlCancel').onclick = ()=> $('dlDlg').hidden = true;
+$('dlPickDir').onclick = async ()=>{
+  try{ dlDir = await showDirectoryPicker({id:'excel-dl', mode:'readwrite', startIn: dlDir || 'documents'}); idbPut('dl_dir', dlDir); dlShowDir(); }
+  catch(e){ if(e.name!=='AbortError') alert('폴더를 고르지 못했습니다: ' + e.message); }
+};
+$('dlResetDir').onclick = ()=>{ dlDir = null; idbDel('dl_dir'); dlShowDir(); };
+$('dlGo').onclick = async ()=>{
+  const name = dlFileName();
+  try{
+    const blob = await workbookBlob();
+    let where;
+    if(dlDir){
+      if((await dlDir.queryPermission({mode:'readwrite'})) !== 'granted' && (await dlDir.requestPermission({mode:'readwrite'})) !== 'granted') throw new Error('폴더에 쓸 권한이 없습니다');
+      let exists = false; try{ await dlDir.getFileHandle(name); exists = true; }catch(_){}
+      if(exists && !confirm(`「${dlDir.name}」 폴더에 「${name}」이(가) 이미 있습니다. 덮어쓸까요?`)) return;
+      const fh = await dlDir.getFileHandle(name, {create:true});
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      where = `📁 ${dlDir.name} \\ ${name}`;
+    }else{ saveBlob(blob, name); where = `다운로드 \\ ${name}`; }
+    localStorage.setItem('dl_name_'+state.fileName, $('dlName').value.trim());
+    $('dlDlg').hidden = true;
+    state.pending = false; state.dirty.clear(); renderGrid();
+    $('stDirty').textContent = `✓ 저장 (${hhmm()}) — ${where}`; $('stDirty').style.color = '#2f7d4f';
+  }catch(e){ alert('저장하지 못했습니다: ' + (/lock|NoModification|InvalidState/i.test(e.name+e.message) ? '파일이 엑셀에서 열려 있습니다. 엑셀을 닫고 다시 하세요' : e.message)); }
+};
+$('dlName').addEventListener('keydown', e=>{ if(e.key==='Enter') $('dlGo').click(); if(e.key==='Escape') $('dlCancel').click(); });
 
 /* =====================================================================
    3. 지도 (OpenLayers + 브이월드 WMTS) · 공원·녹지 경계
@@ -1131,7 +1191,7 @@ $('applyKey').onclick = ()=>{
   vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
   clearHybrid(); setBase(); vwSrc.clear(); vwRetries = 0; loadVworldParks();
 };
-$('homeBtn').onclick = ()=> map.getView().animate({center:YANGJU, zoom:12, duration:500});
+
 
 function addBoundaries(fc, kind){
   const fs = new ol.format.GeoJSON().readFeatures(fc, {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'});
@@ -1181,6 +1241,32 @@ function selectVwAt(lonlat, zoom){
   }
 }
 function boundariesForRow(r){ return bndIdx.get(nm(rowName(cur(), r))) || []; }
+/* SHP 이름과 표의 공원명이 다를 때 브이월드 도형으로 잇기
+   ① 직접 연결: 행을 고른 채 브이월드 도형을 누르고 「연결」 → 이 브라우저에 기억 (vw_links)
+   ② 이름: 브이월드 라벨(dgm_nm)과 공원명이 같거나, 괄호를 뺀 이름이 같고 괄호 속 지명이 라벨에 들어 있을 때 (한 개로 좁혀질 때만)
+   ③ 위치: 표의 지번을 주소검색해 그 자리의 브이월드 도형 (아래 selectVwAt) */
+const vwKey = f => String(f.get('present_sn') || f.get('wtnnc_sn') || f.getId() || f.get('dgm_nm'));
+const vwLinks = (()=>{ try{ return JSON.parse(localStorage.getItem('vw_links')||'{}'); }catch(_){ return {}; } })();
+const saveVwLinks = ()=> localStorage.setItem('vw_links', JSON.stringify(vwLinks));
+const coreNm = x => nm(String(x||'').replace(/\(.*?\)/g,''));
+const placeNm = x => nm((String(x||'').match(/\((.*?)\)/)||[])[1]||'');
+function vwForRow(r){
+  const name = rowName(cur(), r); if(!name) return {list:[], how:''};
+  const all = vwSrc.getFeatures();
+  const ln = vwLinks[nm(name)];
+  if(ln && ln.length){ const l = all.filter(f=>ln.includes(vwKey(f))); if(l.length) return {list:l, how:'직접 연결'}; }
+  let l = all.filter(f=> nm(f.get('dgm_nm'))===nm(name));
+  if(l.length) return {list:l, how:'브이월드 이름'};
+  const c = coreNm(name), pl = placeNm(name);
+  if(c.length >= 3){
+    l = all.filter(f=> coreNm(f.get('dgm_nm'))===c && (!pl || nm(f.get('dgm_nm')).includes(pl) || nm(f.get('dgm_nm'))===c));
+    if(pl && l.length > 1) l = l.filter(f=> nm(f.get('dgm_nm')).includes(pl));
+    if(l.length===1) return {list:l, how:'브이월드 이름(비슷)'};
+    if(pl){ const tp = c.replace(/\d+$/,''); l = all.filter(f=>{ const d = nm(f.get('dgm_nm')); return d.includes(pl) && tp && d.includes(tp); }); if(l.length===1) return {list:l, how:'브이월드 이름(지명)'}; }
+  }
+  return {list:[], how:''};
+}
+function matchNote(t){ const n = $('matchNote'); if(!n) return; n.textContent = t || ''; n.style.display = t ? '' : 'none'; }
 function highlightFeature(r, zoom){
   let hit = null;
   pointSrc.getFeatures().forEach(f=>{ const on = f.get('row')===r; f.set('sel',on); if(on) hit=f; });
@@ -1190,7 +1276,13 @@ function highlightFeature(r, zoom){
   // 같은 자리의 브이월드 도형도 함께 표시 (SHP 경계 안쪽 점 기준, 없으면 필지 좌표)
   const seen = new Set();
   selBnd.forEach(f=> vwAt(interiorCoord(f)).forEach(v=>{ if(!seen.has(v)){ seen.add(v); selVw.push(v); v.set('sel',true); } }));
-  if(!selBnd.length && park.lonlat && park.row===r) selectVwAt(park.lonlat, false);
+  matchNote('');
+  if(!selBnd.length){
+    const v = vwForRow(r);
+    if(v.list.length){ v.list.forEach(f=>{ f.set('sel',true); selVw.push(f); }); matchNote(`SHP에 같은 이름이 없어 브이월드 도형으로 표시 (${v.how}: ${v.list.map(f=>f.get('dgm_nm')).join(', ')})`); }
+    else if(park.lonlat && park.row===r){ selectVwAt(park.lonlat, false); if(selVw.length) matchNote(`SHP에 같은 이름이 없어 지번 위치의 브이월드 도형으로 표시 (${selVw.map(f=>f.get('dgm_nm')).join(', ')})`); }
+    else if(vwSrc.getFeatures().length) matchNote('SHP·브이월드에서 이 공원을 찾지 못했습니다 — 지도에서 브이월드 도형(주황 점선)을 누르면 이 행과 연결할 수 있습니다');
+  }
   if(!zoom) return;
   if(selBnd.length){
     const ext = ol.extent.createEmpty(); selBnd.forEach(f=>ol.extent.extend(ext, f.getGeometry().getExtent()));
@@ -1206,8 +1298,17 @@ map.on('singleclick', e=>{
   let f = all.find(x=>x.get('kind')!=='vw') || null;
   if(!f){
     const v = all.find(x=>x.get('kind')==='vw'); if(!v) return;
-    // 브이월드 도형만 있는 자리: 표에서 위치로 못 찾으므로 정보만 보여줌
-    alert(`브이월드 도시계획(공간시설)\n\n라벨: ${v.get('dgm_nm')||'-'}\n분류: ${[v.get('lcl_nam'),v.get('mls_nam'),v.get('atr_nam')].filter(Boolean).join(' › ')}\n도형 면적: ${v.get('dgm_ar') ? Number(v.get('dgm_ar')).toLocaleString()+'㎡' : '-'}\n집행상태: ${v.get('exc_nam')||'-'}\n조서관리코드: ${v.get('wtnnc_sn')||'-'}`);
+    const desc = `브이월드 도시계획(공간시설)\n\n라벨: ${v.get('dgm_nm')||'-'}\n분류: ${[v.get('lcl_nam'),v.get('mls_nam'),v.get('atr_nam')].filter(Boolean).join(' › ')}\n도형 면적: ${v.get('dgm_ar') ? Number(v.get('dgm_ar')).toLocaleString()+'㎡' : '-'}\n집행상태: ${v.get('exc_nam')||'-'}\n조서관리코드: ${v.get('wtnnc_sn')||'-'}`;
+    // 표에서 고른 공원의 SHP 경계가 없으면: 이 도형을 그 공원과 연결할지 묻기
+    const rn = state.selRow>=0 ? rowName(cur(), state.selRow) : '';
+    if(rn && !boundariesForRow(state.selRow).length){
+      const k = nm(rn), linked = (vwLinks[k]||[]).includes(vwKey(v));
+      if(linked){ if(confirm(desc + `\n\n「${rn}」과(와) 연결되어 있습니다. 연결을 풀까요?`)){ vwLinks[k] = vwLinks[k].filter(x=>x!==vwKey(v)); if(!vwLinks[k].length) delete vwLinks[k]; saveVwLinks(); highlightFeature(state.selRow,false); } }
+      else if(confirm(desc + `\n\n지금 고른 공원 「${rn}」은(는) SHP에서 같은 이름을 찾지 못했습니다.\n이 브이월드 도형을 「${rn}」의 경계로 연결할까요? (이 브라우저에 기억, 여러 도형 연결 가능)`)){
+        (vwLinks[k] ||= []).push(vwKey(v)); saveVwLinks(); highlightFeature(state.selRow,false); }
+      return;
+    }
+    alert(desc);
     return;
   }
   let si = state.active, r = f.get('row');
