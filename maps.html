@@ -6,6 +6,7 @@
 <title>양주시 공원녹지 기본계획 · 주제도</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.2.1/ol.css">
 <script src="https://cdn.jsdelivr.net/npm/ol@v10.2.1/dist/ol.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
   :root{
     --bg:#f3f5f2; --panel:#ffffff; --line:#d9ded6; --ink:#1f2a22; --muted:#6b776e;
@@ -77,6 +78,7 @@
   .loading{color:var(--muted);font-size:11px}
   .err{color:#b23b3b;font-size:11.5px;padding:2px 12px 2px 34px}
   .foot{flex:none;border-top:1px solid var(--line);padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .mapbox.drop-on{outline:3px dashed var(--accent);outline-offset:-3px}
   .empty{padding:30px 16px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
 </style>
 </head>
@@ -88,7 +90,10 @@
   <span class="sub">Yangju Parks &amp; Green Space Master Plan</span>
   <span class="spacer"></span>
   <span class="hinfo" id="dbxInfo"></span>
-  <button id="dbxBtn" title="Dropbox의 기초자료 분석 GIS 자료(06_웹지도)를 불러옵니다">Dropbox 연결</button>
+  <button id="attachBtn" title="06_웹지도(GeoJSON) 폴더 또는 주제도_자료(첨부용).zip 첨부">📎 자료 첨부</button>
+  <button id="clearBtn" title="이 브라우저에 저장한 주제도 자료 지우기">저장 자료 지우기</button>
+  <input type="file" id="pickDir" webkitdirectory multiple style="display:none">
+  <input type="file" id="pickZip" accept=".zip" style="display:none">
 </header>
 
 <main>
@@ -135,7 +140,9 @@
 <script>
 /* =====================================================================
    주제도 (제2장 기초조사 삽도 44장 + 공원서비스·후보부지 분석도 6장)
-   - 그림 자료: Dropbox API → 「52. 기초자료 분석/06_웹지도(GeoJSON)」 의 manifest.json + layers/*.geojson
+   - 그림 자료: 사용자가 첨부한 「06_웹지도(GeoJSON)」 폴더 또는 「주제도_자료(첨부용).zip」
+     (manifest.json + layers/*.geojson). 이 브라우저 안에만 저장하고 어디에도 올리지 않음.
+     Dropbox를 연결해 둔 브라우저에서는 Dropbox에서 불러오기도 가능
      (build_web.py가 통합 gpkg에서 만든 자료. 색·범례는 보고서 삽도와 같음)
    - 비교·최신 자료: 브이월드 API(WMS) 레이어를 그림마다 켜고 끌 수 있음
    - 로그인 정보(Dropbox·브이월드 키)는 대시보드와 같은 브라우저 저장소를 함께 씀
@@ -230,57 +237,147 @@ async function dbxFindManifest(){
   return ms[0].path_display;
 }
 
-/* ---------- 자료 읽기 (Dropbox 또는 ?data=URL), 브라우저 캐시 ---------- */
+/* ---------- 자료 읽기 ----------
+   기본: 사용자가 첨부한 폴더·ZIP(06_웹지도(GeoJSON)) → 이 브라우저의 저장소(Cache Storage)에만 보관.
+         인터넷 어디에도 올리지 않음. 다음 방문부터는 저장해 둔 자료로 바로 열림.
+   선택: Dropbox 연결(대시보드 로그인 공유) · 시험용 ?data=URL                                  */
 const DATA_URL = new URLSearchParams(location.search).get('data');
-let M = null;   // manifest
-const CACHE = 'yang-maps-v1';
+let M = null;            // manifest
+let SRC = 'local';       // local | dbx | url
+const CACHE = 'yang-maps-v1', LOCAL = 'yang-maps-local';
+const localKey = rel => location.origin + '/__local__/' + encodeURIComponent(rel);
 async function getFile(rel, asJson=true){
-  const key = (DATA_URL || 'dbx:'+dbx.base) + '/' + rel + '?v=' + encodeURIComponent(M ? M.built : Date.now());
-  let res = null, cache = null;
-  try{ cache = await caches.open(CACHE); res = await cache.match(key); }catch(_){}
-  if(!res){
-    res = DATA_URL ? await fetch(DATA_URL.replace(/\/$/,'') + '/' + rel) : await dbxDownload(dbx.base + '/' + rel);
-    if(!res.ok) throw new Error(rel+' ('+res.status+')');
-    const blob = await res.blob();
-    if(cache && rel!=='manifest.json'){ try{ await cache.put(key, new Response(blob)); }catch(_){} }
-    res = new Response(blob);
+  let res = null;
+  if(SRC==='local'){
+    const c = await caches.open(LOCAL);
+    res = await c.match(localKey(rel));
+    if(!res) throw new Error(rel+' 이(가) 첨부 자료에 없습니다');
+  }else{
+    const key = (SRC==='url' ? DATA_URL : 'dbx:'+dbx.base) + '/' + rel + '?v=' + encodeURIComponent(M ? M.built : Date.now());
+    let cache = null;
+    try{ cache = await caches.open(CACHE); res = await cache.match(key); }catch(_){}
+    if(!res){
+      res = SRC==='url' ? await fetch(DATA_URL.replace(/\/$/,'') + '/' + rel) : await dbxDownload(dbx.base + '/' + rel);
+      if(!res.ok) throw new Error(rel+' ('+res.status+')');
+      const blob = await res.blob();
+      if(cache && rel!=='manifest.json'){ try{ await cache.put(key, new Response(blob)); }catch(_){} }
+      res = new Response(blob);
+    }
   }
   return asJson ? res.json() : res.blob();
 }
 
+/* 첨부: [{path, blob}] → manifest.json 이 있는 폴더 기준 상대경로로 저장 */
+async function saveAttached(entries){
+  const mf = entries.find(e=>/(^|\/)manifest\.json$/i.test(e.path));
+  if(!mf) throw new Error('manifest.json이 없습니다. 「06_웹지도(GeoJSON)」 폴더나 「주제도_자료(첨부용).zip」을 고르세요');
+  const pre = mf.path.slice(0, mf.path.length - 'manifest.json'.length);
+  const use = entries.filter(e=>e.path.startsWith(pre) && /\.(json|geojson|png)$/i.test(e.path));
+  await caches.delete(LOCAL);
+  const c = await caches.open(LOCAL);
+  let n = 0;
+  for(const e of use){
+    await c.put(localKey(e.path.slice(pre.length)), new Response(e.blob));
+    if(++n % 10 === 0) info(`자료 저장 중… ${n}/${use.length}`);
+  }
+  return n;
+}
+async function entriesFromZip(file){
+  const z = await JSZip.loadAsync(file);
+  const out = [];
+  for(const [p, f] of Object.entries(z.files)) if(!f.dir) out.push({path:p.replace(/\\/g,'/'), blob:await f.async('blob')});
+  return out;
+}
+async function entriesFromFiles(files){
+  const out = [];
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)) out.push(...await entriesFromZip(f));
+    else out.push({path:(f.webkitRelativePath || f._path || f.name).replace(/\\/g,'/'), blob:f});
+  }
+  return out;
+}
+// 끌어다 놓기: 폴더도 읽음
+async function filesFromDrop(dt){
+  const items = [...dt.items].map(i=>i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const files = [];
+  const walk = (ent, path) => new Promise(res=>{
+    if(ent.isFile) ent.file(f=>{ f._path = path + f.name; files.push(f); res(); }, ()=>res());
+    else{
+      const rd = ent.createReader(), all = [];
+      const more = ()=> rd.readEntries(async es=>{
+        if(!es.length){ for(const e of all) await walk(e, path + ent.name + '/'); res(); }
+        else{ all.push(...es); more(); }
+      }, ()=>res());
+      more();
+    }
+  });
+  for(const it of items) await walk(it, '');
+  return files.length ? files : [...dt.files];
+}
+async function attach(files){
+  if(!files || !files.length) return;
+  try{
+    info('자료 읽는 중…');
+    const n = await saveAttached(await entriesFromFiles(files));
+    info(`첨부 자료 ${n}개를 이 브라우저에 저장했습니다`);
+    SRC = 'local'; M = null; loaded.clear(); bndLayer.getSource().clear();
+    await openData();
+  }catch(e){ console.error(e); info('⚠ '+e.message); alert(e.message); }
+}
+
+function showAttachHelp(msg){
+  $('figList').innerHTML = `<div class="empty">${msg ? '⚠ '+esc(msg)+'<br><br>' : ''}
+    그림 자료를 첨부하세요.<br><b>06_웹지도(GeoJSON)</b> 폴더 또는<br><b>주제도_자료(첨부용).zip</b><br><br>
+    <button onclick="$('pickDir').click()">📁 폴더 고르기</button>
+    <button onclick="$('pickZip').click()">🗜 ZIP 고르기</button><br><br>
+    지도 화면에 끌어다 놓아도 됩니다.<br>자료는 이 브라우저 안에만 저장되고<br>인터넷에 올라가지 않습니다.
+    ${localStorage.getItem('dbx_refresh') ? '<br><br><button onclick="useDropbox()">Dropbox에서 불러오기</button>' : ''}</div>`;
+}
+async function useDropbox(){
+  try{
+    SRC = 'dbx'; info('Dropbox 연결 중…');
+    const acct = await rpc('users/get_current_account', null);
+    dbx.root = acct.root_info && acct.root_info.root_namespace_id;
+    dbx.base = (await dbxFindManifest()).replace(/\/manifest\.json$/,'');
+    M = null; loaded.clear(); bndLayer.getSource().clear();
+    await openData();
+  }catch(e){ console.error(e); SRC = 'local'; info('⚠ '+e.message); showAttachHelp(e.message); }
+}
+
+async function openData(){
+  M = await getFile('manifest.json');
+  info(`${SRC==='local' ? '첨부 자료' : SRC==='dbx' ? 'Dropbox' : '시험 자료'} · ${M.built} 기준 · 그림 ${M.figures.length}장`);
+  renderList();
+  await loadBoundary();
+  const want = decodeURIComponent(location.hash.slice(1));
+  const f = M.figures.find(x=>x.no===want) || M.figures.find(x=>x.no==='2-64') || M.figures[0];
+  cur = null;
+  showFigure(f);
+}
+
 async function start(){
   try{
-    if(DATA_URL){
-      info('시험 자료: '+DATA_URL);
-    }else{
-      if(!localStorage.getItem('dbx_refresh')){
-        $('figList').innerHTML = `<div class="empty">그림 자료는 Dropbox의 <b>52. 기초자료 분석/06_웹지도(GeoJSON)</b>에서 불러옵니다.<br><br>
-          <a class="btn" href="./">대시보드에서 「Dropbox 연결」</a><br><br>을 한 번 해 두면 이 화면도 바로 열립니다.</div>`;
-        $('dbxBtn').onclick = ()=> location.href = './';
-        return;
-      }
-      info('Dropbox 연결 중…');
-      const acct = await rpc('users/get_current_account', null);
-      dbx.root = acct.root_info && acct.root_info.root_namespace_id;
-      const mp = await dbxFindManifest();
-      dbx.base = mp.replace(/\/manifest\.json$/,'');
-      $('dbxBtn').textContent = 'Dropbox 연결됨';
-      $('dbxBtn').title = dbx.base;
-      $('dbxBtn').onclick = ()=>{ if(confirm('다른 manifest.json을 다시 찾을까요?\n지금: '+dbx.base)){ localStorage.removeItem('maps_manifest_path'); location.reload(); } };
-    }
-    M = await getFile('manifest.json');
-    info(`자료 ${M.built} 기준 · 그림 ${M.figures.length}장`);
-    renderList();
-    await loadBoundary();
-    const want = decodeURIComponent(location.hash.slice(1));
-    const f = M.figures.find(x=>x.no===want) || M.figures.find(x=>x.no==='2-64') || M.figures[0];
-    showFigure(f);
+    if(DATA_URL){ SRC = 'url'; return await openData(); }
+    const c = await caches.open(LOCAL);
+    if(await c.match(localKey('manifest.json'))){ SRC = 'local'; return await openData(); }
+    showAttachHelp();
   }catch(e){
     console.error(e);
     info('⚠ '+e.message);
-    $('figList').innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`;
+    showAttachHelp(e.message);
   }
 }
+$('attachBtn').onclick = ()=> $('pickDir').click();
+$('pickDir').onchange = e => { attach([...e.target.files]); e.target.value = ''; };
+$('pickZip').onchange = e => { attach([...e.target.files]); e.target.value = ''; };
+$('clearBtn').onclick = async ()=>{
+  if(!confirm('이 브라우저에 저장한 주제도 자료를 지울까요?\n(원본 폴더·ZIP은 그대로입니다)')) return;
+  await caches.delete(LOCAL); await caches.delete(CACHE); location.reload();
+};
+const mapBox = document.querySelector('.mapbox');
+['dragover','dragenter'].forEach(t=>document.addEventListener(t, e=>{ e.preventDefault(); mapBox.classList.add('drop-on'); }));
+['dragleave','drop'].forEach(t=>document.addEventListener(t, e=>{ if(t==='dragleave' && e.relatedTarget) return; mapBox.classList.remove('drop-on'); }));
+document.addEventListener('drop', async e=>{ e.preventDefault(); attach(await filesFromDrop(e.dataTransfer)); });
 
 /* ---------- 그림 목록 ---------- */
 function renderList(){
@@ -463,13 +560,13 @@ async function showFigure(f){
   history.replaceState(null, '', '#'+encodeURIComponent(f.no));
   $('titleBox').style.display = '';
   $('figTitle').textContent = (/^\d/.test(f.no) && f.no!=='00' ? `[그림 ${f.no}] ` : /^도/.test(f.no) ? `[${f.no}] ` : '') + f.title;
-  $('figSrc').textContent = '자료: 2035 양주시 공원녹지기본계획 기초조사·분석 GIS (Dropbox API)' + (VW[f.no] && vkey ? ' · 브이월드 API' : '');
+  $('figSrc').textContent = '자료: 2035 양주시 공원녹지기본계획 기초조사·분석 GIS' + (VW[f.no] && vkey ? ' · 브이월드 API' : '');
   figLayers.forEach(l=>map.removeLayer(l)); vwLayers.forEach(l=>map.removeLayer(l));
   figLayers = []; vwLayers = [];
 
   // 오른쪽: 범례(프로젝트 자료) + API 레이어
   const all = [...f.layers, ...f.base.filter(id=>!f.layers.includes(id))];
-  let h = `<div class="sec">그림 자료 <span class="src dbx">Dropbox</span></div>`;
+  let h = `<div class="sec">그림 자료 <span class="src dbx">${SRC==='dbx'?'Dropbox':'첨부 자료'}</span></div>`;
   h += all.map(id=>{
     const L = M.layers[id]; if(!L) return '';
     const items = legendItems(L);
