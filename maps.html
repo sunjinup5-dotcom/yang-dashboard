@@ -159,16 +159,24 @@
   .splitbtn button:first-child{border-radius:5px 0 0 5px}
   .splitbtn button:last-child{border-radius:0 5px 5px 0;border-left:none;padding:5px 7px}
   .region-wrap{position:relative}
-  .region-btn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:13px}
-  .region-btn:hover{background:rgba(255,255,255,.28)}
-  .region-menu{top:34px;left:0;right:auto;bottom:auto;min-width:280px;color:#222}
-  .region-menu #regionList{display:grid;grid-template-columns:1fr 1fr;gap:2px;max-height:260px;overflow:auto;margin:4px 0}
-  .region-menu #regionList button{text-align:left;border:0;background:none;padding:5px 8px;border-radius:4px;cursor:pointer;font-size:12.5px}
-  .region-menu #regionList button:hover{background:var(--accent-soft)}
-  .region-menu #regionList button.on{background:var(--accent);color:#fff;font-weight:700}
-  .region-menu .mrow{display:flex;gap:4px;margin:6px 0 4px}
-  .region-menu .mrow input{flex:1;padding:4px 6px;font-size:12.5px}
-  .region-menu small{display:block;color:var(--muted);font-size:11px;padding:0 4px 4px;line-height:1.4}
+  header .region-btn{display:inline-flex;align-items:center;gap:7px;background:#fff;color:#1f2a22;border:0;border-radius:999px;padding:6px 12px 6px 10px;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:box-shadow .15s, transform .15s}
+  header .region-btn:hover{background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.22);transform:translateY(-1px)}
+  header .region-btn .pin{width:16px;height:16px;fill:var(--accent);stroke:none}
+  header .region-btn .pin circle{fill:#fff}
+  header .region-btn .lbl{font-size:11px;color:#6b776e;padding-right:2px;border-right:1px solid #dde3dc;margin-right:2px;padding-right:8px}
+  header .region-btn b{font-size:13.5px;color:var(--accent);font-weight:700}
+  header .region-btn .chev{width:14px;height:14px;fill:none;stroke:#6b776e;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+  header .region-btn.open .chev{transform:rotate(180deg)}
+  .region-menu{z-index:1000;background:#fff;top:42px;right:0;left:auto;bottom:auto;min-width:300px;color:#222;border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.2)}
+  .region-menu .mh{font-weight:700;font-size:12.5px;padding:2px 6px 6px;color:#1f2a22}
+  .region-menu #regionList{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;max-height:260px;overflow:auto;margin:2px 0 6px}
+  .region-menu #regionList button{text-align:center;border:1px solid #e3e7e2;background:#fff;padding:6px 4px;border-radius:7px;cursor:pointer;font-size:12.5px;color:#1f2a22}
+  .region-menu #regionList button:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .region-menu #regionList button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .region-menu .mrow{display:flex;gap:4px;margin:4px 0 6px}
+  .region-menu .mrow input{flex:1;padding:6px 9px;font-size:12.5px;border:1px solid #d5dbd3;border-radius:7px}
+  .region-menu .mrow button{border-radius:7px;background:var(--accent);color:#fff;border-color:var(--accent)}
+  .region-menu small{display:block;color:var(--muted);font-size:11px;padding:0 4px 2px;line-height:1.45}
   .menu{position:absolute;right:12px;bottom:44px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:4px;z-index:30;min-width:240px}
   .menu label{display:flex;gap:8px;align-items:flex-start;padding:5px 8px;border-radius:4px;cursor:pointer;font-size:12.5px}
   .menu label:hover{background:var(--accent-soft)}
@@ -187,14 +195,13 @@
 <header>
   <a class="btn" href="./" title="대시보드로 돌아가기">◀ 대시보드</a>
   <h1>주제도 · 제2장 기초조사</h1>
-  <span class="region-wrap"><button id="regionBtn" class="region-btn" title="분석할 지역 바꾸기">📍 <b id="regionName">양주시</b> ▾</button>
-    <div class="menu region-menu" id="regionMenu" style="display:none"><div class="mh">지역 고르기</div><div id="regionList"></div>
-      <div class="mrow"><input id="regionQ" placeholder="다른 시·군·구 (예: 순천시, 강남구)"><button id="regionGo">찾기</button></div>
-      <small>지역을 바꾸면 경계·공공 자료를 그 지역으로 다시 받습니다. 첨부 자료는 지역마다 따로 저장됩니다.</small></div></span>
   <span class="sub">Parks &amp; Green Space Master Plan</span>
   <span class="spacer"></span>
   <span class="hinfo" id="info"></span>
-  <button id="clearBtn" title="이 브라우저에 저장한 자료(첨부 파일·보고서 자료·백판) 모두 지우기">저장 자료 지우기</button>
+  <span class="region-wrap"><button id="regionBtn" class="region-btn" title="분석할 지역 바꾸기"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg><span class="lbl">분석 지역</span><b id="regionName">양주시</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="menu region-menu" id="regionMenu" style="display:none"><div class="mh">지역 고르기</div><div id="regionList"></div>
+      <div class="mrow"><input id="regionQ" placeholder="다른 시·군·구 (예: 순천시, 강남구)"><button id="regionGo">찾기</button></div>
+      <small>지역을 바꾸면 경계·공공 자료를 그 지역으로 다시 받습니다. 첨부 자료는 지역마다 따로 저장됩니다.</small></div></span>
   <input type="file" id="pickAny" multiple style="display:none">
   <input type="file" id="pickDir" webkitdirectory multiple style="display:none">
 </header>
@@ -1703,10 +1710,7 @@ document.addEventListener('drop', async e=>{
   const d = e.target.closest && e.target.closest('[data-drop]');
   routeFiles(await filesFromDrop(e.dataTransfer), d ? d.dataset.drop : null);
 });
-$('clearBtn').onclick = async ()=>{
-  if(!confirm('이 브라우저에 저장한 자료(그림별 첨부 파일·보고서 자료·현황백판)를 모두 지울까요?\n원본 파일은 그대로입니다.')) return;
-  await caches.delete(STORE); Object.keys(localStorage).filter(k=>k.startsWith('maps_')).forEach(k=>localStorage.removeItem(k)); location.reload();
-};
+
 
 let showSeq = 0;
 async function showFigure(fig, opts={}){
@@ -2198,11 +2202,11 @@ async function switchRegion(r){
     location.hash = ''; location.reload();
   }catch(e){ busy(''); alert(e.message); }
 }
-$('regionBtn').onclick = e=>{ e.stopPropagation(); const m = $('regionMenu'); const show = m.style.display==='none'; m.style.display = show ? '' : 'none'; if(show){ renderRegionList(); $('regionQ').focus(); } };
+$('regionBtn').onclick = e=>{ e.stopPropagation(); const m = $('regionMenu'); const show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('regionBtn').classList.toggle('open', show); if(show){ renderRegionList(); $('regionQ').focus(); } };
 $('regionMenu').addEventListener('click', e=>{ e.stopPropagation(); const b = e.target.closest('[data-ri]'); if(b) switchRegion($('regionList')._all[+b.dataset.ri]); });
 $('regionGo').onclick = ()=>{ const q = $('regionQ').value.trim(); if(q) switchRegion({name:q.split(/\s+/).pop(), full:q}); };
 $('regionQ').addEventListener('keydown', e=>{ if(e.key==='Enter') $('regionGo').click(); });
-document.addEventListener('click', ()=>{ $('regionMenu').style.display = 'none'; });
+document.addEventListener('click', ()=>{ $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); });
 
 (async ()=>{
   setBase();
