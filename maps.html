@@ -90,6 +90,9 @@
   .need:first-of-type{border-top:none;padding-top:0}
   .need b{font-size:12px}
   .need div{font-size:11.5px;color:var(--muted);line-height:1.55}
+  .need .src-links{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .need .src-links a{font-size:11px;color:#1c6b33;background:#eef7f0;border:1px solid #cfe6d5;border-radius:999px;padding:1px 8px;text-decoration:none;white-space:nowrap}
+  .need .src-links a:hover{background:#dff0e3;border-color:#2b8a3e}
   .drop{border:2px dashed #b9d3c1;border-radius:6px;padding:12px 8px;text-align:center;color:var(--muted);font-size:12px;cursor:pointer;background:#f7fbf8;margin-top:6px}
   .drop:hover,.drop.on{border-color:var(--accent);background:#eaf5ee;color:var(--accent)}
   .flist{list-style:none;margin:6px 0 0;padding:0}
@@ -158,7 +161,16 @@
   .splitbtn{display:inline-flex}
   .splitbtn button:first-child{border-radius:5px 0 0 5px}
   .splitbtn button:last-child{border-radius:0 5px 5px 0;border-left:none;padding:5px 7px}
-  .region-wrap{position:relative}
+  .region-wrap,.all-wrap{position:relative}
+  header .all-btn{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:6px 13px 6px 11px;font-size:13px;font-weight:600;transition:background .15s, transform .15s}
+  header .all-btn:hover,header .all-btn.drag{background:rgba(255,255,255,.28);border-color:#fff;transform:translateY(-1px)}
+  header .all-btn svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  #allMenu.all-menu{z-index:1000;background:#fff;top:42px;right:0;left:auto;bottom:auto;min-width:290px;color:#222;border-radius:10px;padding:10px;box-shadow:0 10px 28px rgba(0,0,0,.2)}
+  .all-menu .mh{font-weight:700;font-size:12.5px;padding:0 2px 4px;color:#1f2a22}
+  .all-menu small{display:block;color:var(--muted);font-size:11.5px;line-height:1.5;padding:0 2px 8px}
+  .all-menu .mrow{display:flex;gap:6px}
+  .all-menu .mrow button{flex:1;border-radius:7px;padding:7px 8px;background:#fff;color:#1f2a22;border:1px solid #d5dbd3}
+  .all-menu .mrow button:hover{border-color:var(--accent);background:var(--accent-soft)}
   header .region-btn{display:inline-flex;align-items:center;gap:7px;background:#fff;color:#1f2a22;border:0;border-radius:999px;padding:6px 12px 6px 10px;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:box-shadow .15s, transform .15s}
   header .region-btn:hover{background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.22);transform:translateY(-1px)}
   header .region-btn .pin{width:16px;height:16px;fill:var(--accent);stroke:none}
@@ -201,6 +213,8 @@
   <span class="sub">Parks &amp; Green Space Master Plan</span>
   <span class="spacer"></span>
   <span class="hinfo" id="info"></span>
+  <span class="all-wrap"><button id="allBtn" data-drop="__all__" class="all-btn" title="폴더나 여러 파일을 한 번에 넣으면 파일 이름(그림 번호 2-64, 「하천」「보호수」 같은 낱말)을 보고 그림마다 나눠 넣습니다. 이 버튼에 파일을 끌어다 놓아도 됩니다"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg>전체 자료 넣기</button>
+    <div class="menu all-menu" id="allMenu" style="display:none"><div class="mh">전체 자료 한 번에 넣기</div><small>파일·폴더 이름(그림 번호 2-64, 「하천」「보호수」 같은 낱말)을 보고 그림마다 알아서 나눠 넣습니다. 버튼에 끌어다 놓아도 됩니다.</small><div class="mrow"><button id="allFiles">📄 파일 고르기</button><button id="allDir">📁 폴더째 넣기</button></div></div></span>
   <span class="region-wrap"><button id="regionBtn" class="region-btn" title="분석할 지역 바꾸기"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg><span class="lbl">분석 지역</span><b id="regionName">양주시</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="menu region-menu" id="regionMenu" style="display:none"><div class="mh">지역 고르기 <span class="hint">· 전국 85개 시</span></div>
       <div class="mrow"><input id="regionQ" placeholder="시 이름으로 찾기 (예: 순천, 전북) · 군·구도 입력 가능"><button id="regionGo">찾기</button></div><div id="regionList"></div>
@@ -450,6 +464,30 @@ const NEEDS = {
   'A2':  [N('토지 소유 구분 필지','국가공간정보포털 「토지소유정보」(양주시) 또는 연속지적도+소유구분 결합 SHP — 여기나 「2-53 토지소유 현황도」에 첨부. 보고서 자료 ZIP이 있으면 그 2-53 자료를 씀','SHP·ZIP','소유구분(국유지·도유지·군유지·개인·법인…)'),
           N('공원 경계·시가지','분석 1과 같음','','')],
 };
+// 필요한 자료를 받는 곳 (자료 출처 문구의 낱말로 고름)
+const SRC_LINKS = [
+  [/지질/, '한국지질자원연구원 지질정보', 'https://data.kigam.re.kr/'],
+  [/산사태/, '산림청 산사태정보시스템', 'https://sansatai.forest.go.kr/'],
+  [/FGIS|임상도|산림입지토양/, '산림청 산림공간정보서비스', 'https://map.forest.go.kr/'],
+  [/전국자연환경조사|국립생태원/, '국립생태원 에코뱅크', 'https://www.nie-ecobank.kr/'],
+  [/EGIS|생태자연도|국토환경성|토지피복/, '환경공간정보서비스(EGIS)', 'https://egis.me.go.kr/'],
+  [/농어촌공사|저수지/, '농업기반시설 RAWRIS', 'https://rawris.ekr.or.kr/'],
+  [/학교기본정보|학교 위치/, '학교알리미', 'https://www.schoolinfo.go.kr/'],
+  [/국가유산/, '국가유산포털', 'https://www.heritage.go.kr/'],
+  [/토지소유|연속지적|국공유지|국가공간정보포털/, '국가공간정보포털', 'https://www.nsdi.go.kr/'],
+  [/SGIS|집계구|인구/, '통계청 SGIS', 'https://sgis.kostat.go.kr/'],
+  [/수치지형도|DEM/, '국토정보플랫폼(수치지형도)', 'https://map.ngii.go.kr/'],
+  [/브이월드|도시계획|용도지역|시가화/, '브이월드(인증키 발급)', 'https://www.vworld.kr/'],
+  [/개발사업|택지|산업단지|도시개발/, '토지이음', 'https://www.eum.go.kr/'],
+];
+const DGK = q => 'https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=' + encodeURIComponent(q);
+function needLinks(n){
+  const t = (n.name||'') + ' ' + (n.from||''), out = [];
+  for(const [re, label, url] of SRC_LINKS) if(re.test(t) && !out.some(o=>o[1]===url)) out.push([label, url]);
+  if(/공공데이터포털|보호수|가로수|생태통로|유수지|학교숲|공공시설/.test(t)) out.push(['공공데이터포털에서 찾기', DGK(n.name.replace(/^\(선택\)\s*/,'').split(/[\s(]/)[0])]);
+  if(/양주시|시청|대장|목록|계획 목록|현황\(노선별\)/.test(n.from||'') && !/^현황백판/.test(n.name)) out.push([REGION.name + ' 자료 정보공개 청구', 'https://www.open.go.kr/']);
+  return out;
+}
 const FIELD_HINT = ['spcs_korea','종명','국명','나무종','수종','species','imsang_grp','임상','label','등급','grade','eczm_grad','시대','texture','토성','type','종류','level','학교급','status','소유구분','lndcvg_l_1','zone'];
 
 /* ---------- 브라우저 안 저장소 ---------- */
@@ -1673,7 +1711,7 @@ async function renderAttach(fig, mode, err){
     need: ['warn', '📎 자료를 첨부해야 합니다', '공공 API에 없는 자료입니다. 아래 칸에 파일을 넣으세요'],
   }[st.s];
   if(err && (st.s==='auto' || st.s==='file')) head.splice(0, 3, 'warn', '⚠ 자료를 받지 못했습니다', (a ? a.src : '') + ' — 잠시 뒤 다시 그림을 고르면 다시 시도합니다');
-  let h = `<div class="drop all" data-drop="__all__"><b>📥 전체 자료 한 번에 넣기</b><small>폴더·여러 파일을 통째로 — 파일 이름(그림 번호 2-64, 「하천」「보호수」 같은 낱말)을 보고 그림마다 알아서 나눠 넣습니다</small><button data-dropdir="__all__" class="lnk" style="margin-top:4px">📁 폴더째 넣기</button></div>`;
+  let h = '';
   h += `<div class="st-card ${head[0]}"><b>${head[1]}</b>${head[2] ? `<small>${esc(head[2])}</small>` : ''}${err ? `<div class="warn">⚠ ${esc(err)}</div>` : ''}</div>`;
   // ② 그리는 자료 고르기 (가로 버튼)
   const seg = ['api','file','report'].filter(m=>av[m]);
@@ -1686,7 +1724,7 @@ async function renderAttach(fig, mode, err){
   // ④ 필요한 자료 (필수일 때만 펼침)
   const nl = needs.length ? needs : (av.api ? [] : [N('이 그림의 GIS 자료','','SHP·ZIP·GeoJSON·CSV','')]);
   if(nl.length) h += `<details class="box"${must ? ' open' : ''}><summary>${must ? '필요한 자료' : '더 정확하게 하려면 (선택)'} · ${nl.length}</summary>` +
-    nl.map(n=>`<div class="need"><b>${esc(n.name)}</b><div>${n.from ? esc(n.from.replace(/양주시/g, REGION.name))+'<br>' : ''}<span class="hint">형식 ${esc(n.form)}${n.field ? ' · 분류 '+esc(n.field) : ''}</span></div></div>`).join('') + '</details>';
+    nl.map(n=>`<div class="need"><b>${esc(n.name)}</b><div>${n.from ? esc(n.from.replace(/양주시/g, REGION.name))+'<br>' : ''}<span class="hint">형식 ${esc(n.form)}${n.field ? ' · 분류 '+esc(n.field) : ''}</span>${(()=>{ const L = needLinks(n); return L.length ? `<div class="src-links">${L.map(([l,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>`).join('')}</div>` : ''; })()}</div></div>`).join('') + '</details>';
   // ⑤ 공통 자료 (접힘)
   const hasBd = !!(await sGet(BKEY)) || bdBuiltIn;
   h += `<details class="box"><summary>공통 자료 · 브이월드 키 ${vkey ? '<span class="ok">있음</span>' : '<span class="warn">없음</span>'}</summary>
@@ -2188,6 +2226,16 @@ $('regionName').textContent = REGION.name;
 document.title = REGION.name + ' 공원녹지 기본계획 · 주제도';
 $('homeBtn').title = REGION.name + ' 전체';
 if(!IS_YJ) $('backdropBtn').style.display = 'none';     // 현황백판은 양주시 그림 틀에 맞춰져 있음
+$('allBtn').onclick = e=>{ e.stopPropagation(); const m = $('allMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); };
+$('allMenu').onclick = e=> e.stopPropagation();
+$('allFiles').onclick = ()=>{ $('allMenu').style.display = 'none'; pickFor('__all__', ''); };
+$('allDir').onclick = ()=>{ $('allMenu').style.display = 'none'; pickTarget = '__all__'; $('pickDir').click(); };
+document.addEventListener('click', ()=>{ $('allMenu').style.display = 'none'; });
+{ const b = $('allBtn');
+  b.addEventListener('dragover', ()=> b.classList.add('drag'));
+  b.addEventListener('dragleave', ()=> b.classList.remove('drag'));
+  b.addEventListener('drop', ()=> b.classList.remove('drag'));   // 실제 처리는 문서 drop 처리기(data-drop)
+}
 function renderRegionList(){
   const recent = (()=>{ try{ return JSON.parse(localStorage.getItem('maps_region_recent')||'[]'); }catch(_){ return []; } })();
   const all = [...REGION_PRESET]; recent.forEach(r=>{ if(!all.some(x=>x.name===r.name)) all.push(r); });
