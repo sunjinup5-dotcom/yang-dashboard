@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>양주시 공원녹지 기본계획 · 주제도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.2.1/ol.css">
+<script src="https://cdn.jsdelivr.net/npm/ol@v10.2.1/dist/ol.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#f3f5f2; --panel:#ffffff; --line:#d9ded6; --ink:#1f2a22; --muted:#6b776e;
+    --accent:#2f7d4f; --accent-soft:#e5f1e9; --vw:#d9480f; --vw-soft:#fff0e6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:var(--ink);background:var(--bg)}
+  body{display:flex;flex-direction:column}
+  header{height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 18px;background:var(--accent);color:#fff}
+  header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.2px}
+  header .sub{font-size:12px;opacity:.8}
+  header .spacer{flex:1}
+  header .hinfo{font-size:12px;opacity:.95;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header button,header a.btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff;text-decoration:none}
+  header button:hover,header a.btn:hover{background:rgba(255,255,255,.25);border-color:#fff}
+  button,.btn,select,input{font:inherit;font-size:12.5px}
+  button,.btn{border:1px solid var(--line);background:#fff;border-radius:5px;padding:5px 10px;cursor:pointer;color:var(--ink);white-space:nowrap}
+  button:hover,.btn:hover{background:var(--accent-soft);border-color:#b9d3c1}
+  select,input[type=text],input[type=password],input[type=search]{border:1px solid var(--line);border-radius:5px;padding:5px 8px;background:#fff}
+
+  main{flex:1;min-height:0;display:grid;grid-template-columns:270px 1fr 290px;gap:10px;padding:10px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .panel-head{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .panel-head h2{font-size:14px;margin:0;font-weight:700}
+  .hint{font-size:12px;color:var(--muted)}
+
+  /* 그림 목록 */
+  #figList{flex:1;overflow:auto}
+  .cat{font-size:11.5px;font-weight:700;color:var(--muted);padding:10px 12px 4px;letter-spacing:.3px}
+  .fig{display:flex;gap:8px;align-items:baseline;padding:6px 12px;font-size:12.5px;cursor:pointer;border-left:3px solid transparent}
+  .fig:hover{background:var(--accent-soft)}
+  .fig.on{background:#eef6f0;border-left-color:var(--accent);font-weight:700}
+  .fig .no{flex:none;min-width:40px;color:var(--accent);font-variant-numeric:tabular-nums}
+  .fig .vw{flex:none;margin-left:auto;font-size:10.5px;color:var(--vw);border:1px solid #f3c4a8;border-radius:3px;padding:0 4px;font-weight:400}
+
+  /* 지도 */
+  .mapbox{position:relative}
+  #map{position:absolute;inset:0}
+  .titlebox{position:absolute;left:12px;top:12px;z-index:5;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:6px;padding:8px 12px;max-width:70%}
+  .titlebox .t{font-size:15px;font-weight:700}
+  .titlebox .s{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .map-note{position:absolute;left:12px;bottom:12px;z-index:5;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:5px;font-size:12px;padding:5px 9px;color:var(--muted);max-width:70%}
+  .map-note.warn{color:#b8540f;border-color:#f0c9a8}
+  .ol-scale-line{left:auto;right:12px;bottom:12px}
+  .popup{position:absolute;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.15);padding:8px 10px;font-size:12px;min-width:180px;max-width:320px;max-height:260px;overflow:auto;transform:translate(-50%,calc(-100% - 12px))}
+  .popup table{border-collapse:collapse}
+  .popup td{padding:2px 6px 2px 0;vertical-align:top}
+  .popup td:first-child{color:var(--muted);white-space:nowrap}
+  .popup .lyr{font-weight:700;margin-bottom:4px}
+  .popup .x{position:absolute;right:4px;top:2px;border:none;background:none;padding:0 4px;color:var(--muted)}
+
+  /* 범례·레이어 */
+  #side{flex:1;overflow:auto;padding:4px 0 10px}
+  .sec{padding:8px 12px 2px;font-size:12px;font-weight:700;color:#3b4a40;display:flex;align-items:center;gap:6px}
+  .sec .src{font-weight:400;font-size:10.5px;border-radius:3px;padding:0 4px}
+  .src.dbx{color:#0b62d6;border:1px solid #b8d0f3}
+  .src.vw{color:var(--vw);border:1px solid #f3c4a8}
+  .lyr{padding:4px 12px}
+  .lyr>label{display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;cursor:pointer}
+  .lyr .cnt{font-weight:400;color:var(--muted);font-size:11px}
+  .leg{list-style:none;margin:4px 0 4px 22px;padding:0}
+  .leg li{display:flex;gap:7px;align-items:center;font-size:12px;padding:1.5px 0}
+  .sw{flex:none;width:18px;height:12px;border-radius:2px;display:inline-block}
+  .sw.pt{width:11px;height:11px;border-radius:50%}
+  .sw.ln{height:0;border-top-width:3px;border-top-style:solid;border-radius:0}
+  .vwrow{display:flex;gap:6px;align-items:center;font-size:12.5px;padding:3px 12px;cursor:pointer}
+  .vwrow input[type=range]{width:70px;margin-left:auto}
+  .vwrow .id{font-size:10.5px;color:var(--muted);font-family:Consolas,monospace}
+  .loading{color:var(--muted);font-size:11px}
+  .err{color:#b23b3b;font-size:11.5px;padding:2px 12px 2px 34px}
+  .foot{flex:none;border-top:1px solid var(--line);padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .mapbox.drop-on{outline:3px dashed var(--accent);outline-offset:-3px}
+  .empty{padding:30px 16px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<header>
+  <a class="btn" href="./" title="대시보드로 돌아가기">◀ 대시보드</a>
+  <h1>주제도 · 제2장 기초조사</h1>
+  <span class="sub">Yangju Parks &amp; Green Space Master Plan</span>
+  <span class="spacer"></span>
+  <span class="hinfo" id="dbxInfo"></span>
+  <button id="attachBtn" title="06_웹지도(GeoJSON) 폴더 또는 주제도_자료(첨부용).zip 첨부">📎 자료 첨부</button>
+  <button id="clearBtn" title="이 브라우저에 저장한 주제도 자료 지우기">저장 자료 지우기</button>
+  <input type="file" id="pickDir" webkitdirectory multiple style="display:none">
+  <input type="file" id="pickZip" accept=".zip" style="display:none">
+</header>
+
+<main>
+  <!-- ===== 왼쪽: 그림 목록 ===== -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>삽도 목록</h2><span class="hint" id="figCount"></span>
+      <input type="search" id="figQ" placeholder="그림 번호·이름 검색" style="width:100%">
+    </div>
+    <div id="figList"><div class="empty">불러오는 중…</div></div>
+  </section>
+
+  <!-- ===== 가운데: 지도 ===== -->
+  <section class="panel mapbox">
+    <div id="map"></div>
+    <div class="titlebox" id="titleBox" style="display:none"><div class="t" id="figTitle"></div><div class="s" id="figSrc"></div></div>
+    <div class="map-note" id="mapNote" style="display:none"></div>
+    <div class="popup" id="popup" style="display:none"></div>
+  </section>
+
+  <!-- ===== 오른쪽: 범례 · API 레이어 ===== -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>범례 · 레이어</h2><span class="grow" style="flex:1"></span>
+      <select id="baseLayer" title="배경지도">
+        <option value="white">백지도</option>
+        <option value="Base">기본지도</option>
+        <option value="gray">회색지도</option>
+        <option value="Hybrid">영상+지명</option>
+        <option value="Satellite">영상</option>
+        <option value="none">배경 없음</option>
+      </select>
+    </div>
+    <div id="side"><div class="empty">왼쪽에서 그림을 고르세요.</div></div>
+    <div class="foot">
+      <input type="password" id="vkey" placeholder="브이월드 API 키" style="flex:1;min-width:0">
+      <button id="applyKey">적용</button>
+      <button id="homeBtn" title="양주시 전체">⌂</button>
+      <button id="pngBtn" title="지금 지도 화면을 PNG로 저장">PNG</button>
+    </div>
+  </section>
+</main>
+
+<script>
+/* =====================================================================
+   주제도 (제2장 기초조사 삽도 44장 + 공원서비스·후보부지 분석도 6장)
+   - 그림 자료: 사용자가 첨부한 「06_웹지도(GeoJSON)」 폴더 또는 「주제도_자료(첨부용).zip」
+     (manifest.json + layers/*.geojson). 이 브라우저 안에만 저장하고 어디에도 올리지 않음.
+     Dropbox를 연결해 둔 브라우저에서는 Dropbox에서 불러오기도 가능
+     (build_web.py가 통합 gpkg에서 만든 자료. 색·범례는 보고서 삽도와 같음)
+   - 비교·최신 자료: 브이월드 API(WMS) 레이어를 그림마다 켜고 끌 수 있음
+   - 로그인 정보(Dropbox·브이월드 키)는 대시보드와 같은 브라우저 저장소를 함께 씀
+   - 시험용: ?data=<manifest.json이 있는 폴더 URL> 로 Dropbox 대신 그 주소에서 읽음
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- 그림별 브이월드 API 레이어 (WMS, 레이어 ID → 이름) ---------- */
+const VW = {
+  '00':   [['lt_c_ademd','읍면동 경계']],
+  '2-16': [['lt_l_gimsfault','단층'], ['lt_l_gimslinea','지질구조선']],
+  '2-21': [['lt_c_wkmstrm','하천망']],
+  '2-23': [['lt_c_wkmstrm','하천망']],
+  '2-27': [['lt_c_up401','급경사재해예방지역'], ['lt_c_up201','재해위험지구']],
+  '2-29': [['lt_c_asitsoildep','유효토심']],
+  '2-30': [['lt_c_asitdeepsoil','심토토성'], ['lt_c_gimsscs','토양도']],
+  '2-31': [['lt_c_fsdifrsts','산림입지도']],
+  '2-32': [['lt_c_um221','야생동식물보호구역']],
+  '2-33': [['lt_c_um221','야생동식물보호구역']],
+  '2-34': [['lt_c_um221','야생동식물보호구역']],
+  '2-35': [['lt_c_um221','야생동식물보호구역'], ['lt_c_wkmstrm','하천망']],
+  '2-39': [['lt_c_um221','야생동식물보호구역'], ['lt_c_uf151','산림보호구역']],
+  '2-40': [['lt_c_ud801','개발제한구역'], ['lt_c_uf151','산림보호구역']],
+  '2-45': [['lt_c_uq111','도시지역'], ['lt_c_uq112','관리지역'], ['lt_c_uq113','농림지역'], ['lt_c_uq114','자연환경보전지역'], ['lt_c_ud801','개발제한구역']],
+  '2-46': [['lt_c_upisuq155','도시계획(공공문화체육시설)'], ['lt_c_upisuq157','도시계획(보건위생시설)']],
+  '2-47': [['lt_c_uo101','교육환경보호구역'], ['lt_c_desch','초등학교 학교군']],
+  '2-48': [['lt_l_moctlink','교통링크','lt_l_moctlink_color'], ['lt_c_upisuq151','도시계획(도로)']],
+  '2-50': [['lt_c_upisuq161','지구단위계획'], ['lt_c_lhzone','사업지구경계도(LH)']],
+  '2-53': [['lp_pa_cbnd_bubun','연속지적도']],
+  '2-54': [['lt_c_uo301','국가유산 지정·보호구역'], ['lt_c_uo501','전통사찰보존구역']],
+  '2-64': [['lt_c_upisuq153','도시계획(공간시설: 공원·녹지·광장)'], ['lt_c_uq162','도시자연공원구역']],
+  '2-65': [['lt_c_upisuq153','도시계획(공간시설)']],
+  '2-66': [['lt_c_upisuq153','도시계획(공간시설)']],
+  '2-67': [['lt_c_upisuq153','도시계획(공간시설)']],
+  '2-68': [['lt_c_uo101','교육환경보호구역']],
+  '2-69': [['lt_c_um221','야생동식물보호구역']],
+  '2-71': [['lt_l_moctlink','교통링크','lt_l_moctlink_color']],
+  '도1':  [['lt_c_upisuq153','도시계획(공간시설)']],
+  '도3':  [['lt_c_upisuq153','도시계획(공간시설)'], ['lp_pa_cbnd_bubun','연속지적도']],
+  '도5':  [['lp_pa_cbnd_bubun','연속지적도']],
+  '도6':  [['lp_pa_cbnd_bubun','연속지적도']],
+};
+const CATS = [
+  ['현황백판', n => n==='00'],
+  ['자연환경 (지형·수계·토양·식생)', n => /^2-(1\d|2\d|3[01])$/.test(n)],
+  ['자연환경 (동물상·생태)', n => /^2-(3[2-9]|40)$/.test(n)],
+  ['인문환경 (토지이용·시설·문화)', n => /^2-(4[1-9]|5\d|6[0-3])$/.test(n)],
+  ['공원·녹지 현황', n => /^2-(6[4-9]|7\d)$/.test(n)],
+  ['공원서비스·후보부지 분석', n => /^도/.test(n)],
+];
+
+/* ---------- Dropbox (대시보드와 같은 로그인 정보 사용) ---------- */
+const DBX_API = 'https://api.dropboxapi.com', DBX_CONTENT = 'https://content.dropboxapi.com';
+const dbx = { acc:null, exp:0, root:null, base:null };
+const hdrJson = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+const info = t => { $('dbxInfo').textContent = t || ''; };
+async function dbxToken(){
+  if(dbx.acc && Date.now() < dbx.exp) return dbx.acc;
+  const r = await fetch(DBX_API+'/oauth2/token', {method:'POST', body:new URLSearchParams({
+    grant_type:'refresh_token', refresh_token:localStorage.getItem('dbx_refresh'), client_id:localStorage.getItem('dbx_app_key') })});
+  const j = await r.json();
+  if(!j.access_token) throw new Error('Dropbox 로그인이 만료되었습니다. 대시보드에서 다시 연결해 주세요');
+  dbx.acc = j.access_token; dbx.exp = Date.now() + (j.expires_in-60)*1000;
+  return dbx.acc;
+}
+async function dbxHeaders(extra){
+  const h = Object.assign({Authorization:'Bearer '+await dbxToken()}, extra);
+  if(dbx.root) h['Dropbox-API-Path-Root'] = hdrJson({'.tag':'root', root:dbx.root});
+  return h;
+}
+async function rpc(ep, body){
+  const r = await fetch(DBX_API+'/2/'+ep, {method:'POST', headers:await dbxHeaders({'Content-Type':'application/json'}), body:JSON.stringify(body ?? null)});
+  if(!r.ok) throw new Error((await r.text()).slice(0,200));
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+}
+async function dbxDownload(path){
+  const r = await fetch(DBX_CONTENT+'/2/files/download', {method:'POST', headers:await dbxHeaders({'Dropbox-API-Arg':hdrJson({path})})});
+  if(!r.ok) throw new Error(path.split('/').pop()+': '+(await r.text()).slice(0,160));
+  return r;
+}
+// manifest.json 찾기: 「06_웹지도」 폴더 안의 것 중 가장 최근
+async function dbxFindManifest(){
+  const saved = localStorage.getItem('maps_manifest_path');
+  if(saved){ try{ await rpc('files/get_metadata', {path:saved}); return saved; }catch(_){ localStorage.removeItem('maps_manifest_path'); } }
+  const res = await rpc('files/search_v2', {query:'manifest', options:{file_extensions:['json'], max_results:100, file_status:'active'}});
+  const ms = (res.matches||[]).map(m=>m.metadata && m.metadata.metadata)
+    .filter(m=>m && m['.tag']==='file' && m.name==='manifest.json' && /06_웹지도/.test(m.path_display))
+    .sort((a,b)=> String(b.server_modified).localeCompare(String(a.server_modified)));
+  if(!ms.length) throw new Error('Dropbox에서 「52. 기초자료 분석/06_웹지도(GeoJSON)/manifest.json」을 찾지 못했습니다');
+  localStorage.setItem('maps_manifest_path', ms[0].path_display);
+  return ms[0].path_display;
+}
+
+/* ---------- 자료 읽기 ----------
+   기본: 사용자가 첨부한 폴더·ZIP(06_웹지도(GeoJSON)) → 이 브라우저의 저장소(Cache Storage)에만 보관.
+         인터넷 어디에도 올리지 않음. 다음 방문부터는 저장해 둔 자료로 바로 열림.
+   선택: Dropbox 연결(대시보드 로그인 공유) · 시험용 ?data=URL                                  */
+const DATA_URL = new URLSearchParams(location.search).get('data');
+let M = null;            // manifest
+let SRC = 'local';       // local | dbx | url
+const CACHE = 'yang-maps-v1', LOCAL = 'yang-maps-local';
+const localKey = rel => location.origin + '/__local__/' + encodeURIComponent(rel);
+async function getFile(rel, asJson=true){
+  let res = null;
+  if(SRC==='local'){
+    const c = await caches.open(LOCAL);
+    res = await c.match(localKey(rel));
+    if(!res) throw new Error(rel+' 이(가) 첨부 자료에 없습니다');
+  }else{
+    const key = (SRC==='url' ? DATA_URL : 'dbx:'+dbx.base) + '/' + rel + '?v=' + encodeURIComponent(M ? M.built : Date.now());
+    let cache = null;
+    try{ cache = await caches.open(CACHE); res = await cache.match(key); }catch(_){}
+    if(!res){
+      res = SRC==='url' ? await fetch(DATA_URL.replace(/\/$/,'') + '/' + rel) : await dbxDownload(dbx.base + '/' + rel);
+      if(!res.ok) throw new Error(rel+' ('+res.status+')');
+      const blob = await res.blob();
+      if(cache && rel!=='manifest.json'){ try{ await cache.put(key, new Response(blob)); }catch(_){} }
+      res = new Response(blob);
+    }
+  }
+  return asJson ? res.json() : res.blob();
+}
+
+/* 첨부: [{path, blob}] → manifest.json 이 있는 폴더 기준 상대경로로 저장 */
+async function saveAttached(entries){
+  const mf = entries.find(e=>/(^|\/)manifest\.json$/i.test(e.path));
+  if(!mf) throw new Error('manifest.json이 없습니다. 「06_웹지도(GeoJSON)」 폴더나 「주제도_자료(첨부용).zip」을 고르세요');
+  const pre = mf.path.slice(0, mf.path.length - 'manifest.json'.length);
+  const use = entries.filter(e=>e.path.startsWith(pre) && /\.(json|geojson|png)$/i.test(e.path));
+  await caches.delete(LOCAL);
+  const c = await caches.open(LOCAL);
+  let n = 0;
+  for(const e of use){
+    await c.put(localKey(e.path.slice(pre.length)), new Response(e.blob));
+    if(++n % 10 === 0) info(`자료 저장 중… ${n}/${use.length}`);
+  }
+  return n;
+}
+async function entriesFromZip(file){
+  const z = await JSZip.loadAsync(file);
+  const out = [];
+  for(const [p, f] of Object.entries(z.files)) if(!f.dir) out.push({path:p.replace(/\\/g,'/'), blob:await f.async('blob')});
+  return out;
+}
+async function entriesFromFiles(files){
+  const out = [];
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)) out.push(...await entriesFromZip(f));
+    else out.push({path:(f.webkitRelativePath || f._path || f.name).replace(/\\/g,'/'), blob:f});
+  }
+  return out;
+}
+// 끌어다 놓기: 폴더도 읽음
+async function filesFromDrop(dt){
+  const items = [...dt.items].map(i=>i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const files = [];
+  const walk = (ent, path) => new Promise(res=>{
+    if(ent.isFile) ent.file(f=>{ f._path = path + f.name; files.push(f); res(); }, ()=>res());
+    else{
+      const rd = ent.createReader(), all = [];
+      const more = ()=> rd.readEntries(async es=>{
+        if(!es.length){ for(const e of all) await walk(e, path + ent.name + '/'); res(); }
+        else{ all.push(...es); more(); }
+      }, ()=>res());
+      more();
+    }
+  });
+  for(const it of items) await walk(it, '');
+  return files.length ? files : [...dt.files];
+}
+async function attach(files){
+  if(!files || !files.length) return;
+  try{
+    info('자료 읽는 중…');
+    const n = await saveAttached(await entriesFromFiles(files));
+    info(`첨부 자료 ${n}개를 이 브라우저에 저장했습니다`);
+    SRC = 'local'; M = null; loaded.clear(); bndLayer.getSource().clear();
+    await openData();
+  }catch(e){ console.error(e); info('⚠ '+e.message); alert(e.message); }
+}
+
+function showAttachHelp(msg){
+  $('figList').innerHTML = `<div class="empty">${msg ? '⚠ '+esc(msg)+'<br><br>' : ''}
+    그림 자료를 첨부하세요.<br><b>06_웹지도(GeoJSON)</b> 폴더 또는<br><b>주제도_자료(첨부용).zip</b><br><br>
+    <button onclick="$('pickDir').click()">📁 폴더 고르기</button>
+    <button onclick="$('pickZip').click()">🗜 ZIP 고르기</button><br><br>
+    지도 화면에 끌어다 놓아도 됩니다.<br>자료는 이 브라우저 안에만 저장되고<br>인터넷에 올라가지 않습니다.
+    ${localStorage.getItem('dbx_refresh') ? '<br><br><button onclick="useDropbox()">Dropbox에서 불러오기</button>' : ''}</div>`;
+}
+async function useDropbox(){
+  try{
+    SRC = 'dbx'; info('Dropbox 연결 중…');
+    const acct = await rpc('users/get_current_account', null);
+    dbx.root = acct.root_info && acct.root_info.root_namespace_id;
+    dbx.base = (await dbxFindManifest()).replace(/\/manifest\.json$/,'');
+    M = null; loaded.clear(); bndLayer.getSource().clear();
+    await openData();
+  }catch(e){ console.error(e); SRC = 'local'; info('⚠ '+e.message); showAttachHelp(e.message); }
+}
+
+async function openData(){
+  M = await getFile('manifest.json');
+  info(`${SRC==='local' ? '첨부 자료' : SRC==='dbx' ? 'Dropbox' : '시험 자료'} · ${M.built} 기준 · 그림 ${M.figures.length}장`);
+  renderList();
+  await loadBoundary();
+  const want = decodeURIComponent(location.hash.slice(1));
+  const f = M.figures.find(x=>x.no===want) || M.figures.find(x=>x.no==='2-64') || M.figures[0];
+  cur = null;
+  showFigure(f);
+}
+
+async function start(){
+  try{
+    if(DATA_URL){ SRC = 'url'; return await openData(); }
+    const c = await caches.open(LOCAL);
+    if(await c.match(localKey('manifest.json'))){ SRC = 'local'; return await openData(); }
+    showAttachHelp();
+  }catch(e){
+    console.error(e);
+    info('⚠ '+e.message);
+    showAttachHelp(e.message);
+  }
+}
+$('attachBtn').onclick = ()=> $('pickDir').click();
+$('pickDir').onchange = e => { attach([...e.target.files]); e.target.value = ''; };
+$('pickZip').onchange = e => { attach([...e.target.files]); e.target.value = ''; };
+$('clearBtn').onclick = async ()=>{
+  if(!confirm('이 브라우저에 저장한 주제도 자료를 지울까요?\n(원본 폴더·ZIP은 그대로입니다)')) return;
+  await caches.delete(LOCAL); await caches.delete(CACHE); location.reload();
+};
+const mapBox = document.querySelector('.mapbox');
+['dragover','dragenter'].forEach(t=>document.addEventListener(t, e=>{ e.preventDefault(); mapBox.classList.add('drop-on'); }));
+['dragleave','drop'].forEach(t=>document.addEventListener(t, e=>{ if(t==='dragleave' && e.relatedTarget) return; mapBox.classList.remove('drop-on'); }));
+document.addEventListener('drop', async e=>{ e.preventDefault(); attach(await filesFromDrop(e.dataTransfer)); });
+
+/* ---------- 그림 목록 ---------- */
+function renderList(){
+  const q = $('figQ').value.trim().toLowerCase();
+  const shown = M.figures.filter(f => !q || (f.no+' '+f.title).toLowerCase().includes(q));
+  $('figCount').textContent = `${M.figures.length}장`;
+  let h = '';
+  for(const [cat, test] of CATS){
+    const fs = shown.filter(f=>test(f.no));
+    if(!fs.length) continue;
+    h += `<div class="cat">${esc(cat)}</div>`;
+    h += fs.map(f=>`<div class="fig${cur && cur.no===f.no && cur.title===f.title?' on':''}" data-i="${M.figures.indexOf(f)}">
+      <span class="no">${esc(f.no==='00'?'':f.no)}</span><span>${esc(f.title.replace(/^양주시 /,''))}</span>${VW[f.no]?'<span class="vw" title="브이월드 API 레이어 있음">API</span>':''}</div>`).join('');
+  }
+  $('figList').innerHTML = h || '<div class="empty">찾는 그림이 없습니다</div>';
+}
+$('figList').onclick = e => { const d = e.target.closest('.fig'); if(d) showFigure(M.figures[+d.dataset.i]); };
+$('figQ').oninput = ()=> M && renderList();
+
+/* ---------- 스타일 (styles.json → OpenLayers). 굵기·크기는 mm 단위 → 화면 px ---------- */
+const MM = 3.2;
+const rgba = c => c ? `rgba(${c[0]},${c[1]},${c[2]},${(c[3]??255)/255})` : 'rgba(0,0,0,0)';
+const styleCache = new Map();
+function olStyle(sym, geom){
+  const k = JSON.stringify(sym)+geom;
+  if(styleCache.has(k)) return styleCache.get(k);
+  let s;
+  if(sym.kind==='Marker'){
+    const r = Math.max(3, (sym.size||3)*MM/2);
+    const fill = new ol.style.Fill({color:rgba(sym.color)}), stroke = new ol.style.Stroke({color:rgba(sym.outline||[255,255,255,255]), width:1.2});
+    const img = sym.shape==='triangle' ? new ol.style.RegularShape({points:3, radius:r*1.25, fill, stroke})
+      : sym.shape==='diamond' ? new ol.style.RegularShape({points:4, radius:r*1.25, fill, stroke})
+      : new ol.style.Circle({radius:r, fill, stroke});
+    s = new ol.style.Style({image:img});
+  }else if(sym.kind==='Line'){
+    s = new ol.style.Style({stroke:new ol.style.Stroke({color:rgba(sym.color), width:Math.max(.8,(sym.width||.3)*MM),
+      lineDash: sym.line_style==='dash' ? [6,4] : undefined})});
+  }else{
+    const noLine = sym.outline_style==='no' || !sym.outline;
+    s = new ol.style.Style({
+      fill:new ol.style.Fill({color:rgba(sym.color)}),
+      stroke: noLine ? undefined : new ol.style.Stroke({color:rgba(sym.outline), width:Math.max(.5,(sym.outline_width||.1)*MM),
+        lineDash: sym.outline_style==='dash' ? [5,4] : undefined})
+    });
+  }
+  styleCache.set(k, s);
+  return s;
+}
+function symbolFor(L, f){
+  const r = L.renderer || {};
+  if(r.type==='single') return r.symbol;
+  if(r.type==='cat'){
+    const v = f.get(r.field);
+    const c = r.cats.find(c=> String(c.value)===String(v));
+    return c ? c.symbol : (r.other && r.other.symbol);
+  }
+  if(r.type==='grad'){
+    const v = +f.get(L.expr_field || r.field);
+    const c = r.classes.find(c=> v>=c.lo && v<c.hi);
+    return c && c.symbol;
+  }
+  return null;
+}
+function layerStyle(L){
+  const lbl = L.label_field;
+  return (f, res) => {
+    const sym = symbolFor(L, f); if(!sym) return null;
+    const s = olStyle(sym, L.geom);
+    if(!lbl || res > 20) return s;
+    const t = f.get(lbl); if(t==null || t==='') return s;
+    return [s, new ol.style.Style({text:new ol.style.Text({text:String(t), font:'600 11.5px Malgun Gothic,sans-serif',
+      offsetY: L.geom==='point' ? -13 : 0, overflow:L.geom!=='point',
+      fill:new ol.style.Fill({color:'#1f2a22'}), stroke:new ol.style.Stroke({color:'#fff', width:3})})})];
+  };
+}
+function legendItems(L){
+  const r = L.renderer || {};
+  const one = (sym, label) => ({sym, label});
+  if(r.type==='single') return [one(r.symbol, L.name.replace(/^\d-\d+ |^\d+ /,''))];
+  if(r.type==='cat') return r.cats.map(c=>one(c.symbol, c.label)).concat(r.other ? [one(r.other.symbol, r.other.label||'기타')] : []);
+  if(r.type==='grad') return r.classes.map(c=>one(c.symbol, c.label));
+  if(r.type==='paletted') return r.classes.map(c=>one({kind:'Fill', color:c.color}, c.label));
+  return [];
+}
+function swatch(sym, geom){
+  if(sym.kind==='Marker') return `<span class="sw pt" style="background:${rgba(sym.color)};border:1px solid ${rgba(sym.outline)}${sym.shape==='triangle'?';border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)':sym.shape==='diamond'?';border-radius:0;transform:rotate(45deg) scale(.85)':''}"></span>`;
+  if(sym.kind==='Line') return `<span class="sw ln" style="border-top-color:${rgba(sym.color)}"></span>`;
+  const ol = sym.outline_style==='no' || !sym.outline ? 'transparent' : rgba(sym.outline);
+  return `<span class="sw" style="background:${rgba(sym.color)};border:1px ${sym.outline_style==='dash'?'dashed':'solid'} ${ol}"></span>`;
+}
+
+/* ---------- 지도 ---------- */
+const YANGJU = ol.proj.fromLonLat([127.0457, 37.7853]);
+const KEY_STORE = 'vworld_api_key';
+let vkey = localStorage.getItem(KEY_STORE) || '';
+$('vkey').value = vkey;
+const baseLayer = new ol.layer.Tile({zIndex:-10});
+const bndLayer = new ol.layer.Vector({zIndex:900, source:new ol.source.Vector()});
+const popEl = $('popup');
+const popup = new ol.Overlay({element:popEl, positioning:'bottom-center', stopEvent:true});
+const map = new ol.Map({
+  target:'map', layers:[baseLayer, bndLayer], overlays:[popup],
+  view:new ol.View({center:YANGJU, zoom:11, maxZoom:19}),
+  controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine()])
+});
+function note(t, warn){ const n = $('mapNote'); n.textContent = t||''; n.style.display = t ? '' : 'none'; n.classList.toggle('warn', !!warn); }
+function setBase(){
+  const type = $('baseLayer').value;
+  if(type==='none'){ baseLayer.setSource(null); return; }
+  if(!vkey){ baseLayer.setSource(new ol.source.OSM({crossOrigin:'anonymous'})); note('브이월드 API 키를 넣으면 브이월드 배경지도와 API 레이어가 켜집니다 (지금: OpenStreetMap)'); return; }
+  const t = type==='Hybrid' ? 'Satellite' : type, ext = t==='Satellite' ? 'jpeg' : 'png';
+  const src = new ol.source.XYZ({url:`https://api.vworld.kr/req/wmts/1.0.0/${vkey}/${t}/{z}/{y}/{x}.${ext}`, crossOrigin:'anonymous', maxZoom:19});
+  src.on('tileloaderror', ()=> note('브이월드 타일을 받지 못했습니다 — API 키 또는 등록 도메인을 확인하세요', true));
+  src.on('tileloadend', ()=> { if($('mapNote').classList.contains('warn')) note(''); });
+  baseLayer.setSource(src);
+  hybridTop.setSource(type==='Hybrid' ? new ol.source.XYZ({url:`https://api.vworld.kr/req/wmts/1.0.0/${vkey}/Hybrid/{z}/{y}/{x}.png`, crossOrigin:'anonymous', maxZoom:19}) : null);
+}
+const hybridTop = new ol.layer.Tile({zIndex:-9}); map.addLayer(hybridTop);
+$('baseLayer').onchange = setBase;
+$('applyKey').onclick = ()=>{
+  vkey = $('vkey').value.trim();
+  vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
+  note(''); setBase(); if(cur) showFigure(cur);
+};
+$('homeBtn').onclick = ()=> fitCity();
+function fitCity(){
+  const e = bndLayer.getSource().getExtent();
+  if(e && isFinite(e[0])) map.getView().fit(e, {padding:[70,30,30,30], duration:400});
+  else map.getView().animate({center:YANGJU, zoom:11, duration:400});
+}
+
+// 시경계·읍면동: 모든 그림 위에 얹음
+async function loadBoundary(){
+  const fs = [];
+  for(const id of M.boundary){
+    const L = M.layers[id]; if(!L) continue;
+    const gj = await getFile(L.file);
+    const feats = new ol.format.GeoJSON().readFeatures(gj, {featureProjection:'EPSG:3857'});
+    feats.forEach(f=>{ f.setStyle(layerStyle(L)); f.set('_layer', L.name); });
+    fs.push(...feats);
+  }
+  bndLayer.getSource().addFeatures(fs);
+  fitCity();
+}
+
+/* ---------- 그림 보이기 ---------- */
+let cur = null, figLayers = [], vwLayers = [];
+const loaded = new Map();   // layer id → ol layer
+async function olLayerFor(id){
+  if(loaded.has(id)) return loaded.get(id);
+  const L = M.layers[id];
+  let lyr;
+  if(L.geom==='raster'){
+    const ext = L.extent3857;
+    const blob = await getFile(L.file, false);
+    lyr = new ol.layer.Image({source:new ol.source.ImageStatic({url:URL.createObjectURL(blob), imageExtent:ext, projection:'EPSG:3857'}), opacity:.85});
+  }else{
+    const gj = await getFile(L.file);
+    const src = new ol.source.Vector({features:new ol.format.GeoJSON().readFeatures(gj, {featureProjection:'EPSG:3857'})});
+    lyr = new ol.layer.Vector({source:src, style:layerStyle(L), declutter: L.geom==='point' && !!L.label_field,
+      renderMode: L.geom==='poly' && L.size > 4e6 ? 'image' : undefined});
+  }
+  lyr.set('L', L);
+  loaded.set(id, lyr);
+  return lyr;
+}
+function vwSource(id, style){
+  return new ol.source.TileWMS({
+    url:'https://api.vworld.kr/req/wms',
+    params:{SERVICE:'WMS', VERSION:'1.3.0', LAYERS:id, STYLES:style||id, FORMAT:'image/png', TRANSPARENT:'TRUE',
+            KEY:vkey, DOMAIN:location.origin},
+    projection:'EPSG:3857', crossOrigin:'anonymous', transition:0
+  });
+}
+
+let showSeq = 0;
+async function showFigure(f){
+  const seq = ++showSeq;
+  cur = f; renderList(); popup.setPosition(undefined);
+  history.replaceState(null, '', '#'+encodeURIComponent(f.no));
+  $('titleBox').style.display = '';
+  $('figTitle').textContent = (/^\d/.test(f.no) && f.no!=='00' ? `[그림 ${f.no}] ` : /^도/.test(f.no) ? `[${f.no}] ` : '') + f.title;
+  $('figSrc').textContent = '자료: 2035 양주시 공원녹지기본계획 기초조사·분석 GIS' + (VW[f.no] && vkey ? ' · 브이월드 API' : '');
+  figLayers.forEach(l=>map.removeLayer(l)); vwLayers.forEach(l=>map.removeLayer(l));
+  figLayers = []; vwLayers = [];
+
+  // 오른쪽: 범례(프로젝트 자료) + API 레이어
+  const all = [...f.layers, ...f.base.filter(id=>!f.layers.includes(id))];
+  let h = `<div class="sec">그림 자료 <span class="src dbx">${SRC==='dbx'?'Dropbox':'첨부 자료'}</span></div>`;
+  h += all.map(id=>{
+    const L = M.layers[id]; if(!L) return '';
+    const items = legendItems(L);
+    const isBase = !f.layers.includes(id);
+    return `<div class="lyr" data-id="${esc(id)}"><label><input type="checkbox" data-lyr="${esc(id)}" checked>
+      ${esc(L.name)}${isBase?' <span class="cnt">(배경)</span>':''} <span class="cnt" data-st="${esc(id)}">불러오는 중…</span></label>
+      ${isBase ? '' : `<ul class="leg">${items.map(i=>`<li>${swatch(i.sym, L.geom)}<span>${esc(i.label)}</span></li>`).join('')}</ul>`}</div>`;
+  }).join('');
+  const vws = VW[f.no] || [];
+  if(vws.length){
+    h += `<div class="sec">브이월드 API (실시간) <span class="src vw">WMS</span></div>`;
+    h += !vkey ? `<div class="err" style="padding-left:12px">아래에 브이월드 API 키를 넣으면 켤 수 있습니다</div>`
+      : vws.map(([id,nm,st],i)=>`<label class="vwrow"><input type="checkbox" data-vw="${i}"> <span>${esc(nm)}<br><span class="id">${esc(id)}</span></span>
+          <input type="range" min="0" max="100" value="70" data-op="${i}" title="투명도"></label>`).join('');
+    h += `<div class="hint" style="padding:4px 12px">브이월드 레이어는 최신 공공 자료로, 보고서 삽도와 기준일·분류가 다를 수 있습니다. 지적도는 확대(약 1:5,000 이하)해야 보입니다.</div>`;
+  }
+  $('side').innerHTML = h;
+
+  // 브이월드 WMS (기본 꺼짐)
+  if(vkey) vws.forEach(([id,nm,st],i)=>{
+    const l = new ol.layer.Tile({source:vwSource(id, st), opacity:.7, visible:false, zIndex:400+i});
+    l.getSource().on('tileloaderror', ()=> note(`브이월드 「${nm}」을(를) 받지 못했습니다 — 키·도메인·레이어 ID 확인`, true));
+    vwLayers.push(l); map.addLayer(l);
+  });
+
+  // 그림 레이어: 목록 위가 지도 위
+  for(let i=0;i<all.length;i++){
+    const id = all[i];
+    const st = document.querySelector(`[data-st="${CSS.escape(id)}"]`);
+    try{
+      const l = await olLayerFor(id);
+      if(seq !== showSeq) return;
+      l.setZIndex(f.layers.includes(id) ? 300 - i : 100 - i);
+      l.setVisible(true);
+      figLayers.push(l); map.addLayer(l);
+      const L = M.layers[id];
+      if(st) st.textContent = L.geom==='raster' ? '' : `(${(L.count||0).toLocaleString()})`;
+    }catch(e){
+      console.error(e);
+      if(st){ st.textContent = '⚠ '+e.message; st.style.color = '#b23b3b'; }
+    }
+  }
+}
+$('side').addEventListener('change', e=>{
+  const t = e.target;
+  if(t.dataset.lyr){ const l = loaded.get(t.dataset.lyr); if(l) l.setVisible(t.checked); }
+  if(t.dataset.vw){ const l = vwLayers[+t.dataset.vw]; if(l) l.setVisible(t.checked); }
+});
+$('side').addEventListener('input', e=>{
+  const t = e.target;
+  if(t.dataset.op){ const l = vwLayers[+t.dataset.op]; if(l) l.setOpacity(t.value/100); }
+});
+
+/* ---------- 클릭: 속성 보기 (그림 자료 + 브이월드 GetFeatureInfo) ---------- */
+map.on('singleclick', async evt=>{
+  const rows = [];
+  map.forEachFeatureAtPixel(evt.pixel, (f, l)=>{
+    if(!l || l===bndLayer || rows.length>=3) return;
+    const L = l.get('L'); if(!L) return;
+    const props = Object.entries(f.getProperties()).filter(([k,v])=>k!=='geometry' && v!=null && v!=='');
+    rows.push(`<div class="lyr">${esc(L.name)}</div><table>${props.slice(0,14).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`);
+  }, {hitTolerance:4});
+  const res = map.getView().getResolution();
+  for(const l of vwLayers.filter(l=>l.getVisible())){
+    const u = l.getSource().getFeatureInfoUrl(evt.coordinate, res, 'EPSG:3857', {INFO_FORMAT:'application/json', QUERY_LAYERS:l.getSource().getParams().LAYERS, FEATURE_COUNT:1});
+    try{
+      const j = await (await fetch(u)).json();
+      const ft = j.features && j.features[0];
+      if(ft) rows.push(`<div class="lyr" style="color:var(--vw)">브이월드 · ${esc(l.getSource().getParams().LAYERS)}</div><table>${Object.entries(ft.properties||{}).slice(0,12).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`);
+    }catch(_){}
+  }
+  if(!rows.length){ popup.setPosition(undefined); return; }
+  popEl.innerHTML = `<button class="x" onclick="this.parentNode.style.display='none'">×</button>` + rows.join('<hr style="border:none;border-top:1px solid #eee">');
+  popEl.style.display = '';
+  popup.setPosition(evt.coordinate);
+});
+
+/* ---------- PNG 저장 (지도 + 제목 + 범례) ---------- */
+$('pngBtn').onclick = ()=>{
+  map.once('rendercomplete', ()=>{
+    const size = map.getSize(), c = document.createElement('canvas');
+    c.width = size[0]; c.height = size[1];
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,c.width,c.height);
+    try{
+      document.querySelectorAll('#map .ol-layer canvas, #map canvas.ol-layer').forEach(cv=>{
+        if(!cv.width) return;
+        const op = cv.parentNode.style.opacity || cv.style.opacity;
+        ctx.globalAlpha = op==='' ? 1 : +op;
+        const tr = cv.style.transform, m = tr && tr.match(/^matrix\(([^(]*)\)$/);
+        if(m) ctx.setTransform(...m[1].split(',').map(Number)); else ctx.setTransform(1,0,0,1,0,0);
+        ctx.drawImage(cv, 0, 0);
+      });
+      ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha = 1;
+      ctx.font = '700 20px Malgun Gothic'; ctx.fillStyle = '#1f2a22';
+      ctx.fillText($('figTitle').textContent, 16, 32);
+      const a = document.createElement('a');
+      a.download = ($('figTitle').textContent || '주제도').replace(/[\\/:*?"<>|]/g,'_') + '.png';
+      a.href = c.toDataURL('image/png'); a.click();
+    }catch(e){ alert('PNG로 저장하지 못했습니다: '+e.message); }
+  });
+  map.renderSync();
+};
+
+window.addEventListener('hashchange', ()=>{
+  if(!M) return;
+  const f = M.figures.find(x=>x.no===decodeURIComponent(location.hash.slice(1)));
+  if(f && f!==cur) showFigure(f);
+});
+setBase();
+start();
+</script>
+</body>
+</html>
