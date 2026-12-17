@@ -1,6 +1,8 @@
 # 공원녹지 기본계획 대시보드
 
-웹에서 열기: https://sunjinup5-dotcom.github.io/yang-dashboard/
+## 👉 [대시보드 바로 열기](https://sunjinup5-dotcom.github.io/yang-dashboard/)
+
+**https://sunjinup5-dotcom.github.io/yang-dashboard/** — 위 링크를 누르면 최신 대시보드가 열립니다. (주제도: [바로 열기](https://sunjinup5-dotcom.github.io/yang-dashboard/maps.html))
 
 공원녹지 기본계획 작업용 웹 프로그램입니다. 비교표(엑셀)를 서식 그대로 보고 고치며, 지도에서 경계를 확인하고, 공원마다 고시이력과 고시문을 바로 찾아봅니다.
 
