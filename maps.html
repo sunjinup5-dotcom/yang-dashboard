@@ -57,6 +57,28 @@
   #attachPane{flex:1;overflow:auto;padding:8px 10px 12px;font-size:12.5px}
   .box{border:1px solid var(--line);border-radius:6px;background:#fff;padding:8px 10px;margin-bottom:8px}
   .box h3{font-size:12.5px;margin:0 0 6px;display:flex;gap:6px;align-items:center}
+  .box summary{cursor:pointer;font-weight:700;font-size:12.5px}
+  details.box[open] summary{margin-bottom:6px}
+  .st-card{border-radius:8px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);background:#fff}
+  .st-card b{display:block;font-size:14px}
+  .st-card small{display:block;color:var(--muted);margin-top:3px;font-size:11.5px;line-height:1.45}
+  .st-card.ok{background:#ecf8ef;border-color:#b7e1c1}
+  .st-card.mid{background:#f1f5fb;border-color:#c6d4ea}
+  .st-card.warn{background:#fff6e5;border-color:#f0d08a}
+  .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:8px}
+  .seg label{flex:1;text-align:center;padding:5px 4px;cursor:pointer;font-size:12px;background:#fff;border-left:1px solid var(--line)}
+  .seg label:first-child{border-left:0}
+  .seg label.on{background:var(--accent);color:#fff;font-weight:700}
+  .seg input{display:none}
+  .drop.must{border-color:#e8a200;background:#fffaf0}
+  .drop small{display:block;color:var(--muted);margin-top:3px}
+  .drop-sub{text-align:right;margin:-4px 0 8px}
+  .lnk{padding:1px 6px;font-weight:400}
+  .tag.st-auto{color:#1b7f3b;border:1px solid #b7e1c1}
+  .tag.st-file{color:#1d5fb4;border:1px solid #b6cdee}
+  .tag.st-rep{color:#5f3dc4;border:1px solid #d0bfff}
+  .tag.st-key{color:#a33b00;border:1px solid #f5c08a;background:#fff4e6}
+  .tag.st-need{color:#8a6d00;border:1px solid #e7d58a;background:#fff9db}
   .modes{display:flex;flex-direction:column;gap:4px}
   .modes label{display:flex;gap:6px;align-items:flex-start;padding:4px 6px;border-radius:5px;cursor:pointer}
   .modes label:hover{background:var(--accent-soft)}
@@ -597,7 +619,10 @@ async function setBackdrop(blob){
 }
 let bdUrl = null;
 async function loadBackdrop(show){
-  const r = await sGet(BKEY);
+  let r = await sGet(BKEY);
+  if(!r){   // 대시보드에 내장된 현황백판(assets/backdrop.png)이 있으면 처음 한 번 그것을 씀
+    try{ const x = await fetch('assets/backdrop.png', {cache:'no-cache'}); if(x.ok && /image/.test(x.headers.get('content-type')||'')){ bdBuiltIn = true; await setBackdrop(await x.blob()); return true; } }catch(e){}
+  }
   if(!r){ backdropLayer.setSource(null); backdropLayer.setVisible(false); $('backdropBtn').classList.remove('on'); return false; }
   if(bdUrl) URL.revokeObjectURL(bdUrl);
   bdUrl = URL.createObjectURL(await r.blob());
@@ -1377,8 +1402,8 @@ function renderList(){
     const fs = shown.filter(f=>test(f.no)); if(!fs.length) continue;
     h += `<div class="cat">${esc(cat)}</div>`;
     h += fs.map(f=>{ const t = tagCache.get(f.key) || {};
-      const tags = (t.files ? '<span class="tag file" title="첨부 파일 있음">파일</span>' : '') + (t.api ? '<span class="tag api" title="API로 직접 그림">API</span>' : '')
-        + (t.rep ? '<span class="tag rep" title="보고서 자료 있음">보고서</span>' : '') + (!t.files && !t.api && !t.rep ? '<span class="tag need" title="자료 첨부 필요">자료 필요</span>' : '');
+      const st = figStatus(f);
+      const tags = `<span class="tag st-${st.s}" title="${esc(st.tip)}">${st.label}</span>`;
       return `<div class="fig${cur && cur.key===f.key?' on':''}" data-k="${esc(f.key)}"><input type="checkbox" class="pick" title="여러 그림 한 번에 받기에 넣기" ${picked.has(f.key)?'checked':''}><span class="no">${esc(f.no==='00'?'':/^A/.test(f.no)?'분석'+f.no.slice(1):f.no)}</span><span class="t">${esc(f.title.replace(/^양주시 /,''))}</span>${tags}</div>`; }).join('');
   }
   $('figList').innerHTML = h || '<div class="empty">찾는 그림이 없습니다</div>';
@@ -1400,6 +1425,17 @@ document.querySelector('.split').addEventListener('click', e=>{
 });
 
 function availModes(fig){ const t = tagCache.get(fig.key) || {}; return {file:!!t.files, api:!!API[fig.key], report:!!t.rep}; }
+// 그림마다 지금 상태: 자동(API가 알아서 받음) / 키 필요 / 파일 필요
+function figStatus(fig){
+  const t = tagCache.get(fig.key) || {}, a = API[fig.key], parkFile = !!(tagCache.get('2-64')||{}).files;
+  const keyless = a && (a.kind==='dem' || a.kind==='base' || a.kind==='svc2' || a.kind==='own' || (a.kind==='svc' && parkFile));
+  const apiOk = a && (vkey || keyless);
+  if(t.files) return {s:'file', label:'내 파일', tip:'첨부한 파일로 그림'};
+  if(apiOk) return {s:'auto', label:'자동', tip:'공공 API·공개 자료에서 알아서 받아 그림'};
+  if(t.rep) return {s:'rep', label:'보고서', tip:'보고서 자료로 그림' + (a ? ' (브이월드 키를 넣으면 최신 API로)' : '')};
+  if(a) return {s:'key', label:'🔑 키 필요', tip:'브이월드 인증키를 넣으면 자동으로 그림'};
+  return {s:'need', label:'자료 필요', tip:'공공 API에 없는 자료 — 파일을 첨부해야 그림'};
+}
 function pickMode(fig){
   if(API[fig.key] && /^(svc2|own)$/.test(API[fig.key].kind)) return 'api';
   const av = availModes(fig), m = modeOf(fig.key);
@@ -1412,28 +1448,39 @@ async function renderAttach(fig, mode, err){
   const av = availModes(fig);
   const files = await figFiles(fig.key);
   const needs = NEEDS[fig.key] || [];
-  const a = API[fig.key];
-  const needKey = a && !vkey && (a.kind==='vw' || (a.kind==='svc' && !(tagCache.get('2-64')||{}).files));
-  const opt = (m, title, sub, on) => `<label class="${on?'':'off'}"><input type="radio" name="mode" value="${m}" ${mode===m?'checked':''} ${on?'':'disabled'}><span>${title}<small>${sub}</small></span></label>`;
-  let h = `<div class="box"><h3>이 그림 만드는 방법</h3><div class="modes">
-    ${opt('api','API 분석', a ? esc(a.src) + (needKey ? ' — <b class="warn">브이월드 키 필요</b>' : '') : '이 그림은 공공 API에 자료가 없습니다', av.api)}
-    ${opt('file','첨부 파일', files.length ? `${files.length}개 첨부됨` : '아래에 GIS 파일을 첨부하면 쓸 수 있습니다', av.file)}
-    ${opt('report','보고서 자료', av.report ? `${esc(M.built)} 기준 (주제도_자료 ZIP)` : '주제도_자료(첨부용).zip을 첨부하면 쓸 수 있습니다', av.report)}
-  </div>${err ? `<div class="warn" style="margin-top:6px">⚠ ${esc(err)}</div>` : ''}</div>`;
+  const a = API[fig.key], st = figStatus(fig);
+  const SRC = {api:'API·공개 자료', file:'내 파일', report:'보고서 자료'};
+  // ① 상태 한 줄 (가장 크게)
+  const head = {
+    auto: ['ok', '✅ 자동으로 불러왔습니다', a ? a.src : ''],
+    file: ['ok', '✅ 첨부한 파일로 그렸습니다', `${files.length}개 파일`],
+    rep:  ['mid', '📦 보고서 자료로 그렸습니다', a ? '브이월드 인증키를 넣으면 최신 공공 자료로 바뀝니다' : ''],
+    key:  ['warn', '🔑 브이월드 인증키가 필요합니다', '오른쪽 아래 「브이월드 키」 칸에 넣으면 자동으로 그립니다'],
+    need: ['warn', '📎 자료를 첨부해야 합니다', '공공 API에 없는 자료입니다. 아래 칸에 파일을 넣으세요'],
+  }[st.s];
+  let h = `<div class="st-card ${head[0]}"><b>${head[1]}</b>${head[2] ? `<small>${esc(head[2])}</small>` : ''}${err ? `<div class="warn">⚠ ${esc(err)}</div>` : ''}</div>`;
+  // ② 그리는 자료 고르기 (가로 버튼)
+  const seg = ['api','file','report'].filter(m=>av[m]);
+  if(seg.length > 1) h += `<div class="seg" title="같은 그림을 다른 자료로 그려 보기">${seg.map(m=>`<label class="${mode===m?'on':''}"><input type="radio" name="mode" value="${m}" ${mode===m?'checked':''}>${SRC[m]}</label>`).join('')}</div>`;
+  // ③ 파일 넣는 곳
+  const must = st.s==='need';
+  h += `<div class="drop${must?' must':''}" data-drop="${esc(fig.key==='00'?'__base__':fig.key)}"><b>${fig.key==='00' ? '현황백판 PNG' : must ? '여기에 파일 넣기' : '내 파일로 바꾸기 (선택)'}</b><br>끌어다 놓거나 <u>눌러서 고르기</u><small>${fig.key==='00' ? '00_현황백판.png' : '여러 파일 한 번에 · SHP 세트 · ZIP · GeoJSON · CSV'}</small></div>`;
+  if(fig.key!=='00') h += `<div class="drop-sub"><button data-dropdir="${esc(fig.key)}" title="폴더 안(하위 폴더 포함)의 SHP·GeoJSON·CSV·ZIP을 모두 첨부">📁 폴더째 넣기</button></div>`;
+  if(files.length) h += `<div class="box"><h3>첨부한 파일 ${files.length}개<span style="flex:1"></span><button data-delall="${esc(fig.key)}" class="lnk">모두 지우기</button></h3><ul class="flist">${files.map(f=>`<li><span title="${esc(f.name)}">📄 ${esc(f.name)}</span><button data-del="${esc(f.url)}" title="지우기">×</button></li>`).join('')}</ul></div>`;
+  // ④ 필요한 자료 (필수일 때만 펼침)
   const nl = needs.length ? needs : (av.api ? [] : [N('이 그림의 GIS 자료','','SHP·ZIP·GeoJSON·CSV','')]);
-  h += `<div class="box"><h3>${!av.api ? '필요한 자료' : nl.length ? '더 정확하게 하려면' : '내 자료로 바꾸기'}</h3>`;
-  h += nl.map(n=>`<div class="need"><b>${esc(n.name)}</b><div>${n.from ? '어디서: '+esc(n.from)+'<br>' : ''}형식: ${esc(n.form)}${n.field ? ' · 분류: '+esc(n.field) : ''}</div></div>`).join('');
-  if(!nl.length) h += `<div class="hint">이 그림용 GIS 파일이 있으면 첨부하세요. API 대신 그 파일로 그립니다.</div>`;
-  h += `<div class="drop" data-drop="${esc(fig.key==='00'?'__base__':fig.key)}">${fig.key==='00' ? '현황백판 PNG를' : '파일을'} 여기에 끌어다 놓거나 <u>눌러서 고르기</u><br><small>${fig.key==='00' ? '00_현황백판.png' : '여러 파일을 한 번에 · SHP 세트 여러 개 · ZIP · GeoJSON · CSV'}</small></div>${fig.key==='00' ? '' : `<div style="text-align:right;margin-top:4px"><button data-dropdir="${esc(fig.key)}" title="폴더 안(하위 폴더 포함)의 SHP·GeoJSON·CSV·ZIP을 모두 첨부">📁 폴더째 고르기</button></div>`}</div>`;
-  if(files.length) h += `<div class="box"><h3>이 그림에 첨부한 파일 <span style="flex:1"></span><button data-delall="${esc(fig.key)}" style="padding:1px 6px;font-weight:400">모두 지우기</button></h3><ul class="flist">${files.map(f=>`<li><span title="${esc(f.name)}">📄 ${esc(f.name)}</span><button data-del="${esc(f.url)}" title="지우기">×</button></li>`).join('')}</ul></div>`;
-  const hasBd = !!(await sGet(BKEY));
-  h += `<div class="box"><h3>공통 자료</h3>
-    <div class="row"><span>🗺 현황백판 PNG: ${hasBd ? '<span class="ok">첨부됨</span>' : '<span class="warn">없음</span>'}</span><button data-pick="__base__">고르기</button></div>
+  if(nl.length) h += `<details class="box"${must ? ' open' : ''}><summary>${must ? '필요한 자료' : '더 정확하게 하려면 (선택)'} · ${nl.length}</summary>` +
+    nl.map(n=>`<div class="need"><b>${esc(n.name)}</b><div>${n.from ? esc(n.from)+'<br>' : ''}<span class="hint">형식 ${esc(n.form)}${n.field ? ' · 분류 '+esc(n.field) : ''}</span></div></div>`).join('') + '</details>';
+  // ⑤ 공통 자료 (접힘)
+  const hasBd = !!(await sGet(BKEY)) || bdBuiltIn;
+  h += `<details class="box"><summary>공통 자료 · 브이월드 키 ${vkey ? '<span class="ok">있음</span>' : '<span class="warn">없음</span>'}</summary>
+    <div class="row"><span>🔑 브이월드 키: ${vkey ? '<span class="ok">입력됨</span>' : '<span class="warn">없음 — 오른쪽 아래에 입력 (도시계획·용도지역·필지 등)</span>'}</span></div>
+    <div class="row"><span>🗺 현황백판: ${hasBd ? `<span class="ok">${bdBuiltIn && !(await sGet(BKEY)) ? '내장' : '있음'}</span>` : '<span class="warn">없음</span>'}</span><button data-pick="__base__">바꾸기</button></div>
     <div class="row"><span>📦 보고서 자료 ZIP: ${M ? `<span class="ok">${esc(M.built)} 기준</span>` : '<span class="hint">없음 (선택)</span>'}</span><button data-pick="__report__">고르기</button></div>
-    <div class="row"><span>🔑 브이월드 키: ${vkey ? '<span class="ok">입력됨</span>' : '<span class="warn">없음 — 오른쪽 아래에 입력</span>'}</span></div>
-    <div class="hint">첨부한 자료는 이 브라우저 안에만 저장되고 인터넷에 올라가지 않습니다.</div></div>`;
+    <div class="hint">첨부한 자료는 이 브라우저 안에만 저장되고 인터넷에 올라가지 않습니다.</div></details>`;
   $('attachPane').innerHTML = h;
 }
+let bdBuiltIn = false;
 let pickTarget = null;
 function pickFor(target, accept){ pickTarget = target; const p = $('pickAny'); p.accept = accept || ''; p.click(); }
 $('pickAny').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; routeFiles(fs, pickTarget); };
@@ -1478,7 +1525,7 @@ async function showFigure(fig, opts={}){
   $('titleBox').style.display = '';
   $('figTitle').textContent = (fig.no==='00' ? '' : /^도/.test(fig.no) ? `[${fig.no}] ` : /^A/.test(fig.no) ? `[분석 ${fig.no.slice(1)}] ` : `[그림 ${fig.no}] `) + fig.title;
   $('figSrc').textContent = '';
-  figLayers.forEach(l=>map.removeLayer(l)); figLayers = []; curRes = null;
+  figLayers.forEach(l=>{ map.removeLayer(l); try{ const src = l.getSource && l.getSource(); if(src && src.clear) src.clear(true); l.dispose(); }catch(e){} }); figLayers = []; curRes = null;
   await renderAttach(fig, mode);
   if(!mode){
     $('side').innerHTML = `<div class="empty">이 그림은 공공 API로 받을 수 있는 자료가 없습니다.<br>왼쪽 「필요한 자료」를 첨부하면 그려서 분석합니다.</div>`;
@@ -1615,7 +1662,37 @@ $('saveGo').onclick = async ()=>{
     finally{ busy(''); }
     return;
   }
-  const zip = new JSZip(), notes = [], back = cur;
+  // 여러 장: 한 ZIP에 다 담으면 메모리가 모자라 탭이 꺼짐(Out of Memory).
+  // 크롬·엣지는 고른 폴더에 그림마다 바로 써서 메모리를 비우고, 그 밖의 브라우저는 4장씩 ZIP을 나눠 받음
+  const notes = [], back = cur;
+  let dir = null;
+  if(multi && window.showDirectoryPicker){
+    try{ dir = await showDirectoryPicker({id:'maps-save', mode:'readwrite'}); }
+    catch(e){ if(e.name==='AbortError') return; }
+  }
+  const writeZipTo = async (z, d) => {
+    for(const [path, e] of Object.entries(z.files)){
+      if(e.dir) continue;
+      const parts = path.split('/'); let h = d;
+      for(const q of parts.slice(0,-1)) h = await h.getDirectoryHandle(q, {create:true});
+      const fh = await h.getFileHandle(parts.at(-1), {create:true}), w = await fh.createWritable();
+      await w.write(await e.async('blob')); await w.close();
+    }
+  };
+  const PART = 4; let zip = new JSZip(), inZip = 0, part = 0;
+  const flush = async (last) => {
+    if(!inZip && !(last && notes.length && !dir)) return;
+    if(last && notes.length) zip.file('건너뛴 그림.txt', notes.join('\r\n'));
+    if(dir){ await writeZipTo(zip, dir); }
+    else{
+      busy('ZIP 묶는 중…');
+      const tot = Math.ceil(figs.length/PART);
+      const name = multi ? `주제도_${figs.length}장_${today()}${tot>1 ? `_${++part}of${tot}` : ''}.zip` : safeName($('figTitle').textContent) + '_' + fmts.map(f=>f.toUpperCase()).join('·') + '.zip';
+      download(await zip.generateAsync({type:'blob', compression:'DEFLATE'}), name);
+      await new Promise(r=>setTimeout(r, 400));
+    }
+    zip = new JSZip(); inZip = 0;
+  };
   try{
     for(const [n, f] of figs.entries()){
       if(multi){ busy(`(${n+1}/${figs.length}) ${f.no} 그리는 중…`); await showFigure(f); busy(`(${n+1}/${figs.length}) ${f.no} 파일 만드는 중…`); }
@@ -1623,14 +1700,15 @@ $('saveGo').onclick = async ()=>{
       if(multi && !curRes){ notes.push(`${f.no} ${f.title}: 그리지 못함 (자료 필요 또는 오류)`); continue; }
       const dest = multi ? zip.folder(safeName($('figTitle').textContent)) : zip;
       const w = await exportInto(dest, fmts); if(w) notes.push(w);
+      inZip++;
+      if(dir || (multi && inZip >= PART)) await flush(false);
     }
-    if(notes.length) zip.file('건너뛴 그림.txt', notes.join('\r\n'));
-    const name = multi ? `주제도_${figs.length}장_${today()}.zip` : safeName($('figTitle').textContent) + '_' + fmts.map(f=>f.toUpperCase()).join('·') + '.zip';
-    busy('ZIP 묶는 중…');
-    download(await zip.generateAsync({type:'blob', compression:'DEFLATE'}), name);
-    if(notes.length) info(`받기 완료 · ${notes.length}장은 건너뜀 (ZIP 안 「건너뛴 그림.txt」)`);
+    if(dir && notes.length){ zip.file('건너뛴 그림.txt', notes.join('\r\n')); inZip = 1; }
+    await flush(true);
+    const where = dir ? `「${dir.name}」 폴더에 저장` : '받기 완료';
+    info(notes.length ? `${where} · ${notes.length}장은 건너뜀 (「건너뛴 그림.txt」)` : where);
   }catch(err){ console.error(err); alert('저장하지 못했습니다: '+err.message); }
-  finally{ busy(''); if(multi && back && back!==cur) showFigure(back); }
+  finally{ busy(''); svcLast = null; if(multi && back && back!==cur) showFigure(back); }
 };
 function composePNG(){
   const size = map.getSize(), c = document.createElement('canvas');
