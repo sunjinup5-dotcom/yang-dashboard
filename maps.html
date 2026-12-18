@@ -212,13 +212,16 @@
   .fig .pick{flex:none;margin:0 2px 0 0;align-self:center;cursor:pointer}
   #figList.picking .fig .pick{display:inline-block}
   .empty{padding:30px 16px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+  header .editable{outline:none;border-radius:4px;padding:2px 6px;margin-left:-6px;cursor:text}
+  header .editable:hover{background:rgba(255,255,255,.14)}
+  header .editable:focus{background:#fff;color:#1f2a22;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
 </style>
 </head>
 <body>
 
 <header>
   <a class="btn" href="./" title="대시보드로 돌아가기">◀ 대시보드</a>
-  <h1>주제도 · 제2장 기초조사</h1>
+  <h1 id="mapsTitle" class="editable" contenteditable="true" spellcheck="false" title="눌러서 제목 바꾸기 · Enter로 저장 (비우면 원래 이름)">주제도 · 제2장 기초조사</h1>
   <span class="sub">Parks &amp; Green Space Master Plan</span>
   <span class="spacer"></span>
   <span class="hinfo" id="info"></span>
@@ -2531,6 +2534,13 @@ document.addEventListener('click', ()=>{ $('regionMenu').style.display = 'none';
   const f = FIGS.find(x=>x.key===want) || FIGS.find(x=>x.key==='2-17');
   await showFigure(f);
   fitCity();
+})();
+
+// 머리 제목 바꾸기 (이 브라우저에 기억)
+(()=>{ const h = $('mapsTitle'), DEF = '주제도 · 제2장 기초조사';
+  const v = localStorage.getItem('maps_title'); if(v) h.textContent = v;
+  h.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); h.blur(); } if(e.key==='Escape'){ h.textContent = localStorage.getItem('maps_title') || DEF; h.blur(); } });
+  h.addEventListener('blur', ()=>{ const t = h.textContent.replace(/\s+/g,' ').trim(); if(!t || t===DEF){ localStorage.removeItem('maps_title'); h.textContent = DEF; } else { localStorage.setItem('maps_title', t); h.textContent = t; } });
 })();
 </script>
 </body>
