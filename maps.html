@@ -2098,13 +2098,8 @@ async function renderAttach(fig, mode, err){
   const nl = needs.length ? needs : (av.api ? [] : [N('이 그림의 GIS 자료','','SHP·ZIP·GeoJSON·CSV','')]);
   if(nl.length) h += `<details class="box"${must ? ' open' : ''}><summary>${must ? '필요한 자료' : '더 정확하게 하려면 (선택)'} · ${nl.length}</summary>` +
     nl.map(n=>`<div class="need"><b>${esc(n.name)}</b><div>${n.from ? esc(n.from.replace(/양주시/g, REGION.name))+'<br>' : ''}<span class="hint">형식 ${esc(n.form)}${n.field ? ' · 분류 '+esc(n.field) : ''}</span>${(()=>{ const L = needLinks(n); return L.length ? `<div class="src-links">${L.map(([l,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>`).join('')}</div>` : ''; })()}</div></div>`).join('') + '</details>';
-  // ⑤ 공통 자료 (접힘)
-  const hasBd = !!(await sGet(BKEY)) || bdBuiltIn;
-  h += `<details class="box"><summary>공통 자료 · 브이월드 키 ${vkey ? '<span class="ok">있음</span>' : '<span class="warn">없음</span>'}</summary>
-    <div class="row"><span>🔑 브이월드 키: ${vkey ? '<span class="ok">입력됨</span>' : '<span class="warn">없음 — 오른쪽 아래에 입력 (도시계획·용도지역·필지 등)</span>'}</span></div>
-    <div class="row"><span>🗺 현황백판: ${hasBd ? `<span class="ok">${bdBuiltIn && !(await sGet(BKEY)) ? '내장' : '있음'}</span>` : '<span class="warn">없음</span>'}</span><button data-pick="__base__">바꾸기</button></div>
-    <div class="row"><span>📦 보고서 자료 ZIP: ${M ? `<span class="ok">${esc(M.built)} 기준</span>` : '<span class="hint">없음 (선택)</span>'}</span><button data-pick="__report__">고르기</button></div>
-    <div class="hint">첨부한 자료는 이 브라우저 안에만 저장되고 인터넷에 올라가지 않습니다.</div></details>`;
+  // (공통 자료 칸은 없앰 — 브이월드 키는 오른쪽 아래, 현황백판은 지도 버튼, 보고서 ZIP은 「전체 자료 넣기」)
+  h += `<div class="hint" style="margin-top:6px">첨부한 자료는 이 브라우저 안에만 저장되고 인터넷에 올라가지 않습니다.</div>`;
   $('attachPane').innerHTML = h;
 }
 let bdBuiltIn = false;
