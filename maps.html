@@ -171,8 +171,8 @@
   .splitbtn button:first-child{border-radius:5px 0 0 5px}
   .splitbtn button:last-child{border-radius:0 5px 5px 0;border-left:none;padding:5px 7px}
   .region-wrap,.all-wrap,.crs-wrap{position:relative}
-  header .crs-btn{gap:5px} header .crs-btn .crs-k{font-size:11.5px;opacity:.85;font-weight:500} header .crs-btn b{font-weight:700;letter-spacing:.2px} header .crs-btn .chev{width:14px;height:14px}
-  #crsMenu.crs-menu{z-index:1000;background:#fff;top:42px;right:0;left:auto;bottom:auto;width:420px;color:#222;border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.2)}
+  header .crs-tag{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:12.5px;cursor:default;white-space:nowrap} header .crs-tag .crs-k{font-size:11.5px;opacity:.8} header .crs-tag b{font-weight:700}
+  #crsMenu.crs-menu{z-index:1000;background:#fff;top:42px;right:0;left:auto;bottom:auto;width:380px;color:#222;border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.2)}
   #crsList{max-height:300px;overflow:auto;border:1px solid #e3e7e2;border-radius:8px}
   #crsList .cg{font-size:11px;font-weight:700;color:#6b776e;background:#f6f8f5;padding:5px 9px;position:sticky;top:0}
   #crsList .ci{display:flex;gap:8px;align-items:baseline;padding:6px 9px;cursor:pointer;border-top:1px solid #f0f2ef;font-size:12.5px}
@@ -235,11 +235,9 @@
   <span class="sub">Parks &amp; Green Space Master Plan</span>
   <span class="spacer"></span>
   <span class="hinfo" id="info"></span>
-  <span class="crs-wrap"><button id="crsBtn" class="all-btn crs-btn" title="좌표계: 내보내기(SHP·DXF·QGIS)에 쓰고, 좌표계 표기(prj)가 없는 첨부 자료를 읽을 때 씁니다. prj가 있는 자료는 그 좌표계 그대로 읽습니다"><span class="crs-ic">🧭</span><span class="crs-k">좌표계</span><b id="crsNow">EPSG:5186</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <div class="menu crs-menu" id="crsMenu" style="display:none"><div class="mh">좌표계 설정 <span class="hint">· 내보내기·좌표계 표기 없는 자료에 사용</span></div>
-      <div class="mrow"><input id="crsQ" placeholder="찾기 (예: 5174, central, 중부, 베셀)"></div><div id="crsList"></div>
-      <div class="mh" style="margin-top:6px">지금 그림의 첨부 자료 좌표계</div><div id="crsUsed" class="crs-used"></div>
-      <small>첨부한 SHP는 .prj에 적힌 좌표계로 고정해서 읽습니다 (바꾸지 않음). .prj가 없을 때만 위에서 고른 좌표계로 봅니다.</small></div></span>
+  <span class="crs-wrap"><span id="crsBtn" class="crs-tag" title="지금 그림의 자료 좌표계 (눌러서 자세히)">🧭 <span class="crs-k">자료 좌표계</span> <b id="crsNow">—</b></span>
+    <div class="menu crs-menu" id="crsMenu" style="display:none"><div class="mh">지금 그림의 자료 좌표계</div><div id="crsUsed" class="crs-used"></div>
+      <small>API 자료는 받은 좌표계 그대로, 첨부 SHP는 .prj에 적힌 좌표계로 고정해서 읽습니다. 내려받을 파일의 좌표계는 오른쪽 아래 「PNG ▾」 메뉴에서 고릅니다.</small></div></span>
   <span class="all-wrap"><button id="allBtn" data-drop="__all__" class="all-btn" title="폴더나 여러 파일을 한 번에 넣으면 파일 이름(그림 번호 2-64, 「하천」「보호수」 같은 낱말)을 보고 그림마다 나눠 넣습니다. 이 버튼에 파일을 끌어다 놓아도 됩니다"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg>전체 자료 넣기</button>
     <div class="menu all-menu" id="allMenu" style="display:none"><div class="mh">전체 자료 한 번에 넣기</div><small>파일·폴더 이름(그림 번호 2-64, 「하천」「보호수」 같은 낱말)을 보고 그림마다 알아서 나눠 넣습니다. 버튼에 끌어다 놓아도 됩니다.</small><div class="mrow"><button id="allFiles">📄 파일 고르기</button><button id="allDir">📁 폴더째 넣기</button></div></div></span>
   <span class="region-wrap"><button id="regionBtn" class="region-btn" title="분석할 지역 바꾸기"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg><span class="lbl">분석 지역</span><b id="regionName">양주시</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -309,9 +307,11 @@
         <label><input type="checkbox" data-fmt="ppt"><span>PPT (파워포인트)<small>와이드 슬라이드 1장 · 제목 + 지도</small></span></label>
         <label><input type="checkbox" data-fmt="ai"><span>AI (일러스트레이터)<small>도형이 벡터(색 그대로) · 배경은 그림 · 일러에서 바로 열림</small></span></label>
         <label><input type="checkbox" data-fmt="cad"><span>CAD — DXF · DWG<small>분류마다 레이어 (<b class="crsNow">EPSG:5186</b>) · DWG는 캐드에서 「다른 이름으로 저장」</small></span></label>
-        <label><input type="checkbox" data-fmt="gis"><span>GIS (GeoJSON)<small>레이어별 GeoJSON · 래스터는 PNG+좌표파일</small></span></label>
+        <label><input type="checkbox" data-fmt="gis"><span>GIS (GeoJSON)<small>레이어별 GeoJSON (<b class="crsNow">EPSG:5186</b>) · 래스터는 PNG+좌표파일</small></span></label>
         <label><input type="checkbox" data-fmt="shp"><span>SHP<small>shp·shx·dbf·prj·qml (<b class="crsNow">EPSG:5186</b>)</small></span></label>
-        <label><input type="checkbox" data-fmt="qgz"><span>QGIS 프로젝트 (qgz)<small>색·범례 포함 · 압축을 풀고 .qgz를 여세요</small></span></label>
+        <label><input type="checkbox" data-fmt="qgz"><span>QGIS 프로젝트 (qgz)<small>색·범례 포함 · 프로젝트 좌표계 <b class="crsNow">EPSG:5186</b> · 압축을 풀고 .qgz를 여세요</small></span></label>
+        <div class="mh">내려받을 파일 좌표계 <span class="hint">CAD · GIS · SHP · QGIS</span></div>
+        <div class="mrow"><select id="expCrs" style="flex:1;min-width:0;font-size:12px;padding:4px"></select></div>
         <div class="mh">그림</div>
         <label><input type="radio" name="scope" value="cur" checked><span>지금 그림</span></label>
         <label><input type="radio" name="scope" value="multi"><span>여러 그림 <b id="pickCount">0</b>장<small>삽도 목록의 체크칸으로 고르기</small></span></label>
@@ -785,7 +785,7 @@ async function parseFigFiles(k){
     let code = crsFromPrj(prj), how = 'prj에서 읽음';
     const c0 = JSON.stringify(geoms.find(g=>g)?.coordinates || []).match(/-?\d+\.?\d*/g) || [];
     const meter = c0.length > 1 && isMeter([+c0[0], +c0[1]]);
-    if(!code){ code = meter ? PROJ_CRS : 'EPSG:4326'; how = prj ? 'prj를 알아보지 못해 설정 좌표계로 봄' : (meter ? 'prj 없음 → 설정 좌표계로 봄' : 'prj 없음 → 경위도'); }
+    if(!code){ code = meter ? 'EPSG:5186' : 'EPSG:4326'; how = prj ? 'prj를 알아보지 못해 EPSG:5186으로 봄' : (meter ? 'prj 없음 → EPSG:5186으로 봄' : 'prj 없음 → 경위도'); }
     geoms.forEach(g=>reprojGeom(g, code));
     const fc = p.dbf ? shp.combine([geoms, shp.parseDbf(await p.dbf.arrayBuffer(), cpg)]) : {type:'FeatureCollection', features:geoms.map(g=>({type:'Feature', geometry:g, properties:{}}))};
     out.push({name:b, fc, crs:{code, how}});
@@ -814,18 +814,18 @@ function csvToFC(text){
   const feats = []; let meter = false;
   for(const r of rows){
     let y = parseFloat(r[la]), x = parseFloat(r[lo]); if(!isFinite(x) || !isFinite(y)) continue;
-    if(Math.abs(x) > 1000){ [x, y] = proj4(PROJ_CRS, 'EPSG:4326', [x, y]); meter = true; }
+    if(Math.abs(x) > 1000){ [x, y] = proj4('EPSG:5186', 'EPSG:4326', [x, y]); meter = true; }
     const p = {}; h.forEach((k,i)=>{ if(i!==la && i!==lo) p[k] = r[i]; });
     feats.push({type:'Feature', geometry:{type:'Point', coordinates:[x,y]}, properties:p});
   }
-  return {fc:{type:'FeatureCollection', features:feats}, crs: meter ? {code:PROJ_CRS, how:'x·y가 m 단위 → 설정 좌표계로 봄'} : {code:'EPSG:4326', how:'위도·경도'}};
+  return {fc:{type:'FeatureCollection', features:feats}, crs: meter ? {code:'EPSG:5186', how:'x·y가 m 단위 → EPSG:5186으로 봄'} : {code:'EPSG:4326', how:'위도·경도'}};
 }
 function fixCrs(fc){
   const named = String(fc.crs?.properties?.name || ''), m = named.match(/EPSG:{1,2}(\d+)/i);
   let code = m && KCRS.some(k=>k[0]==='EPSG:'+m[1]) ? 'EPSG:'+m[1] : null, how = '파일 안 crs 표기';
   const first = JSON.stringify(fc.features?.[0]?.geometry?.coordinates || []).match(/-?\d+\.?\d*/g) || [];
   const meter = first.length > 1 && isMeter([+first[0], +first[1]]);
-  if(!code){ code = meter ? PROJ_CRS : 'EPSG:4326'; how = meter ? '좌표가 m 단위 → 설정 좌표계로 봄' : '경위도'; }
+  if(!code){ code = meter ? 'EPSG:5186' : 'EPSG:4326'; how = meter ? '좌표가 m 단위 → EPSG:5186으로 봄' : '경위도'; }
   fc.features.forEach(f=> reprojGeom(f.geometry, code));
   return {fc, crs:{code, how}};
 }
@@ -2097,6 +2097,7 @@ async function showFigure(fig, opts={}){
     r.mode = mode;
     if(fig.key==='2-64'){ const p = +localStorage.getItem('maps_pop'); if(p) r.pop = p; }
     r.text = r.fixedText || interpret(fig, r);
+    setTimeout(crsRender, 0);
     applyColorOv(fig, r);
     curRes = r; if(r.blank){ baseLayer.setVisible(false); hybridTop.setVisible(false); }   // 현황백판: 배경 지도 없이 흰 바탕
     r.layers.forEach((L,i)=>{ L.ol.setZIndex(L.isBase ? 100-i : (L.z ?? 300-i)); figLayers.push(L.ol); map.addLayer(L.ol); });
@@ -2440,9 +2441,12 @@ async function savePNG(){
 }
 function exportProps(f){ const o = {}; for(const [k,v] of Object.entries(f.getProperties())) if(k!=='geometry' && !k.startsWith('_') && (v==null || typeof v!=='object')) o[k] = v; return o; }
 function fileBase(L, i){ return String(i+1).padStart(2,'0') + '_' + safeName(L.name).replace(/[^0-9A-Za-z가-힣_-]+/g,'_').slice(0,40); }
-function layerGeoJSON(L, feats){
+function layerGeoJSON(L, feats, crs){
   const fs = (feats || L.features).map(f=>{ const c = new ol.Feature(f.getGeometry()); c.setProperties(exportProps(f)); return c; });
-  return new ol.format.GeoJSON().writeFeatures(fs, {featureProjection:'EPSG:3857', dataProjection:'EPSG:4326', decimals:7});
+  const dp = crs || 'EPSG:4326', geo = dp==='EPSG:4326';
+  const o = JSON.parse(new ol.format.GeoJSON().writeFeatures(fs, {featureProjection:'EPSG:3857', dataProjection:dp, decimals: geo ? 7 : 3}));
+  if(!geo) o.crs = {type:'name', properties:{name:'urn:ogc:def:crs:' + dp.replace(':', '::')}};   // QGIS·ArcGIS가 읽는 좌표계 표기
+  return JSON.stringify(o);
 }
 async function rasterFiles(folder, L, base){
   const blob = await new Promise(r=>L.raster.canvas.toBlob(r, 'image/png'));
@@ -2460,7 +2464,7 @@ async function exportGeoJSON(title, into){
   const zip = into || new JSZip();
   for(const [i, L] of curRes.layers.entries()){
     const base = fileBase(L, i);
-    if(L.kind==='raster') await rasterFiles(zip, L, base); else zip.file(base+'.geojson', layerGeoJSON(L));
+    if(L.kind==='raster') await rasterFiles(zip, L, base); else zip.file(base+'.geojson', layerGeoJSON(L, null, PROJ_CRS));
   }
   zip.file('읽어보기.txt', readme(title) + '\r\n좌표계: GeoJSON은 EPSG:4326(경위도), 래스터 PNG는 EPSG:3857(좌표파일 .pgw).\r\n');
   return into ? null : zip.generateAsync({type:'blob', compression:'DEFLATE'});
@@ -2719,24 +2723,33 @@ $('regionGo').onclick = ()=>{ const q = $('regionQ').value.trim(); if(!q) return
 $('regionQ').addEventListener('input', renderRegionList);
 $('regionQ').addEventListener('keydown', e=>{ if(e.key!=='Enter') return; const sh = $('regionList')._shown || []; if(sh.length===1) switchRegion(sh[0][0]); else $('regionGo').click(); });
 document.addEventListener('click', ()=>{ $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); });
-// 좌표계 메뉴
-function crsRender(){
-  $('crsNow').textContent = PROJ_CRS; document.querySelectorAll('.crsNow').forEach(b=> b.textContent = PROJ_CRS);
-  const q = ($('crsQ').value||'').trim().toLowerCase();
-  const grp = [['Korea 2000 (GRS80 · 세계측지계)', k=>k[4]==='g'], ['Korean 1985 (베셀 · 옛 측지계)', k=>k[4]==='b'], ['경위도 · 웹지도', k=>k[4]==='w' || k[4]==='m']];
-  $('crsList').innerHTML = grp.map(([g, t])=>{ const ks = KCRS.filter(t).filter(k=>!q || (k[0]+' '+k[1]+' '+k[2]).toLowerCase().includes(q)); if(!ks.length) return '';
-    return `<div class="cg">${g}</div>` + ks.map(k=>`<div class="ci${k[0]===PROJ_CRS?' on':''}" data-crs="${k[0]}"><span class="cc">${k[0].slice(5)}</span><span>${esc(k[1])}<small>${esc(k[2])}</small></span></div>`).join(''); }).join('') || '<div class="ci">찾는 좌표계가 없습니다</div>';
-  const used = (curRes ? curRes.layers : []).filter(L=>L.crs);
-  $('crsUsed').innerHTML = used.length ? used.map(L=>`<div>📄 <b>${esc(L.name)}</b> — ${esc(crsLabel(L.crs.code))} <span style="color:#6b776e">· ${esc(L.crs.how)}</span></div>`).join('') : '<div style="color:#6b776e">지금 그림에 첨부한 파일이 없습니다 (공공 API 자료는 지도에 맞춰 바로 그립니다)</div>';
+// 자료 좌표계 표시 (머리) · 내려받기 좌표계 (PNG ▾ 메뉴)
+function srcCrsOf(fig, r){
+  const files = (r ? r.layers : []).filter(L=>L.crs).map(L=>L.crs.code);
+  if(files.length) return [...new Set(files)];
+  if(!r) return [];
+  const a = API[fig.key] || {};
+  return [r.srcCrs || (a.kind==='dem' ? 'EPSG:3857' : 'EPSG:4326')];
 }
-$('crsBtn').onclick = e=>{ e.stopPropagation(); const m = $('crsMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('allMenu').style.display = 'none'; $('regionMenu').style.display = 'none'; if(show){ crsRender(); $('crsQ').focus(); } };
-$('crsMenu').addEventListener('click', e=>{ e.stopPropagation(); const it = e.target.closest('[data-crs]'); if(!it) return;
-  const before = PROJ_CRS; PROJ_CRS = it.dataset.crs; localStorage.setItem('maps_crs', PROJ_CRS); crsRender();
-  info(`좌표계: ${crsLabel(PROJ_CRS)} — 내보내기와 좌표계 표기가 없는 자료에 씁니다`);
-  if(before !== PROJ_CRS && cur && curRes && curRes.layers.some(L=>L.crs && /설정 좌표계/.test(L.crs.how))) showFigure(cur);   // 좌표계 표기 없는 자료는 새 좌표계로 다시 읽기
-});
-$('crsQ').oninput = crsRender;
+const SRC_HOW = {dem:'공개 수치표고 타일 (웹 메르카토르 타일)', base:'보고서 백판 · OpenStreetMap', osm:'OpenStreetMap API'};
+function crsRender(){
+  document.querySelectorAll('.crsNow').forEach(b=> b.textContent = PROJ_CRS);
+  const codes = cur ? srcCrsOf(cur, curRes) : [];
+  $('crsNow').textContent = codes.length ? codes.join(' · ') : '—';
+  $('crsBtn').title = codes.length ? '자료 좌표계: ' + codes.map(crsLabel).join(', ') + ' (눌러서 자세히)' : '그림을 열면 자료 좌표계가 나옵니다';
+  const used = (curRes ? curRes.layers : []).filter(L=>L.crs);
+  const a = cur ? (API[cur.key] || {}) : {};
+  $('crsUsed').innerHTML = used.length
+    ? used.map(L=>`<div>📄 <b>${esc(L.name)}</b> — ${esc(crsLabel(L.crs.code))} <span style="color:#6b776e">· ${esc(L.crs.how)}</span></div>`).join('')
+    : codes.length ? `<div>🌐 ${esc(crsLabel(codes[0]))} <span style="color:#6b776e">· ${esc(SRC_HOW[a.kind] || '브이월드 API가 보내 준 좌표 그대로')}</span></div>` : '<div style="color:#6b776e">그림을 먼저 여세요</div>';
+}
+$('crsBtn').onclick = e=>{ e.stopPropagation(); const m = $('crsMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; if(show) crsRender(); };
+$('crsMenu').addEventListener('click', e=> e.stopPropagation());
 document.addEventListener('click', ()=>{ $('crsMenu').style.display = 'none'; });
+$('expCrs').innerHTML = [['Korea 2000 (GRS80 · 세계측지계)', 'g'], ['Korean 1985 (베셀 · 옛 측지계)', 'b'], ['경위도 · 웹지도', 'wm']].map(([g, t])=>
+  `<optgroup label="${g}">` + KCRS.filter(k=>t.includes(k[4])).map(k=>`<option value="${k[0]}">${k[0].slice(5)} · ${esc(k[1])} — ${esc(k[2])}</option>`).join('') + '</optgroup>').join('');
+$('expCrs').value = PROJ_CRS;
+$('expCrs').onchange = ()=>{ PROJ_CRS = $('expCrs').value; localStorage.setItem('maps_crs', PROJ_CRS); crsRender(); info('내려받을 파일 좌표계: ' + crsLabel(PROJ_CRS)); };
 crsRender();
 
 (async ()=>{

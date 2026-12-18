@@ -31,8 +31,7 @@
   header button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);color:#fff}
   header button:hover{background:rgba(255,255,255,.25);border-color:#fff}
   header a.next{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.45);text-decoration:none}
-  header a.next:hover{background:rgba(255,255,255,.25);border-color:#fff}
-  header a.next:hover{background:#eaf5ee}
+  header a.next:hover{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.45)}
 
   main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,1fr) 6px minmax(380px,1fr);gap:0;padding:10px}
   .right{display:grid;grid-template-rows:1fr 6px 1fr;min-height:0}
@@ -1753,11 +1752,17 @@ function openUpis(fromClick){
   park.view = 'upis';
   if(park.hist!=='ok'){
     park.hist = park.hist==='cached' ? 'cached' : 'wait'; clearInterval(histTimer);
-    const seq0 = park.seq, t0 = Date.now();
+    const seq0 = park.seq, t0 = Date.now(); let reloads = 0, lastReload = 0;
     // 옆 창(토지이음)의 확장 스크립트에 고시이력을 달라고 1.5초마다 물어봄 (답이 오면 멈춤)
     histTimer = setInterval(()=>{
       if(seq0!==park.seq || !(park.hist==='wait' || park.hist==='cached')){ clearInterval(histTimer); return; }
-      if(Date.now()-t0 > 60000){ clearInterval(histTimer); if(park.hist==='wait') park.hist = 'none'; renderGosiTable(); return; }
+      const el = Date.now()-t0;
+      if(el > 80000){ clearInterval(histTimer); if(park.hist==='wait') park.hist = 'none'; renderGosiTable(); return; }
+      // 토지이음은 처음 열 때 세션만 만들고 내용을 안 보여 주는 일이 있어, 답이 없으면 알아서 다시 엶 (예전 「고시이력 다시 받기」 버튼 대신)
+      if(el > 12000 && el - lastReload > 15000 && reloads < 4){
+        lastReload = el; reloads++;
+        try{ if(upisWin && !upisWin.closed) upisWin.location.href = upisUrl(); else upisWin = window.open(upisUrl(), 'eumUpis', upisFeatures()); }catch(e){}
+      }
       if(upisWin && !upisWin.closed) EUM_ORIGINS.forEach(o=>{ try{ upisWin.postMessage({type:'yangju-eum-req', pnu:park.pnu}, o); }catch(e){} });
     }, 700);
   }
@@ -1782,7 +1787,6 @@ $('parkBar').addEventListener('click', e=>{
   if(act==='upis') openUpis(true);
 });
 $('gosiTbl').addEventListener('click', e=>{
-  if(e.target.closest('[data-hist-retry]')){ park.hist = ''; openUpis(true); renderGosiTable(); return; }
   const a = e.target.closest('a.gno'); if(!a) return;
   const g = park.gosi.find(x=>gk(x)===a.dataset.k); if(g) openGosiPdf(g);
 });
@@ -2073,7 +2077,7 @@ function renderGosiTable(){
     : park.hist==='none' ? '⚠ 토지이음 옆 창에서 고시이력을 받지 못했습니다. 확장 스크립트가 1.2.0 이상인지 확인해 주세요 (Tampermonkey → 대시보드). 옆 창이 없거나 팝업 차단됐다면 「🗺 도시계획 열람 ↗」을 누르세요.'
     : park.hist==='ok' ? (park.histN ? '' : '토지이음에도 이 필지의 공원·녹지·지구단위계획 고시이력이 없습니다.') : '';
   if(!park.gosi.length){
-    box.innerHTML = `<div class="empty">이 행(비교표)에 적힌 고시번호가 없습니다.${histMsg ? '<br>'+esc(histMsg) : ''}${park.pnu && park.hist!=='wait' ? ' <button class="chip" data-hist-retry>↻ 고시이력 다시 받기</button>' : ''}</div>`;
+    box.innerHTML = `<div class="empty">이 행(비교표)에 적힌 고시번호가 없습니다.${histMsg ? '<br>'+esc(histMsg) : ''}</div>`;
     return;
   }
   // 바뀐 순서(오래된 고시 → 최근 고시). 변경 = 조서의 「변경후」 면적, 괄호는 조서의 증감
@@ -2092,7 +2096,7 @@ function renderGosiTable(){
          `<td class="num">${r?esc(r.c):''}${r && r.b && !/^[-－]$/.test(r.b) ? ` <span class="muted">(${esc(r.b)})</span>` : ''}</td>` +
          `<td>${note}<span class="src"> · ${esc(g.src||'')}</span></td></tr>`;
   });
-  const histBtn = park.pnu ? ` <button class="chip" data-hist-retry title="토지이음 옆 창을 다시 열어 이 필지의 고시이력 전체를 다시 받습니다">↻ 고시이력 다시 받기</button>` : '';
+  const histBtn = '';
   const nNew = park.newKeys ? park.newKeys.size : 0;
   const histOk = park.hist==='ok' && park.histN ? `<div class="empty" style="padding:6px 10px">토지이음 최신 고시이력 ${park.histN}건을 받아 합쳤습니다${nNew ? ` · 지난번보다 <b>새 고시 ${nNew}건</b>` : ''}.${histBtn}</div>` : '';
   const histNote = !park.hist && park.pnu ? `<div class="empty" style="padding:6px 10px">지금 표는 비교표에 적힌 (최근) 고시만입니다. 고시이력 전체는 토지이음 옆 창에서 받습니다.${histBtn}</div>` : '';
