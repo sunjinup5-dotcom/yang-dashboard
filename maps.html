@@ -373,8 +373,15 @@ const KCRS = [
 ];
 KCRS.forEach(([code,,,def])=>{ if(def) proj4.defs(code, def); });
 const crsOf = code => KCRS.find(k=>k[0]===code) || KCRS[0];
-let PROJ_CRS = localStorage.getItem('maps_crs') || 'EPSG:5186';
-if(!KCRS.some(k=>k[0]===PROJ_CRS)) PROJ_CRS = 'EPSG:5186';
+// 내려받기 좌표계: 기본은 「자료 원래 좌표계」(src) — 목록에서 고르면 그 좌표계로 바꿔 내보냄
+let EXP_PICK = localStorage.getItem('maps_crs_pick') || 'src';
+if(EXP_PICK!=='src' && !KCRS.some(k=>k[0]===EXP_PICK)) EXP_PICK = 'src';
+let PROJ_CRS = 'EPSG:5186';
+function syncExpCrs(){
+  if(EXP_PICK!=='src'){ PROJ_CRS = EXP_PICK; return; }
+  const c = (typeof cur!=='undefined' && cur) ? srcCrsOf(cur, curRes)[0] : null;
+  PROJ_CRS = c && KCRS.some(k=>k[0]===c) ? c : 'EPSG:5186';
+}
 const crsLabel = code => { const k = crsOf(code); return `${k[1]} (${k[0]})`; };
 // .prj(WKT)를 읽어 어떤 좌표계인지 알아냄
 function crsFromPrj(w){
@@ -2309,6 +2316,7 @@ async function exportInto(dest, fmts){
 }
 $('saveGo').onclick = async ()=>{
   const fmts = [...document.querySelectorAll('#saveMenu [data-fmt]:checked')].map(c=>c.dataset.fmt);
+  syncExpCrs();
   const multi = document.querySelector('#saveMenu [name=scope]:checked').value==='multi';
   if(!fmts.length) return alert('형식을 하나 이상 고르세요');
   const figs = multi ? FIGS.filter(f=>picked.has(f.key)) : [cur];
@@ -2367,7 +2375,7 @@ $('saveGo').onclick = async ()=>{
   };
   try{
     for(const [n, f] of figs.entries()){
-      if(multi){ busy(`(${n+1}/${figs.length}) ${f.no} 그리는 중…`); await showFigure(f); busy(`(${n+1}/${figs.length}) ${f.no} 파일 만드는 중…`); }
+      if(multi){ busy(`(${n+1}/${figs.length}) ${f.no} 그리는 중…`); await showFigure(f); syncExpCrs(); busy(`(${n+1}/${figs.length}) ${f.no} 파일 만드는 중…`); }
       else busy('파일 만드는 중…');
       if(multi && !curRes){ notes.push(`${f.no} ${f.title}: 그리지 못함 (자료 필요 또는 오류)`); continue; }
       const dest = multi ? zip.folder(safeName($('figTitle').textContent)) : zip;
@@ -2442,7 +2450,7 @@ async function aiBlob(title){
   return doc.output('blob');
 }
 // DXF (R12): 분류마다 레이어를 나누고 레이어 색을 그림 색에 가장 가까운 캐드 색으로. 한글은 \U+ 표기 (AutoCAD·캐드 프로그램이 한글로 보여 줌)
-const CAD_README = () => 'DXF(R12, 좌표계 ' + crsLabel(PROJ_CRS) + ', 단위 m)\r\n- 분류(용도지역·공원 종류 등)마다 레이어가 나뉘어 있어 레이어 색만 바꾸면 됩니다.\r\n- DWG가 필요하면 AutoCAD 등에서 이 DXF를 열고 「다른 이름으로 저장 → DWG」 하세요 (브라우저에서는 DWG를 직접 만들 수 없습니다).\r\n- 래스터(표고·경사 등) 그림은 CAD에 들어가지 않습니다.\r\n';
+const CAD_README = () => 'DXF(R12, 좌표계 ' + crsLabel(PROJ_CRS) + ', 단위 ' + (PROJ_CRS==='EPSG:4326' ? '도(경위도)' : 'm') + ')\r\n- 분류(용도지역·공원 종류 등)마다 레이어가 나뉘어 있어 레이어 색만 바꾸면 됩니다.\r\n- DWG가 필요하면 AutoCAD 등에서 이 DXF를 열고 「다른 이름으로 저장 → DWG」 하세요 (브라우저에서는 DWG를 직접 만들 수 없습니다).\r\n- 래스터(표고·경사 등) 그림은 CAD에 들어가지 않습니다.\r\n';
 const dxfEsc = t => String(t).replace(/[^\x20-\x7e]/g, ch=>'\\U+' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0'));
 function aciOf(col){
   const [r,g,b] = col.map(v=>v/255), mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn, sat = mx ? d/mx : 0;
@@ -2816,7 +2824,7 @@ function srcCrsOf(fig, r){
 }
 const SRC_HOW = {dem:'공개 수치표고 타일 (웹 메르카토르 타일)', base:'보고서 백판 · OpenStreetMap', osm:'OpenStreetMap API'};
 function crsRender(){
-  document.querySelectorAll('.crsNow').forEach(b=> b.textContent = PROJ_CRS);
+  syncExpCrs(); document.querySelectorAll('.crsNow').forEach(b=> b.textContent = PROJ_CRS);
   const codes = cur ? srcCrsOf(cur, curRes) : [];
   $('crsNow').textContent = codes.length ? codes.join(' · ') : '—';
   $('crsBtn').title = codes.length ? '자료 좌표계: ' + codes.map(crsLabel).join(', ') + ' (눌러서 자세히)' : '그림을 열면 자료 좌표계가 나옵니다';
@@ -2831,8 +2839,9 @@ $('crsMenu').addEventListener('click', e=> e.stopPropagation());
 document.addEventListener('click', ()=>{ $('crsMenu').style.display = 'none'; });
 $('expCrs').innerHTML = [['Korea 2000 (GRS80 · 세계측지계)', 'g'], ['Korean 1985 (베셀 · 옛 측지계)', 'b'], ['경위도 · 웹지도', 'wm']].map(([g, t])=>
   `<optgroup label="${g}">` + KCRS.filter(k=>t.includes(k[4])).map(k=>`<option value="${k[0]}" title="${esc(k[1])}">${k[0].slice(5)} · ${esc(k[2])}</option>`).join('') + '</optgroup>').join('');
-$('expCrs').value = PROJ_CRS;
-$('expCrs').onchange = ()=>{ PROJ_CRS = $('expCrs').value; localStorage.setItem('maps_crs', PROJ_CRS); crsRender(); info('내려받을 파일 좌표계: ' + crsLabel(PROJ_CRS)); };
+$('expCrs').insertAdjacentHTML('afterbegin', '<option value="src">자료 원래 좌표계 그대로 (바꾸지 않음)</option>');
+$('expCrs').value = EXP_PICK;
+$('expCrs').onchange = ()=>{ EXP_PICK = $('expCrs').value; localStorage.setItem('maps_crs_pick', EXP_PICK); crsRender(); info('내려받을 파일 좌표계: ' + (EXP_PICK==='src' ? '자료 원래 좌표계 (' + crsLabel(PROJ_CRS) + ')' : crsLabel(PROJ_CRS))); };
 crsRender();
 
 (async ()=>{
