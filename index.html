@@ -245,8 +245,9 @@
   .gosi-tbl .empty{padding:14px;color:var(--muted);font-size:12.5px}
   .park-empty{flex:1;display:flex;align-items:center;justify-content:center}
   .new-gosi{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#fff0f0;color:#c92a2a;border:1px solid #ffc9c9;font-size:11px;font-weight:700}
-  .grid td:has(> .st-badge){position:relative}
-  .grid td > .st-badge{position:absolute;right:4px;top:50%;transform:translateY(-50%);margin:0;pointer-events:none;z-index:1}
+  .grid td:has(> .st-badge){white-space:nowrap}
+  .grid td:has(> .st-badge) > .cell{display:inline-block;min-width:0;vertical-align:middle;padding-right:2px}
+  .grid td > .st-badge{margin-left:2px;pointer-events:none;vertical-align:middle}
   .st-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:17px;vertical-align:middle;white-space:nowrap}
   .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#fff0f6;color:#a61e4d;border:1px solid #faa2c1} .st-해제{background:#fff4e6;color:#c2410c;border:1px solid #ffc078}
 </style>
@@ -697,7 +698,7 @@ function renderXl(s){
       if(ci.align) cs += 'text-align:'+(ci.align==='justify'||ci.align==='distributed'?'justify':ci.align)+';';
       const ro = ci.fx || ci.slave;
       const title = ci.fx ? ' title="수식 칸: 자동 계산됩니다"' : ci.link ? ` title="Ctrl+클릭: 링크 열기\n${esc(decodeURIComponentSafe(ci.link))}"` : '';
-      h += `<td class="${(frc+d).trim()}"${span}${tdSt?` style="${tdSt}"`:''}><span class="cell${ci.fx?' fx':''}${ci.wrap?'':' nowrap'}${ci.link?' lnk':''}" style="${cs}" contenteditable="${ro?'false':'true'}" data-r="${ri}" data-c="${c}"${title}>${cellHtml(s,ri,c)}</span></td>`;
+      h += `<td class="${(frc+d).trim()}"${span}${tdSt?` style="${tdSt}"`:''}><span class="cell${ci.fx?' fx':''}${ci.wrap?'':' nowrap'}${ci.link?' lnk':''}" style="${cs}" contenteditable="${ro?'false':'true'}" data-r="${ri}" data-c="${c}"${title}>${cellHtml(s,ri,c)}</span>${statusBadge(s,ri,c)}</td>`;
     }
     h += '</tr>';
   });
