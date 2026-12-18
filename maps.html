@@ -42,7 +42,15 @@
   .split>div+div{border-left:1px solid var(--line);background:#fbfcfa}
 
   #figList{flex:1;overflow:auto}
-  .cat{font-size:11.5px;font-weight:700;color:var(--muted);padding:10px 12px 4px;letter-spacing:.3px}
+  .cat{font-size:11.5px;font-weight:700;color:var(--muted);padding:8px 12px 5px;letter-spacing:.3px;cursor:pointer;user-select:none;display:flex;align-items:center;gap:5px;border-top:1px solid #eef1ed}
+  .cat:hover{color:var(--ink,#1f2a22);background:#f6f8f5}
+  .cat .tri{display:inline-block;width:12px;color:#2f7d4f;font-size:11px}
+  .cat .cc{margin-left:auto;font-weight:600;font-size:10.5px;color:#8a958c;background:#eef1ed;border-radius:999px;padding:0 7px}
+  .cat.shut{color:#8a958c}
+  .cat-grp{margin-top:6px;padding:9px 12px 6px;font-size:12px;font-weight:800;color:#2f7d4f;background:#f1f7f2;border-top:2px solid #2f7d4f}
+  .cat-grp span{font-weight:500;font-size:10.5px;color:#6b776e}
+  .leg .swc{position:relative;cursor:pointer;display:inline-flex} .leg .swc input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;padding:0;border:0}
+  .leg .swc:hover .sw{outline:2px solid #2f7d4f;outline-offset:1px}
   .fig{display:flex;gap:6px;align-items:baseline;padding:5px 10px 5px 12px;font-size:12.5px;cursor:pointer;border-left:3px solid transparent}
   .fig:hover{background:var(--accent-soft)}
   .fig.on{background:#eef6f0;border-left-color:var(--accent);font-weight:700}
@@ -278,6 +286,10 @@
       <div class="menu" id="saveMenu" style="display:none">
         <div class="mh">형식 (여러 개 고르면 ZIP 하나로)</div>
         <label><input type="checkbox" data-fmt="png" checked><span>PNG 이미지<small>지도 화면 + 제목·방위표·축척</small></span></label>
+        <label><input type="checkbox" data-fmt="pdf"><span>PDF<small>지도 화면 그대로 (제목·방위표·축척 포함)</small></span></label>
+        <label><input type="checkbox" data-fmt="ppt"><span>PPT (파워포인트)<small>와이드 슬라이드 1장 · 제목 + 지도</small></span></label>
+        <label><input type="checkbox" data-fmt="ai"><span>AI (일러스트레이터)<small>도형이 벡터(색 그대로) · 배경은 그림 · 일러에서 바로 열림</small></span></label>
+        <label><input type="checkbox" data-fmt="cad"><span>CAD — DXF · DWG<small>분류마다 레이어 (EPSG:5186, m) · DWG는 캐드에서 「다른 이름으로 저장」</small></span></label>
         <label><input type="checkbox" data-fmt="gis"><span>GIS (GeoJSON)<small>레이어별 GeoJSON · 래스터는 PNG+좌표파일</small></span></label>
         <label><input type="checkbox" data-fmt="shp"><span>SHP<small>shp·shx·dbf·prj·qml (EPSG:5186)</small></span></label>
         <label><input type="checkbox" data-fmt="qgz"><span>QGIS 프로젝트 (qgz)<small>색·범례 포함 · 압축을 풀고 .qgz를 여세요</small></span></label>
@@ -359,6 +371,12 @@ const FIGS_ = [
   ['도1','양주시 공원서비스권역 및 소외지역 분석도'],['도2','양주시 공원서비스 수준(30m 격자 중첩 횟수) 분석도'],
   ['도3','양주시 공원확충 후보부지 분석도'],['도4','양주시 집계구별 공원서비스 소외인구 분포도'],
   ['도5','양주시 공원서비스 소외지역 내 국공유지 현황도'],['도6','양주시 소외지역 내 연속 국공유지(1만㎡ 이상) 현황도'],
+  ['U1','양주시 용도지역'],['U2','양주시 용도지구'],['U3','양주시 용도구역 (개발제한구역·도시자연공원구역)'],['U4','양주시 지구단위계획구역·개발행위허가제한지역'],
+  ['U5','양주시 산림 관련 지역·지구 (산림보호구역·백두대간·임업진흥권역)'],['U6','양주시 농업진흥지역'],['U7','양주시 환경 관련 지역·지구 (상수원·습지·야생생물·가축사육제한 등)'],
+  ['U8','양주시 국가유산·교육환경 보호구역'],['U9','양주시 재해 관련 지역 (급경사재해예방·재해위험지구)'],['U10','양주시 개발·산업 관련 지역·지구 (개별법령)'],
+  ['U11','양주시 도시계획시설 전체'],['U12','양주시 도시계획시설 — 도로'],['U13','양주시 도시계획시설 — 교통시설'],['U14','양주시 도시계획시설 — 공간시설'],
+  ['U15','양주시 도시계획시설 — 유통·공급시설'],['U16','양주시 도시계획시설 — 공공·문화체육시설'],['U17','양주시 도시계획시설 — 방재시설'],
+  ['U18','양주시 도시계획시설 — 보건위생시설'],['U19','양주시 도시계획시설 — 환경기초시설'],['U20','양주시 도시계획시설 — 기타기반시설'],
   ['A1','양주시 공원 서비스율 분석 및 소외지역 도출'],['A2','양주시 공원서비스 소외지역 토지 소유 구분(국공유지·사유지)'],
 ].map(([no,title])=>({no, title, key:figKey(no,title)}));
 const FIGS = FIGS_.map(f=>({...f, title:f.title.replace(/^양주시/, REGION.name)}));
@@ -369,6 +387,9 @@ const CATS = [
   ['인문환경 (토지이용·시설·문화)', n => /^2-(4[1-9]|5\d|6[0-3])$/.test(n)],
   ['공원·녹지 현황', n => /^2-(6[4-9]|7\d)$/.test(n)],
   ['공원서비스·후보부지 분석', n => /^(도|A)/.test(n)],
+  ['토지이음 ① 「국토계획법」에 따른 지역·지구', n => /^U[1-4]$/.test(n)],
+  ['토지이음 ② 다른 법령(개별법령)에 따른 지역·지구', n => /^U([5-9]|10)$/.test(n)],
+  ['토지이음 ③ 도시계획시설', n => /^U(1[1-9]|20)$/.test(n)],
 ];
 
 /* ---------- 색 (보고서 삽도와 같은 값) ---------- */
@@ -408,6 +429,27 @@ const API = {
   '2-64': {kind:'vw', upis:'park',  layers:[[UPIS,'도시계획 공간시설']], src:'브이월드 도시계획(공간시설) 중 공원'},
   '2-66': {kind:'vw', upis:'green', layers:[[UPIS,'도시계획 공간시설']], src:'브이월드 도시계획(공간시설) 중 녹지'},
   '2-67': {kind:'vw', upis:'plaza', layers:[[UPIS,'도시계획 공간시설']], src:'브이월드 도시계획(공간시설) 중 광장·공공공지'},
+  // 토지이음 토지이용계획과 같은 구분 (브이월드 2D 데이터 API 레이어 — 토지이음과 같은 국토부 자료)
+  'U1':  {kind:'vw', byLayer:'zone', layers:[['LT_C_UQ111','도시지역'],['LT_C_UQ112','관리지역'],['LT_C_UQ113','농림지역'],['LT_C_UQ114','자연환경보전지역']], src:'브이월드 용도지역(국토계획법)'},
+  'U2':  {kind:'vw', byLayer:true, layers:[['LT_C_UQ121','경관지구'],['LT_C_UQ123','고도지구'],['LT_C_UQ124','방화지구'],['LT_C_UQ125','방재지구'],['LT_C_UQ126','보호지구'],['LT_C_UQ128','취락지구'],['LT_C_UQ129','개발진흥지구'],['LT_C_UQ130','특정용도제한지구']], src:'브이월드 용도지구(국토계획법)'},
+  'U3':  {kind:'vw', byLayer:true, layers:[['LT_C_UD801','개발제한구역'],['LT_C_UQ162','도시자연공원구역']], src:'브이월드 용도구역(국토계획법)', sub:'시가화조정구역·수산자원보호구역은 브이월드에 없어 빠짐'},
+  'U4':  {kind:'vw', byLayer:true, layers:[['LT_C_UPISUQ161','지구단위계획구역'],['LT_C_UPISUQ171','개발행위허가제한지역']], src:'브이월드 지구단위계획·개발행위허가제한지역'},
+  'U5':  {kind:'vw', byLayer:true, layers:[['LT_C_UF151','산림보호구역'],['LT_C_UF901','백두대간보호지역'],['LT_C_UF602','임업 및 산촌 진흥권역']], src:'브이월드 산림 관련 지역·지구'},
+  'U6':  {kind:'vw', layers:[['LT_C_AGRIXUE101','농업진흥지역']], src:'브이월드 농업진흥지역도'},
+  'U7':  {kind:'vw', byLayer:true, layers:[['LT_C_UM710','상수원보호구역'],['LT_C_UM901','습지보호지역'],['LT_C_UM221','야생생물보호구역'],['LT_C_UM301','대기환경규제지역'],['LT_C_UM000','가축사육제한구역']], src:'브이월드 환경 관련 지역·지구'},
+  'U8':  {kind:'vw', byLayer:true, layers:[['LT_C_UO301','국가유산 보호구역'],['LT_C_UO501','전통사찰보존구역'],['LT_C_UO101','교육환경보호구역']], src:'브이월드 국가유산·교육환경 보호구역'},
+  'U9':  {kind:'vw', byLayer:true, layers:[['LT_C_UP401','급경사재해예방지역'],['LT_C_UP201','재해위험지구']], src:'브이월드 재해 관련 지역'},
+  'U10': {kind:'vw', byLayer:true, layers:[['LT_C_LHZONE','사업지구(LH)'],['LT_C_UD610','국민임대주택단지'],['LT_C_UD620','보금자리주택지구'],['LT_C_UD601','주거환경개선지구'],['LT_C_UB901','시장정비구역'],['LT_C_UH501','유통단지'],['LT_C_UH701','벤처기업육성지역'],['LT_C_UH402','자유무역지역'],['LT_C_UO601','관광지'],['LT_C_UJ401','온천지구']], src:'브이월드 개별법령 지역·지구'},
+  'U11': {kind:'vw', byLayer:true, layers:[['LT_C_UPISUQ151','도로'],['LT_C_UPISUQ152','교통시설'],['LT_C_UPISUQ153','공간시설'],['LT_C_UPISUQ154','유통·공급시설'],['LT_C_UPISUQ155','공공·문화체육시설'],['LT_C_UPISUQ156','방재시설'],['LT_C_UPISUQ157','보건위생시설'],['LT_C_UPISUQ158','환경기초시설'],['LT_C_UPISUQ159','기타기반시설']], src:'브이월드 도시계획시설'},
+  'U12': {kind:'vw', layers:[['LT_C_UPISUQ151','도시계획시설(도로)']], src:'브이월드 도시계획시설(도로)'},
+  'U13': {kind:'vw', layers:[['LT_C_UPISUQ152','도시계획시설(교통시설)']], src:'브이월드 도시계획시설(교통시설)'},
+  'U14': {kind:'vw', layers:[['LT_C_UPISUQ153','도시계획시설(공간시설)']], src:'브이월드 도시계획시설(공간시설)'},
+  'U15': {kind:'vw', layers:[['LT_C_UPISUQ154','도시계획시설(유통·공급시설)']], src:'브이월드 도시계획시설(유통공급시설)'},
+  'U16': {kind:'vw', layers:[['LT_C_UPISUQ155','도시계획시설(공공·문화체육시설)']], src:'브이월드 도시계획시설(공공문화체육시설)'},
+  'U17': {kind:'vw', layers:[['LT_C_UPISUQ156','도시계획시설(방재시설)']], src:'브이월드 도시계획시설(방재시설)'},
+  'U18': {kind:'vw', layers:[['LT_C_UPISUQ157','도시계획시설(보건위생시설)']], src:'브이월드 도시계획시설(보건위생시설)'},
+  'U19': {kind:'vw', layers:[['LT_C_UPISUQ158','도시계획시설(환경기초시설)']], src:'브이월드 도시계획시설(환경기초시설)'},
+  'U20': {kind:'vw', layers:[['LT_C_UPISUQ159','도시계획시설(기타기반시설)']], src:'브이월드 도시계획시설(기타기반시설)'},
   '2-65': {kind:'svc', mode:'cover', src:'공원 경계 → 유치거리 버퍼 계산'},
   '도1':  {kind:'svc', mode:'cover', src:'공원 경계 → 유치거리 버퍼, 서비스권·소외지역 계산'},
   '2-47': {kind:'osm', q:'edu', src:'OpenStreetMap 학교·유치원·대학 (인증키 필요 없음)'},
@@ -1652,17 +1694,23 @@ function renderList(){
   let h = '';
   for(const [cat, test] of CATS){
     const fs = shown.filter(f=>test(f.no)); if(!fs.length) continue;
-    h += `<div class="cat">${esc(cat)}</div>`;
+    const shut = !q && catShut.has(cat);
+    if(cat.startsWith('토지이음') && !h.includes('cat-grp')) h += `<div class="cat-grp">🏛 토지이음 토지이용계획 <span>(지역·지구등 — 토지이음과 같은 구분)</span></div>`;
+    h += `<div class="cat${shut?' shut':''}" data-cat="${esc(cat)}" title="눌러서 접기·펴기"><span class="tri">${shut?'▸':'▾'}</span>${esc(cat.replace(/^토지이음 /,''))}<span class="cc">${fs.length}</span></div>`;
+    if(shut) continue;
     h += fs.map(f=>{ const t = tagCache.get(f.key) || {};
       const st = figStatus(f);
       const tags = `<span class="tag st-${st.s}" title="${esc(st.tip)}">${st.label}</span>`;
-      return `<div class="fig${cur && cur.key===f.key?' on':''}" data-k="${esc(f.key)}"><input type="checkbox" class="pick" title="여러 그림 한 번에 받기에 넣기" ${picked.has(f.key)?'checked':''}><span class="no">${esc(f.no==='00'?'':/^A/.test(f.no)?'분석'+f.no.slice(1):f.no)}</span><span class="t">${esc(f.title.replace(new RegExp('^'+REGION.name+' '),''))}</span>${tags}</div>`; }).join('');
+      return `<div class="fig${cur && cur.key===f.key?' on':''}" data-k="${esc(f.key)}"><input type="checkbox" class="pick" title="여러 그림 한 번에 받기에 넣기" ${picked.has(f.key)?'checked':''}><span class="no">${esc(f.no==='00'?'':/^A/.test(f.no)?'분석'+f.no.slice(1):/^U/.test(f.no)?'이음'+f.no.slice(1):f.no)}</span><span class="t">${esc(f.title.replace(new RegExp('^'+REGION.name+' '),''))}</span>${tags}</div>`; }).join('');
   }
   $('figList').innerHTML = h || '<div class="empty">찾는 그림이 없습니다</div>';
 }
 const picked = new Set(JSON.parse(localStorage.getItem('maps_picked')||'[]'));
+const catShut = new Set(JSON.parse(localStorage.getItem('maps_catShut')||'[]'));
 function pickedChanged(){ localStorage.setItem('maps_picked', JSON.stringify([...picked])); $('pickCount').textContent = picked.size; }
 $('figList').onclick = e => {
+  const ct = e.target.closest('.cat');
+  if(ct){ const k = ct.dataset.cat; catShut.has(k) ? catShut.delete(k) : catShut.add(k); localStorage.setItem('maps_catShut', JSON.stringify([...catShut])); renderList(); return; }
   const d = e.target.closest('.fig'); if(!d) return;
   if(e.target.classList.contains('pick')){ e.target.checked ? picked.add(d.dataset.k) : picked.delete(d.dataset.k); pickedChanged();
     if(picked.size) document.querySelector('#saveMenu [name=scope][value=multi]').checked = true; return; }
@@ -1794,6 +1842,7 @@ async function showFigure(fig, opts={}){
     r.mode = mode;
     if(fig.key==='2-64'){ const p = +localStorage.getItem('maps_pop'); if(p) r.pop = p; }
     r.text = interpret(fig, r);
+    applyColorOv(fig, r);
     curRes = r;
     r.layers.forEach((L,i)=>{ L.ol.setZIndex(L.isBase ? 100-i : 300-i); figLayers.push(L.ol); map.addLayer(L.ol); });
     $('figSrc').textContent = '자료: ' + r.srcLabel;
@@ -1806,6 +1855,26 @@ async function showFigure(fig, opts={}){
     await renderAttach(fig, mode, e.message);
   }finally{ if(seq===showSeq) busy(''); }
 }
+// 범례 색 바꾸기: 색 칸을 눌러 고르면 이 그림·이 분류의 색으로 기억 (받은 파일로 그려도 같은 분류 이름이면 그 색)
+const colorKey = fig => 'maps_color_' + RNS + fig.key;
+const colorOv = fig => { try{ return JSON.parse(localStorage.getItem(colorKey(fig))||'{}'); }catch(_){ return {}; } };
+const hexOf = c => '#' + c.slice(0,3).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const rgbOf = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function legendSyms(L){ const R = L.R; if(!R) return [];
+  if(R.type==='single') return [{label:L.name, symbol:R.symbol}];
+  if(R.type==='cat') return R.cats.map(c=>({label:c.label, symbol:c.symbol})).concat(R.other ? [{label:R.other.label||'기타', symbol:R.other.symbol}] : []);
+  if(R.type==='grad') return R.classes.map(c=>({label:c.label, symbol:c.symbol}));
+  return []; }
+function setSymColor(sym, rgb){ sym.color = [...rgb, sym.color && sym.color[3]!=null ? sym.color[3] : 255]; if(sym.kind==='Fill') sym.outline = [...rgb.map(v=>Math.round(v*.7)), 255]; }
+function applyColorOv(fig, r){ const ov = colorOv(fig); r.layers.forEach(L=> legendSyms(L).forEach(it=>{ const h = ov[L.name+'|'+it.label]; if(h && it.symbol) setSymColor(it.symbol, rgbOf(h)); })); }
+$('side').addEventListener('input', e=>{
+  const el = e.target; if(!el.dataset || el.dataset.col==null || !curRes || !cur) return;
+  const [li, idx] = el.dataset.col.split('|').map(Number), L = curRes.layers[li], it = legendSyms(L)[idx]; if(!it) return;
+  setSymColor(it.symbol, rgbOf(el.value)); const sw = el.nextElementSibling; if(sw) sw.outerHTML = swatch(it.symbol);
+  L.ol.changed();
+  const ov = colorOv(cur); ov[L.name+'|'+it.label] = el.value; localStorage.setItem(colorKey(cur), JSON.stringify(ov));
+});
+$('side').addEventListener('click', e=>{ if(e.target.dataset && e.target.dataset.act==='colReset' && cur){ localStorage.removeItem(colorKey(cur)); showFigure(cur); } });
 function renderSide(fig, r){
   const srcCls = r.mode==='api' ? 'api' : r.mode==='file' ? 'file' : 'report';
   const srcTxt = r.mode==='api' ? 'API' : r.mode==='file' ? '첨부 파일' : '보고서 자료';
@@ -1813,7 +1882,8 @@ function renderSide(fig, r){
   if(!r.layers.length) h += `<div class="ctl hint">그릴 레이어가 없습니다.</div>`;
   h += r.layers.map((L,i)=>`<div class="lyr"><label><input type="checkbox" data-li="${i}" checked> ${esc(L.name)}${L.isBase?' <span class="cnt">(배경)</span>':''}
       ${L.features ? `<span class="cnt">(${L.features.length.toLocaleString()})</span>` : ''}</label>
-      ${L.isBase ? '' : `<ul class="leg">${legendItems(L.R, L.name).map(it=>`<li>${swatch(it.sym)}<span>${esc(it.label)}</span></li>`).join('')}</ul>`}</div>`).join('');
+      ${L.isBase ? '' : `<ul class="leg">${legendItems(L.R, L.name).map((it,j)=> L.features && it.sym.color ? `<li><label class="swc" title="눌러서 색 바꾸기"><input type="color" data-col="${i}|${j}" value="${hexOf(it.sym.color)}">${swatch(it.sym)}</label><span>${esc(it.label)}</span></li>` : `<li>${swatch(it.sym)}<span>${esc(it.label)}</span></li>`).join('')}</ul>`}</div>`).join('');
+  if(r.layers.some(L=>L.features)) h += `<div class="ctl hint">🎨 범례의 색 칸을 누르면 색을 바꿀 수 있습니다 (이 브라우저에 기억${Object.keys(colorOv(fig)).length ? ` · <a href="#" data-act="colReset">원래 색으로</a>` : ''})</div>`;
   if(r.fieldSel){
     if(r.fieldSel.multi) Object.entries(r.fieldSel.multi).forEach(([nm, fsel])=>{
       h += `<div class="ctl">분류 필드 (${esc(nm)}) <select data-field="${esc(nm)}">${fsel.cands.map(c=>`<option ${c.k===fsel.cur?'selected':''}>${esc(c.k)}</option>`).join('')}</select></div>`; });
@@ -1875,6 +1945,8 @@ $('pngBtn').onclick = ()=> savePNG();
 $('saveMenu').addEventListener('click', e=> e.stopPropagation());
 $('fmtAll').onclick = ()=>{ const cs = [...document.querySelectorAll('#saveMenu [data-fmt]')]; const all = cs.every(c=>c.checked); cs.forEach(c=>c.checked = !all); };
 const FMT_NAME = {gis:'_GIS(GeoJSON)', shp:'_SHP', qgz:'_QGIS'};
+// 파일 하나로 나오는 형식: [만드는 함수, 확장자, 레이어가 있어야 하는지]
+const FMT_FILE = {pdf:[t=>pdfBlob(t), '.pdf', false], ppt:[t=>pptBlob(t), '.pptx', false], ai:[t=>aiBlob(t), '.ai', true], cad:[t=>dxfBlob(t), '.dxf', true]};
 async function pngBlob(){
   await new Promise(res=>{ map.once('rendercomplete', res); map.render(); });
   return new Promise(res=> composePNG().toBlob(res, 'image/png'));
@@ -1883,9 +1955,10 @@ async function pngBlob(){
 async function exportInto(dest, fmts){
   const title = safeName($('figTitle').textContent);
   if(fmts.includes('png')) dest.file(title + '.png', await pngBlob());
-  if(!curRes || !curRes.layers.length) return fmts.some(f=>f!=='png') ? `${title}: 레이어가 없어 PNG만 넣음` : null;
+  for(const f of fmts) if(FMT_FILE[f] && !FMT_FILE[f][2]) dest.file(title + FMT_FILE[f][1], await FMT_FILE[f][0](title));
+  if(!curRes || !curRes.layers.some(L=>L.features)) return fmts.some(f=>f!=='png' && !(FMT_FILE[f] && !FMT_FILE[f][2])) ? `${title}: 도형 레이어가 없어 그림 형식만 넣음` : null;
   for(const f of fmts){
-    if(f==='png') continue;
+    if(f==='png' || FMT_FILE[f]){ if(FMT_FILE[f] && FMT_FILE[f][2]){ dest.file(title + FMT_FILE[f][1], await FMT_FILE[f][0](title)); if(f==='cad') dest.file('CAD_읽어보기.txt', CAD_README); } continue; }
     const sub = fmts.length > 1 ? dest.folder(title + FMT_NAME[f]) : dest;
     if(f==='gis') await exportGeoJSON(title, sub);
     if(f==='shp') await exportSHP(title, sub);
@@ -1906,6 +1979,13 @@ $('saveGo').onclick = async ()=>{
     try{
       busy('파일 만드는 중…');
       if(fmts[0]==='png') return download(await pngBlob(), title + '.png');
+      if(FMT_FILE[fmts[0]]){
+        const [fn, ext, needVec] = FMT_FILE[fmts[0]];
+        if(needVec && !(curRes && curRes.layers.some(L=>L.features))) return alert('이 그림에는 도형(벡터) 레이어가 없어 ' + ext.slice(1).toUpperCase() + '로 내보낼 수 없습니다. PDF·PNG를 쓰세요');
+        download(await fn(title), title + ext);
+        if(fmts[0]==='cad') info('DXF로 받았습니다 — 캐드(AutoCAD 등)에서 열고 「다른 이름으로 저장 → DWG」 하면 DWG가 됩니다');
+        return;
+      }
       if(!curRes || !curRes.layers.length) return alert('저장할 그림 레이어가 없습니다');
       const fn = {gis:exportGeoJSON, shp:exportSHP, qgz:exportQGZ}[fmts[0]];
       download(await fn(title), title + FMT_NAME[fmts[0]] + '.zip');
@@ -1961,6 +2041,107 @@ $('saveGo').onclick = async ()=>{
   }catch(err){ console.error(err); alert('저장하지 못했습니다: '+err.message); }
   finally{ busy(''); svcLast = null; if(multi && back && back!==cur) showFigure(back); }
 };
+/* ---- PDF · PPT · AI · DXF ---- */
+function loadLib(url, glob){
+  if(window[glob]) return Promise.resolve(window[glob]);
+  return new Promise((res, rej)=>{ const sc = document.createElement('script'); sc.src = url; sc.onload = ()=> res(window[glob]); sc.onerror = ()=> rej(new Error('내보내기 도구를 불러오지 못했습니다 (인터넷 연결 확인)')); document.head.appendChild(sc); });
+}
+const JSPDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const PPTX_URL = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+async function freshCanvas(){ await new Promise(res=>{ map.once('rendercomplete', res); map.render(); }); return composePNG(); }
+async function pdfBlob(title){
+  const {jsPDF} = await loadLib(JSPDF_URL, 'jspdf'), c = await freshCanvas();
+  const doc = new jsPDF({orientation: c.width > c.height ? 'l' : 'p', unit:'pt', format:[c.width, c.height]});
+  doc.setProperties({title});
+  doc.addImage(c.toDataURL('image/png'), 'PNG', 0, 0, c.width, c.height);
+  return doc.output('blob');
+}
+async function pptBlob(title){
+  const P = await loadLib(PPTX_URL, 'PptxGenJS'), c = await freshCanvas();
+  const pres = new P(); pres.layout = 'LAYOUT_WIDE'; pres.title = title;
+  const s = pres.addSlide(), W = 13.333, H = 7.5, ar = c.width / c.height;
+  let w = W - .6, h = w / ar; if(h > H - 1.1){ h = H - 1.1; w = h * ar; }
+  s.addText(title, {x:.3, y:.15, w:W-.6, h:.5, fontSize:20, bold:true, fontFace:'맑은 고딕', color:'1F2A22'});
+  s.addImage({data:c.toDataURL('image/png'), x:(W-w)/2, y:.8, w, h});
+  return pres.write({outputType:'blob'});
+}
+// AI: 일러스트레이터는 PDF 기반 .ai를 그대로 엶 → 배경(지도·제목)은 그림, 공원·용도지역 같은 도형은 색을 가진 벡터 패스로 넣어 일러에서 색·선을 바로 고칠 수 있게 함
+async function aiBlob(title){
+  const {jsPDF} = await loadLib(JSPDF_URL, 'jspdf');
+  const vec = curRes.layers.filter(L=>L.features && !L.isBase && L.ol.getVisible());
+  vec.forEach(L=>L.ol.setVisible(false));
+  let c; try{ c = await freshCanvas(); } finally { vec.forEach(L=>L.ol.setVisible(true)); map.render(); }
+  const doc = new jsPDF({orientation: c.width > c.height ? 'l' : 'p', unit:'pt', format:[c.width, c.height]});
+  doc.setProperties({title, creator:'양주시 주제도'});
+  doc.addImage(c.toDataURL('image/png'), 'PNG', 0, 0, c.width, c.height);
+  const ext = map.getView().calculateExtent(map.getSize()), tol = map.getView().getResolution() * .5;
+  const px = q => map.getPixelFromCoordinate(q);
+  const ring = r => r.map((q,i)=>({op: i ? 'l' : 'm', c: px(q)})).concat([{op:'h'}]);
+  for(const L of vec) for(const f of L.features){
+    const g0 = f.getGeometry(); if(!g0 || !ol.extent.intersects(g0.getExtent(), ext)) continue;
+    const sym = symbolFor(L.R, f, L.exprField); if(!sym || !sym.color) continue;
+    const g = /Polygon|LineString/.test(g0.getType()) && g0.simplify ? g0.simplify(tol) : g0;
+    const col = sym.color, a = (col[3] ?? 255) / 255, t = g.getType();
+    if(sym.kind==='Fill'){
+      const o = sym.outline, line = o && sym.outline_style!=='no';
+      doc.setFillColor(col[0], col[1], col[2]); if(line){ doc.setDrawColor(o[0], o[1], o[2]); doc.setLineWidth(.5); }
+      doc.setGState(new doc.GState({opacity:a, 'stroke-opacity':1}));
+      const polys = t==='Polygon' ? [g.getCoordinates()] : t==='MultiPolygon' ? g.getCoordinates() : [];
+      polys.forEach(pg=>{ const ops = pg.flatMap(ring); if(ops.length > 3){ doc.path(ops); line ? doc.fillStrokeEvenOdd() : doc.fillEvenOdd(); } });
+    }else if(sym.kind==='Line'){
+      doc.setDrawColor(col[0], col[1], col[2]); doc.setLineWidth(Math.max(.6, (sym.width||.3) * 2.2)); doc.setGState(new doc.GState({'stroke-opacity':a}));
+      const lines = t==='LineString' ? [g.getCoordinates()] : t==='MultiLineString' ? g.getCoordinates() : [];
+      lines.forEach(ln=>{ if(ln.length > 1){ doc.path(ln.map((q,i)=>({op: i ? 'l' : 'm', c: px(q)}))); doc.stroke(); } });
+    }else{
+      doc.setFillColor(col[0], col[1], col[2]); doc.setDrawColor(255,255,255); doc.setLineWidth(.6); doc.setGState(new doc.GState({opacity:a, 'stroke-opacity':1}));
+      const pts = t==='Point' ? [g.getCoordinates()] : t==='MultiPoint' ? g.getCoordinates() : [];
+      pts.forEach(q=>{ const [x,y] = px(q); doc.circle(x, y, (sym.size||3) * 1.2, 'FD'); });
+    }
+  }
+  return doc.output('blob');
+}
+// DXF (R12): 분류마다 레이어를 나누고 레이어 색을 그림 색에 가장 가까운 캐드 색으로. 한글은 \U+ 표기 (AutoCAD·캐드 프로그램이 한글로 보여 줌)
+const CAD_README = 'DXF(R12, 좌표계 EPSG:5186 GRS80 중부원점, 단위 m)\r\n- 분류(용도지역·공원 종류 등)마다 레이어가 나뉘어 있어 레이어 색만 바꾸면 됩니다.\r\n- DWG가 필요하면 AutoCAD 등에서 이 DXF를 열고 「다른 이름으로 저장 → DWG」 하세요 (브라우저에서는 DWG를 직접 만들 수 없습니다).\r\n- 래스터(표고·경사 등) 그림은 CAD에 들어가지 않습니다.\r\n';
+const dxfEsc = t => String(t).replace(/[^\x20-\x7e]/g, ch=>'\\U+' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0'));
+function aciOf(col){
+  const [r,g,b] = col.map(v=>v/255), mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn, sat = mx ? d/mx : 0;
+  if(sat < .12) return mx > .85 ? 7 : mx > .6 ? 9 : 8;
+  let h = mx===r ? ((g-b)/d) % 6 : mx===g ? (b-r)/d + 2 : (r-g)/d + 4; h = (h*60 + 360) % 360;
+  const base = 10 + (Math.round(h/15) % 24) * 10;
+  const v = mx > .85 ? 0 : mx > .65 ? 2 : mx > .45 ? 4 : mx > .3 ? 6 : 8;
+  return base + v + (sat < .45 ? 1 : 0);
+}
+async function dxfBlob(title){
+  const lay = new Map(), E = [], f3 = v => v.toFixed(3);
+  const lname = (i, L, lab) => dxfEsc((String(i+1).padStart(2,'0') + '_' + L.name + (lab && lab!==L.name ? '_' + lab : '')).replace(/[<>\/\\":;?*|=`,]/g,'_').replace(/\s+/g,'_').slice(0, 30));
+  const poly = (ln, pts, closed) => { if(pts.length < 2) return; E.push('0','POLYLINE','8',ln,'66','1','10','0','20','0','30','0','70', closed ? '1' : '0');
+    pts.forEach(q=>{ const [x,y] = to5186(q); E.push('0','VERTEX','8',ln,'10',f3(x),'20',f3(y),'30','0'); }); E.push('0','SEQEND','8',ln); };
+  curRes.layers.forEach((L, i)=>{
+    if(!L.features || L.isBase) return;
+    L.features.forEach(f=>{
+      const g = f.getGeometry(); if(!g) return;
+      const sym = symbolFor(L.R, f, L.exprField); if(!sym || !sym.color) return;
+      const lab = L.R && L.R.field ? String(f.get(L.R.field) ?? '') : '';
+      const ln = lname(i, L, lab); if(!lay.has(ln)) lay.set(ln, {aci: aciOf(sym.color), rgb: sym.color.slice(0,3), name: L.name + (lab ? ' · ' + lab : '')});
+      const t = g.getType(), cs = g.getCoordinates();
+      if(t==='Polygon') cs.forEach(r=>poly(ln, r.slice(0,-1), true));
+      else if(t==='MultiPolygon') cs.forEach(pg=>pg.forEach(r=>poly(ln, r.slice(0,-1), true)));
+      else if(t==='LineString') poly(ln, cs, false);
+      else if(t==='MultiLineString') cs.forEach(l=>poly(ln, l, false));
+      else (t==='Point' ? [cs] : t==='MultiPoint' ? cs : []).forEach(q=>{ const [x,y] = to5186(q); E.push('0','POINT','8',ln,'10',f3(x),'20',f3(y),'30','0','0','CIRCLE','8',ln,'10',f3(x),'20',f3(y),'30','0','40','3'); });
+      const tx = L.labelField && f.get(L.labelField);
+      if(tx){ const ip = t==='Polygon' ? g.getInteriorPoint().getCoordinates() : t==='Point' ? cs : null;
+        if(ip){ const [x,y] = to5186(ip); E.push('0','TEXT','8',ln,'10',f3(x),'20',f3(y),'30','0','40','8','1',dxfEsc(tx)); } }
+    });
+  });
+  const H = ['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$DWGCODEPAGE','3','ANSI_949','0','ENDSEC',
+    '0','SECTION','2','TABLES','0','TABLE','2','LTYPE','70','1','0','LTYPE','2','CONTINUOUS','70','0','3','Solid line','72','65','73','0','40','0.0','0','ENDTAB',
+    '0','TABLE','2','LAYER','70', String(lay.size + 1), '0','LAYER','2','0','70','0','62','7','6','CONTINUOUS'];
+  lay.forEach((v, k)=> H.push('0','LAYER','2',k,'70','0','62',String(v.aci),'6','CONTINUOUS'));
+  H.push('0','ENDTAB','0','ENDSEC','0','SECTION','2','ENTITIES');
+  const txt = H.concat(E, ['0','ENDSEC','0','EOF']).join('\r\n') + '\r\n';
+  return new Blob([txt], {type:'application/dxf'});
+}
 function composePNG(){
   const size = map.getSize(), c = document.createElement('canvas');
   c.width = size[0]; c.height = size[1];
