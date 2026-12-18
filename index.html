@@ -243,6 +243,7 @@
   .gosi-tbl .src{color:var(--muted);font-size:11px}
   .gosi-tbl .empty{padding:14px;color:var(--muted);font-size:12.5px}
   .park-empty{flex:1;display:flex;align-items:center;justify-content:center}
+  .new-gosi{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#fff0f0;color:#c92a2a;border:1px solid #ffc9c9;font-size:11px;font-weight:700}
 </style>
 </head>
 <body>
@@ -1666,7 +1667,7 @@ function interiorLonLat(feats){
 async function showPark(r){
   const s = cur(), seq = ++park.seq;
   Object.assign(park, { name: rowName(s,r), loc: s.hdr.loc>=0 ? String(s.rows[r][s.hdr.loc]??'') : '', gosi: sortGosi(extractGosi(s.rows[r])),
-                        pnu:null, addr:'', view:'', msg:'', lonlat:null, row:r, hist:'', histN:0 });
+                        pnu:null, addr:'', view:'', msg:'', lonlat:null, row:r, hist:'', histN:0, histCached:null, newKeys:null });
   setMode('park'); renderGosiTable(); extractAll();
   if(vkey && autoUpis()) prepUpisWin();   // await 전에 열어야 팝업 차단에 안 걸림
   if(!vkey){ park.msg = '브이월드 키를 지도 칸에 넣으면 이 공원의 토지이음 「도시계획 열람」이 자동으로 뜹니다'; renderParkBar(); blankPark(); return; }
@@ -1679,6 +1680,7 @@ async function showPark(r){
     if(!hit && !boundariesForRow(r).length && !selVw.length) fitYJ();
     if(!hit){ park.msg = '필지번호를 찾지 못했습니다 (위치 표기 확인)'; renderParkBar(); blankPark(); upisWinMsg(park.msg); return; }
     park.pnu = hit.pnu; park.addr = hit.addr; park.msg = ''; park.lonlat = hit.lonlat;
+    showCachedHist(hit.pnu, seq);
     if(!boundariesForRow(r).length){ selectVwAt(hit.lonlat, true); if(!selVw.length && inYJ(hit.lonlat)) map.getView().animate({center:ol.proj.fromLonLat(hit.lonlat), zoom:Math.max(map.getView().getZoom(), 16), duration:450}); }
     if(autoUpis()) openUpis(); else { renderParkBar(); blankPark(); }
     renderGosiTable();
@@ -1711,14 +1713,14 @@ function openUpis(fromClick){
   if(!park.pnu) return;
   park.view = 'upis';
   if(park.hist!=='ok'){
-    park.hist = 'wait'; clearInterval(histTimer);
+    park.hist = park.hist==='cached' ? 'cached' : 'wait'; clearInterval(histTimer);
     const seq0 = park.seq, t0 = Date.now();
     // 옆 창(토지이음)의 확장 스크립트에 고시이력을 달라고 1.5초마다 물어봄 (답이 오면 멈춤)
     histTimer = setInterval(()=>{
-      if(seq0!==park.seq || park.hist!=='wait'){ clearInterval(histTimer); return; }
-      if(Date.now()-t0 > 60000){ clearInterval(histTimer); park.hist = 'none'; renderGosiTable(); return; }
+      if(seq0!==park.seq || !(park.hist==='wait' || park.hist==='cached')){ clearInterval(histTimer); return; }
+      if(Date.now()-t0 > 60000){ clearInterval(histTimer); if(park.hist==='wait') park.hist = 'none'; renderGosiTable(); return; }
       if(upisWin && !upisWin.closed) EUM_ORIGINS.forEach(o=>{ try{ upisWin.postMessage({type:'yangju-eum-req', pnu:park.pnu}, o); }catch(e){} });
-    }, 1500);
+    }, 700);
   }
   if(upisWin && !upisWin.closed){ upisWin.location.href = upisUrl(); if(fromClick) upisWin.focus(); }
   else upisWin = window.open(upisUrl(), 'eumUpis', upisFeatures());
@@ -1786,20 +1788,24 @@ function pickGosiPdf(files, no){
   const pdfs = files.filter(f=>/\.pdf$/i.test(f.name)), num = new RegExp(no.replace('-','\\s*[-–]\\s*')+'(?!\\d)');
   return pdfs.find(f=>/고시문/.test(f.name)) || pdfs.find(f=>num.test(f.name)) || pdfs[0] || null;
 }
-async function fetchGosiFile(seq, f){
-  const res = f.big ? await fetch(f.big)
-    : await fetch(`${EUM}/FileDownload.do`, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`file=${eucEncode(f.path)}&gosi=Y&seq=${seq}`});
+const AUTO_MAX_MB = 40;   // 조서를 자동으로 읽을 때 이보다 큰 PDF는 받지 않음 (스캔본 수백 MB가 있어 다른 고시까지 막힘)
+async function fetchGosiFile(seq, f, maxBytes){
+  const ac = new AbortController();
+  const res = f.big ? await fetch(f.big, {signal:ac.signal})
+    : await fetch(`${EUM}/FileDownload.do`, {method:'POST', signal:ac.signal, headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:`file=${eucEncode(f.path)}&gosi=Y&seq=${seq}`});
   if(!res.ok) throw new Error('첨부파일을 받지 못했습니다');
+  const len = +res.headers.get('content-length') || 0;
+  if(maxBytes && len > maxBytes){ ac.abort(); const e = new Error(`용량이 커서(${Math.round(len/1048576)}MB) 자동으로 읽지 않음 — 고시번호를 누르면 열림`); e.tooBig = true; throw e; }
   return res.arrayBuffer();
 }
-function getGosiPdf(g){
+function getGosiPdf(g, auto){
   const k = gk(g);
   if(!pdfCache.has(k)) pdfCache.set(k, (async ()=>{
     const {seq, files} = await gosiDet(g);
     const det = `${EUM}/gs/gv/gvGosiDet.jsp?seq=${seq}`;
     const file = pickGosiPdf(files, g.no);
     if(!file) return {url:null, buf:null, files, seq, det};   // PDF 없음 → 첨부(도면 그림 등)를 보여 줌
-    const buf = await fetchGosiFile(seq, file);
+    const buf = await fetchGosiFile(seq, file, auto ? AUTO_MAX_MB*1048576 : 0);
     if(String.fromCharCode(...new Uint8Array(buf.slice(0,5)))!=='%PDF-') throw new Error('PDF를 받지 못했습니다');
     return {url: URL.createObjectURL(new Blob([buf], {type:'application/pdf'})), buf, files, seq, det, file};
   })().catch(e=>{ pdfCache.delete(k); throw e; }));
@@ -1835,8 +1841,15 @@ function fetchAttachment(seq, f){
 const PDFV_CSS = `.pdfv{flex:1;min-width:0;overflow:auto;background:#525659;padding:12px 0}
  .pdfv canvas{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
  .pdfv .pmsg{color:#e8eae6;text-align:center;padding:30px;font:13px 'Malgun Gothic',sans-serif}
+ .pg{position:relative;margin:0 auto 12px;box-shadow:0 1px 4px rgba(0,0,0,.45);background:#fff}
+ .pg canvas{margin:0!important;box-shadow:none!important;width:100%!important;height:auto!important}
+ .textLayer{position:absolute;left:0;top:0;overflow:hidden;line-height:1;transform-origin:0 0;z-index:2;text-align:initial}
+ .textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
+ .textLayer ::selection{background:rgba(30,110,255,.3)}
+ .ocrp{width:340px;flex:none;overflow:auto;background:#fbfcfa;border-left:1px solid #dfe5dd;font:12.5px/1.65 'Malgun Gothic',sans-serif;padding:8px 12px;user-select:text;white-space:pre-wrap}
+ .ocrp h4{margin:10px 0 4px;font-size:12px;color:#2f7d4f}
  .zbar{display:inline-flex;gap:4px;align-items:center;white-space:nowrap;flex:none} .zbar button{font:12px 'Malgun Gothic',sans-serif;padding:2px 8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff;border-radius:4px;cursor:pointer}`;
-async function renderPdfView(doc, box, buf, zbar){
+async function renderPdfView(doc, box, buf, zbar, goPage){
   const token = (box._tok = (box._tok||0) + 1);
   box.innerHTML = '<div class="pmsg">고시문을 그리는 중…</div>';
   const lib = await loadPdfjs();
@@ -1850,7 +1863,8 @@ async function renderPdfView(doc, box, buf, zbar){
   const win = doc.defaultView, dpr = Math.min(2, win.devicePixelRatio || 1);
   const fitW = ()=> Math.max(300, box.clientWidth - 28);
   const canv = [];
-  const apply = ()=> canv.forEach(c=>{ c.style.width = Math.round(fitW()*zoom) + 'px'; c.style.height = 'auto'; });
+  // 쪽마다 그림(canvas) 위에 투명한 글자 층을 얹어 끌어서 고르기·복사가 되게 함
+  const apply = ()=> canv.forEach(c=>{ const w = Math.round(fitW()*zoom); c.style.width = w + 'px'; if(c._tl){ c._tl.style.transform = `scale(${w / c._vw})`; } });
   if(zbar){
     zbar.innerHTML = `<span>${pdf.numPages}쪽</span><button data-z="-">−</button><button data-z="0">맞춤</button><button data-z="+">+</button>`;
     zbar.onclick = e=>{ const z = e.target.dataset && e.target.dataset.z; if(!z) return; zoom = z==='0' ? 1 : Math.min(4, Math.max(.4, zoom * (z==='+' ? 1.25 : .8))); apply(); };
@@ -1862,9 +1876,15 @@ async function renderPdfView(doc, box, buf, zbar){
     const v1 = page.getViewport({scale:1});
     const scale = Math.min(3, fitW() * 1.5 * dpr / v1.width);   // 확대해도 글자가 깨지지 않게 넉넉히
     const vp = page.getViewport({scale});
-    const c = doc.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); c.title = i + '쪽';
-    canv.push(c); apply(); box.appendChild(c);
+    const wrap = doc.createElement('div'); wrap.className = 'pg'; wrap.title = i + '쪽'; wrap.dataset.p = i;
+    const c = doc.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const tvp = page.getViewport({scale:1});
+    const tl = doc.createElement('div'); tl.className = 'textLayer'; tl.style.width = tvp.width + 'px'; tl.style.height = tvp.height + 'px'; tl.style.setProperty('--scale-factor', 1);
+    wrap._tl = tl; wrap._vw = tvp.width;
+    wrap.appendChild(c); wrap.appendChild(tl); canv.push(wrap); apply(); box.appendChild(wrap);
     await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+    try{ await lib.renderTextLayer({textContentSource: page.streamTextContent(), container: tl, viewport: tvp, textDivs: []}).promise; }catch(e){}
+    if(goPage && i===goPage) wrap.scrollIntoView({block:'start'});
   }
 }
 const VIEW_CSS = `body{margin:0;font:13px 'Malgun Gothic',sans-serif;color:#1f2a22;display:flex;flex-direction:column;height:100vh}
@@ -1961,12 +1981,24 @@ async function gosiRender(w, g, withHead){
   const onKey = d => d.addEventListener('keydown', e=>{ if(e.key==='Escape' && isSub()) subWinClose(); });
   onKey(gosiWinWrite(w, k+' 고시문', head || '<span>고시문을 불러오는 중…</span>', '<div class="msg">고시문을 불러오는 중… (큰 PDF는 몇 초 걸립니다)</div>'));
   try{
-    const x = await getGosiPdf(g);
+    let x; try{ x = await getGosiPdf(g); }catch(e){ if(!e.tooBig) throw e; x = await getGosiPdf(g); }   // 자동 읽기에서 크다고 멈춘 것은 눌렀을 때 끝까지 받음
     if(w.closed || (isSub() && park.view !== k)) return;   // 닫았거나 그 사이 다른 고시를 누름
     if(!x.url){ const d = gosiWinWrite(w, k+' 첨부', head || '<span>고시문 PDF가 없어 첨부 도면을 보여 줍니다</span>', '<div class="att-list"></div><div class="att-img"></div>'); onKey(d); showAttachments(g, x, d); return; }
     const d = gosiWinWrite(w, k+' 고시문', (head ? head + ' ' : '') + `<span class="zbar"></span>${head?'':'<span class="sp"></span>'} <a href="${x.url}" download="${esc(x.file ? x.file.name : k+'.pdf')}">내려받기</a> <a href="${x.url}" target="_blank" title="브라우저의 PDF 보기로 새 탭에 열기 (글자 복사·검색)">PDF 보기로 열기</a> <a href="${esc(x.det)}" target="_blank">토지이음 원문 ↗</a>`, '<div class="pdfv"></div>');
     onKey(d);
-    renderPdfView(d, d.querySelector('.pdfv'), x.buf, d.querySelector('.zbar'))
+    const ex = park.ext.get(k), goPage = ex && (ex.row ? ex.row.page : ex.page);
+    cachedLines(k).then(L=>{
+      if(!L || !L.ocr || !d.defaultView) return;
+      const a = d.createElement('a'); a.href = '#'; a.textContent = '🔤 인식한 글자 보기'; a.title = '스캔본이라 PDF에 글자가 없어, 글자 인식(OCR)으로 읽은 글을 옆에 보여 줍니다 (끌어서 복사 가능)';
+      a.onclick = ev=>{ ev.preventDefault(); let pnl = d.querySelector('.ocrp');
+        if(pnl){ pnl.remove(); return; }
+        pnl = d.createElement('div'); pnl.className = 'ocrp';
+        const by = new Map(); L.forEach(l=>{ by.set(l.page, (by.get(l.page)||'') + l.text + '\n'); });
+        pnl.innerHTML = `<div style="color:#6b776e">글자 인식(OCR) 결과 · ${L.ocr}${L.pages > L.ocr ? '/'+L.pages : ''}쪽 · 틀린 글자가 있을 수 있음</div>` + [...by].map(([p,t])=>`<h4>${p}쪽</h4>${esc(t)}`).join('');
+        d.querySelector('.main').appendChild(pnl); };
+      d.querySelector('.top').appendChild(a);
+    });
+    renderPdfView(d, d.querySelector('.pdfv'), x.buf, d.querySelector('.zbar'), goPage)
       .catch(()=>{ d.querySelector('.pdfv').outerHTML = `<iframe class="pdf" src="${x.url}"></iframe>`; });
   }catch(e){
     if(!w.closed) onKey(gosiWinWrite(w, k, head || '<span>오류</span>', `<div class="msg">${esc(e.message)}</div>`));
@@ -1998,6 +2030,7 @@ function renderGosiTable(){
   const box = $('gosiTbl');
   if(!park.name){ box.innerHTML = ''; return; }
   const histMsg = park.hist==='wait' ? '토지이음 옆 창에서 이 필지의 고시이력을 받는 중…'
+    : park.hist==='cached' ? `저장해 둔 고시이력(${park.histCached ? new Date(park.histCached.t).toLocaleDateString() : ''})을 먼저 보여 줍니다 — 토지이음에서 최신 이력을 확인하는 중…`
     : park.hist==='none' ? '⚠ 토지이음 옆 창에서 고시이력을 받지 못했습니다. 확장 스크립트가 1.2.0 이상인지 확인해 주세요 (Tampermonkey → 대시보드). 옆 창이 없거나 팝업 차단됐다면 「🗺 도시계획 열람 ↗」을 누르세요.'
     : park.hist==='ok' ? (park.histN ? '' : '토지이음에도 이 필지의 공원·녹지·지구단위계획 고시이력이 없습니다.') : '';
   if(!park.gosi.length){
@@ -2011,17 +2044,18 @@ function renderGosiTable(){
   park.gosi.forEach(g=>{
     const k = gk(g), x = park.ext.get(k) || {state:'wait'};
     const r = x.row;
-    const note = x.state==='wait' ? '<span class="muted">조서 읽는 중…</span>'
-      : x.state==='ok' ? `<span class="src" title="${esc(r.raw)}">조서 ${r.page}쪽 · ${esc(r.kind)}</span>`
+    const note = x.state==='wait' ? `<span class="muted">${esc(x.note || '조서 읽는 중…')}</span>`
+      : x.state==='ok' ? `<span class="src" title="${esc(r.raw)}">조서 ${r.page}쪽 · ${esc(r.kind)}${esc(x.via||'')}</span>`
       : `<span class="muted">${esc(x.note||'')}</span>`;
     h += `<tr class="${park.view===k?'on':''}"><td class="num">${++no}</td><td><a class="gno" data-k="${esc(k)}" title="고시문 PDF 보기${g.title?'\n'+esc(g.title):''}">${esc(normOrg(g.org))} ${esc(g.no)}</a>` +
-         `${g.date?` <span class="muted">${esc(g.date)}</span>`:''}</td>` +
+         `${g.date?` <span class="muted">${esc(g.date)}</span>`:''}${g.isNew?' <span class="new-gosi" title="지난번에 저장한 고시이력에는 없던 고시 — 토지이음에 새로 올라옴">🆕 새 고시</span>':''}</td>` +
          `<td>${r?esc(r.name):''}</td><td class="num">${r?esc(r.a):''}</td>` +
          `<td class="num">${r?esc(r.c):''}${r && r.b && !/^[-－]$/.test(r.b) ? ` <span class="muted">(${esc(r.b)})</span>` : ''}</td>` +
          `<td>${note}<span class="src"> · ${esc(g.src||'')}</span></td></tr>`;
   });
   const histBtn = park.pnu ? ` <button class="chip" data-hist-retry title="토지이음 옆 창을 다시 열어 이 필지의 고시이력 전체를 다시 받습니다">↻ 고시이력 다시 받기</button>` : '';
-  const histOk = park.hist==='ok' && park.histN ? `<div class="empty" style="padding:6px 10px">토지이음 고시이력 ${park.histN}건을 받아 합쳤습니다.${histBtn}</div>` : '';
+  const nNew = park.newKeys ? park.newKeys.size : 0;
+  const histOk = park.hist==='ok' && park.histN ? `<div class="empty" style="padding:6px 10px">토지이음 최신 고시이력 ${park.histN}건을 받아 합쳤습니다${nNew ? ` · 지난번보다 <b>새 고시 ${nNew}건</b>` : ''}.${histBtn}</div>` : '';
   const histNote = !park.hist && park.pnu ? `<div class="empty" style="padding:6px 10px">지금 표는 비교표에 적힌 (최근) 고시만입니다. 고시이력 전체는 토지이음 옆 창에서 받습니다.${histBtn}</div>` : '';
   box.innerHTML = h + '</tbody></table>' + (histMsg ? `<div class="empty" style="padding:6px 10px">${esc(histMsg)}${park.hist==='none' ? histBtn : ''}</div>` : '') + histOk + histNote +
     '<div class="gosi-hint">고시번호를 누르면 고시문이 서브 창으로 열립니다 (끌어서 옮기기 · 오른쪽 아래 모서리로 크기 조절 · Esc로 닫기)</div>';
@@ -2041,20 +2075,63 @@ function loadPdfjs(){
 // PDF → 조서 줄. 표 칸이 두 줄로 접히면 위치로는 한 행이 흩어지므로, PDF에 적힌 순서대로 이어 붙인 뒤
 // 「기정·변경·신설·폐지」(조서의 구분 칸)에서 끊어 한 행씩 만든다
 const pdfLinesCache = new Map();
-async function pdfLines(k, buf){
-  if(pdfLinesCache.has(k)) return pdfLinesCache.get(k);
+const PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const splitRows = (t, p, out) => t.split(/(?=(?:^|\s)(?:기정|변경|신설|폐지)\s)/).forEach(seg=>{ seg = seg.trim(); if(seg) out.push({page:p, text:seg.slice(0,400)}); });
+// 읽은 조서 글자는 이 브라우저에 저장 → 다음부터는 PDF를 다시 받지 않음
+const linesKey = k => 'gl2:' + k;
+async function cachedLines(k){ if(pdfLinesCache.has(k)) return pdfLinesCache.get(k); const d = await idbGet(linesKey(k)); if(d && Array.isArray(d.lines)){ const o = d.lines; o.chars = d.chars; o.hangul = d.hangul; o.ocr = d.ocr; pdfLinesCache.set(k, o); return o; } return null; }
+function storeLines(k, out){ idbPut(linesKey(k), {lines:[...out], chars:out.chars, hangul:out.hangul, ocr:out.ocr||0, t:Date.now()}); }
+// 글자 인식(OCR): 스캔본·글자가 깨진 PDF를 그림으로 그려 한글을 읽음 (tesseract.js, 처음 한 번 한글 자료 약 10MB를 받음)
+let ocrReady = null, ocrQueue = Promise.resolve();
+function loadOcr(){
+  if(!ocrReady) ocrReady = new Promise((res, rej)=>{
+    const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    sc.onload = async ()=>{ try{ res(await Tesseract.createWorker('kor')); }catch(e){ ocrReady = null; rej(e); } };
+    sc.onerror = ()=>{ ocrReady = null; rej(new Error('글자 인식 도구를 불러오지 못했습니다')); };
+    document.head.appendChild(sc);
+  });
+  return ocrReady;
+}
+const OCR_MAX_PAGES = 30;
+function ocrLines(k, doc, onProgress){
+  const job = ocrQueue.then(async ()=>{
+    const worker = await loadOcr(), out = [], n = Math.min(doc.numPages, OCR_MAX_PAGES);
+    let chars = 0, hangul = 0;
+    for(let p=1; p<=n; p++){
+      onProgress && onProgress(p, n);
+      const page = await doc.getPage(p), vp = page.getViewport({scale: 2});
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+      await page.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise;
+      const {data} = await worker.recognize(cv);
+      const t = String(data.text||'').replace(/\s+/g,' ').trim(); cv.width = cv.height = 0;
+      chars += t.replace(/\s/g,'').length; hangul += (t.match(/[가-힣]/g)||[]).length;
+      splitRows(t, p, out);
+    }
+    out.chars = chars; out.hangul = hangul; out.ocr = n; out.pages = doc.numPages;
+    return out;
+  });
+  ocrQueue = job.catch(()=>{});
+  return job;
+}
+async function pdfLines(k, buf, onProgress){
+  const c = await cachedLines(k); if(c) return c;
   const lib = await loadPdfjs();
-  const doc = await lib.getDocument({data: new Uint8Array(buf.slice(0))}).promise;
+  // cMap: 한글 CID 글꼴을 제대로 풀어야 글자가 안 깨짐
+  const doc = await lib.getDocument({data: new Uint8Array(buf.slice(0)), cMapUrl: PDFJS_BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS_BASE + 'standard_fonts/'}).promise;
   const out = []; let chars = 0, hangul = 0;
   for(let p=1; p<=doc.numPages; p++){
     const tc = await (await doc.getPage(p)).getTextContent();
     const t = tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
     chars += t.replace(/\s/g,'').length; hangul += (t.match(/[가-힣]/g)||[]).length;
-    t.split(/(?=(?:^|\s)(?:기정|변경|신설|폐지)\s)/).forEach(seg=>{ seg = seg.trim(); if(seg) out.push({page:p, text:seg.slice(0,400)}); });
+    splitRows(t, p, out);
   }
   out.chars = chars; out.hangul = hangul;
-  pdfLinesCache.set(k, out);
-  return out;
+  let res = out;
+  if(chars < 200 || hangul < chars*0.2){   // 스캔본이거나 글자가 깨짐 → 글자 인식
+    try{ const o = await ocrLines(k, doc, onProgress); if(o.hangul > 50) res = o; }catch(e){ console.warn('OCR', e); }
+  }
+  pdfLinesCache.set(k, res); storeLines(k, res);
+  return res;
 }
 // 비교표의 공원 → 조서에서 찾을 단서 (지번, 종류+번호)
 const PARK_KIND = /(소공원|어린이공원|근린공원|체육공원|문화공원|역사공원|수변공원|묘지공원|도시농업공원|방재공원|완충녹지|경관녹지|연결녹지|공공공지|광장)/;
@@ -2091,39 +2168,77 @@ function findParkRow(lines){
   });
   return best;
 }
+function linesResult(lines){
+  if((lines.chars||0) < 200) return {state:'none', note:'스캔본이라 글자를 읽지 못함 — 고시번호를 눌러 PDF에서 확인'};
+  if(lines.hangul < lines.chars*0.2) return {state:'none', note:'PDF 글자를 읽지 못함 — 고시번호를 눌러 PDF에서 확인'};
+  const row = findParkRow(lines);
+  const via = lines.ocr ? ` (글자 인식 ${lines.ocr}${lines.pages > lines.ocr ? '/'+lines.pages : ''}쪽)` : '';
+  if(row) return {state:'ok', row, via};
+  if(lines.ocr){   // 스캔본: 표 글자는 흐트러져도 공원 지명·번호가 있는 쪽은 찾을 수 있음
+    const c = parkCues(), place = (String(park.name||'').match(/\(([^)]+)\)/)||[])[1], num = c.num;
+    const flat = p => lines.filter(l=>l.page===p).map(l=>l.text).join(' ').replace(/\s+/g,'');
+    const pages = [...new Set(lines.map(l=>l.page))];
+    let hitP = 0, best = 0;
+    pages.forEach(p=>{ const t = flat(p); let sc = 0;
+      if(c.jibun && t.includes(c.jibun)) sc += 3;
+      if(place && t.includes('('+place+')'+(num||''))) sc += 2; else if(place && t.includes(place)) sc += 1;
+      if(/(공원|녹지)(결정|조성)?(\(변경\))?조서|공원결정/.test(t)) sc += 2;
+      if(c.kind && t.includes(c.kind)) sc += 1;
+      if(sc > best){ best = sc; hitP = p; } });
+    if(best < 3) hitP = 0;
+    if(hitP) return {state:'none', page:hitP, note:`스캔본(글자 인식): 조서 ${hitP}쪽에 이 공원이 있음 — 고시번호를 누르면 그 쪽이 열림 · 「인식한 글자 보기」로 글 확인`};
+  }
+  return {state:'none', note:'조서에서 이 공원 줄을 찾지 못함' + via + ' — PDF에서 확인'};
+}
+async function extractOne(g, seq0){
+  const k = gk(g);
+  const set = x => { if(seq0 !== park.seq) return; park.ext.set(k, Object.assign(x, {name:park.name})); renderGosiTable(); };
+  try{
+    const c = await cachedLines(k);
+    if(c) return set(linesResult(c));
+    const {buf} = await getGosiPdf(g, true);
+    if(!buf) return set({state:'none', note:'고시문 PDF 없음 (첨부가 도면 그림·HWP뿐) — 고시번호를 누르면 첨부 도면이 열림'});
+    const lines = await pdfLines(k, buf, (p, n)=> set({state:'wait', note:`스캔본이라 글자 인식 중… ${p}/${n}쪽`}));
+    set(linesResult(lines));
+  }catch(e){ if(e.tooBig) pdfCache.delete(k); set({state:'none', note: e.message}); }
+}
 async function extractAll(){
   const seq0 = park.seq;
-  for(const g of park.gosi){
-    const k = gk(g);
-    if(park.ext.has(k) && park.ext.get(k).state!=='wait' && park.ext.get(k).name===park.name) continue;
-    park.ext.set(k, {state:'wait', name:park.name}); if(seq0===park.seq) renderGosiTable();
-    let x;
-    try{
-      const {buf} = await getGosiPdf(g);
-      if(!buf) x = {state:'none', note:'고시문 PDF 없음 (첨부가 도면 그림·HWP뿐) — 고시번호를 누르면 첨부 도면이 열림'};
-      else {
-        const lines = await pdfLines(k, buf);
-        if((lines.chars||0) < 200) x = {state:'none', note:'스캔본이라 글자를 읽을 수 없음 — PDF에서 확인'};
-        else if(lines.hangul < lines.chars*0.2) x = {state:'none', note:'PDF 글자 인코딩이 깨져 읽을 수 없음 — PDF에서 확인'};
-        else { const row = findParkRow(lines); x = row ? {state:'ok', row} : {state:'none', note:'조서에서 이 공원 줄을 찾지 못함 — PDF에서 확인'}; }
-      }
-    }catch(e){ x = {state:'none', note: e.message}; }
-    if(seq0 !== park.seq) return;
-    park.ext.set(k, Object.assign(x, {name:park.name})); renderGosiTable();
-  }
+  const todo = park.gosi.filter(g=>{ const x = park.ext.get(gk(g)); return !(x && x.state!=='wait' && x.name===park.name); });
+  todo.forEach(g=> park.ext.set(gk(g), {state:'wait', name:park.name}));
+  if(todo.length) renderGosiTable();
+  // 3개씩 나란히 받음 — 큰 파일 하나가 나머지를 막지 않게
+  let i = 0;
+  const lane = async ()=>{ while(i < todo.length && seq0===park.seq){ const g = todo[i++]; await extractOne(g, seq0); } };
+  await Promise.all([lane(), lane(), lane()]);
 }
 // 옆 창(토지이음 도시계획 열람)의 확장 스크립트가 보내 주는 고시이력 받기
 const EUM_ORIGINS = ['https://www.eum.go.kr', 'https://eum.go.kr'];
 window.addEventListener('message', e=>{
   if(!EUM_ORIGINS.includes(e.origin)) return;
   const d = e.data; if(!d || d.type!=='yangju-eum-ntfc' || !park.pnu || d.pnu!==park.pnu || !Array.isArray(d.items)) return;
-  const use = d.items.filter(it=>/공원|녹지|광장|공공공지|지구단위계획/.test(it.ucode_nm||''));
-  park.hist = 'ok'; clearInterval(histTimer);
+  applyHist(d.items, false);
+});
+// 고시이력은 필지마다 이 브라우저에 저장 → 다음에 그 공원을 고르면 바로 보여 주고, 토지이음에서 새로 받은 것과 견줘 새 고시를 🆕로 표시
+const histKey = pnu => 'hist:' + pnu;
+async function showCachedHist(pnu, seq0){
+  const c = await idbGet(histKey(pnu));
+  if(!c || seq0 !== park.seq || park.hist==='ok') return;
+  park.histCached = c; applyHist(c.items, true);
+}
+function applyHist(items, fromCache){
+  const use = items.filter(it=>/공원|녹지|광장|공공공지|지구단위계획/.test(it.ucode_nm||''));
+  if(!fromCache){
+    park.hist = 'ok'; clearInterval(histTimer);
+    const old = park.histCached ? new Set(park.histCached.items.flatMap(it=>(it.list||[]).map(n=>n.organ_nm+'|'+n.notice_no))) : null;
+    park.newKeys = old ? new Set(use.flatMap(it=>(it.list||[]).map(n=>n.organ_nm+'|'+n.notice_no)).filter(x=>!old.has(x))) : new Set();
+    idbPut(histKey(park.pnu), {items, t:Date.now()}); park.histCached = {items, t:Date.now()};
+  } else park.hist = park.hist || 'cached';
   park.histN = use.reduce((n,it)=>n+(it.list||[]).length, 0);
   const have = new Set(park.gosi.map(gk)); let added = 0;
   use.forEach(it=> (it.list||[]).forEach(n=>{
     if(!n || !/^\d{4}-\d+$/.test(n.notice_no||'')) return;
-    const g = {org:n.organ_nm, no:n.notice_no, org_cd:n.org_cd, date:n.notice_date, title:n.title, src:'토지이음 고시이력 · '+(it.ucode_nm||'')};
+    const g = {org:n.organ_nm, no:n.notice_no, org_cd:n.org_cd, date:n.notice_date, title:n.title, src:'토지이음 고시이력 · '+(it.ucode_nm||''), isNew: !!(park.newKeys && park.newKeys.has(n.organ_nm+'|'+n.notice_no))};
     const k = gk(g);
     if(have.has(k)){ const o = park.gosi.find(x=>gk(x)===k); if(o && !o.org_cd){ o.org_cd = g.org_cd; o.date = g.date; o.title = g.title; o.src += ' · 토지이음'; } return; }
     have.add(k); park.gosi.push(g); added++;
@@ -2131,7 +2246,7 @@ window.addEventListener('message', e=>{
   park.gosi = sortGosi(park.gosi);
   renderGosiTable();
   if(added) extractAll();
-});
+}
 
 /* ---------- 4-2. 토지이음 고시 목록 (토지이음 화면을 그대로 연결, 내려받지 않음) ----------
    양주시 지역(시군구 41630)으로 거른 고시 목록: 양주시·경기도·국토교통부 고시가 모두 나온다.
