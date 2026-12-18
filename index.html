@@ -1388,7 +1388,7 @@ function vwForRow(r, sh){
 const fillSrc = new ol.source.Vector();
 const fillLayer = new ol.layer.Vector({ source: fillSrc, zIndex: 5.5,
   style: f => new ol.style.Style({ stroke:new ol.style.Stroke({color:'#d9480f', width:1.8}), fill:new ol.style.Fill({color:'rgba(253,126,20,.35)'}),
-    text: map.getView().getZoom() >= 14 ? new ol.style.Text({text:f.get('rowName')||'', font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#a33b00'}), stroke:new ol.style.Stroke({color:'#fff', width:3}), overflow:true}) : undefined }) });
+    /* 이름 글자는 지도에 쓰지 않음 */ }) });
 map.addLayer(fillLayer);
 /* ---------- 계획별 면적 비교 (비교표의 세 자료) ----------
    ① 2035 공원녹지기본계획 수립  ② 2035 공원녹지기본계획 재정비(현재 현황 수정본, 고시 기준)  ③ 발주처 현황(2026.6.30.)
@@ -1413,9 +1413,7 @@ const cmpLayer = new ol.layer.Vector({source:cmpSrc, zIndex:7, visible:false, de
         fill: i===act.length-1 ? new ol.style.Fill({color:hexA(S.color, .18)}) : undefined, zIndex:i,
         image:new ol.style.Circle({radius:(act.length - i) * 4 * k + 3, fill:new ol.style.Fill({color:hexA(S.color, i===act.length-1 ? .9 : .55)}), stroke:new ol.style.Stroke({color:'#fff', width:1})})}));   // 경계 없이 점만 있는 공원
     });
-    if(act.length && z >= 15) out.push(new ol.style.Style({zIndex:9, text:new ol.style.Text({overflow:true,
-      text:f.get('name') + (f.get('chg') ? '\n' + act.map(S=>`${S.short} ${fmtA(f.get(S.id))}`).join(' · ') : ''),
-      font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#222'}), stroke:new ol.style.Stroke({color:'#fff', width:3})})}));
+    // 이름·면적 글자는 지도에 쓰지 않음 (표 「계획별 면적 비교」에만)
     return out;
   }});
 map.addLayer(cmpLayer);
@@ -2141,7 +2139,17 @@ const pdfLinesCache = new Map();
 const PDFJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 const splitRows = (t, p, out) => t.split(/(?=(?:^|\s)(?:기정|변경|신설|폐지)\s)/).forEach(seg=>{ seg = seg.trim(); if(seg) out.push({page:p, text:seg.slice(0,400)}); });
 // 읽은 조서 글자는 이 브라우저에 저장 → 다음부터는 PDF를 다시 받지 않음
-const linesKey = k => 'gl2:' + k;
+// 표의 한 줄 = 쪽 위에서 같은 높이(y)에 놓인 글자들 → 표 모양 그대로 줄을 나눔 (v:1)
+function visualRows(items, p, out){
+  const its = items.filter(i=>i.str && i.str.trim()).map(i=>({s:i.str, x:i.transform[4], y:i.transform[5], h:Math.abs(i.transform[3])||8, w:i.width||0}));
+  its.sort((a,b)=> b.y - a.y || a.x - b.x);
+  const rows = [];
+  its.forEach(i=>{ const r = rows.find(r=> Math.abs(r.y - i.y) <= Math.max(2, Math.min(r.h, i.h) * .45)); if(r){ r.items.push(i); r.h = Math.max(r.h, i.h); } else rows.push({y:i.y, h:i.h, items:[i]}); });
+  rows.forEach(r=>{ r.items.sort((a,b)=>a.x-b.x); let t = '', end = null;
+    r.items.forEach(i=>{ t += (end!=null && i.x - end > i.h*.25) ? ' ' + i.s : (end==null ? i.s : i.s); end = i.x + i.w; });
+    t = t.replace(/\s+/g,' ').trim(); if(t) out.push({page:p, text:t.slice(0,400), v:1}); });
+}
+const linesKey = k => 'gl3:' + k;
 async function cachedLines(k){ if(pdfLinesCache.has(k)) return pdfLinesCache.get(k); const d = await idbGet(linesKey(k)); if(d && Array.isArray(d.lines)){ const o = d.lines; o.chars = d.chars; o.hangul = d.hangul; o.ocr = d.ocr; pdfLinesCache.set(k, o); return o; } return null; }
 function storeLines(k, out){ idbPut(linesKey(k), {lines:[...out], chars:out.chars, hangul:out.hangul, ocr:out.ocr||0, t:Date.now()}); }
 // 글자 인식(OCR): 스캔본·글자가 깨진 PDF를 그림으로 그려 한글을 읽음 (tesseract.js, 처음 한 번 한글 자료 약 10MB를 받음)
@@ -2169,6 +2177,7 @@ function ocrLines(k, doc, onProgress){
       const t = String(data.text||'').replace(/\s+/g,' ').trim(); cv.width = cv.height = 0;
       chars += t.replace(/\s/g,'').length; hangul += (t.match(/[가-힣]/g)||[]).length;
       splitRows(t, p, out);
+      String(data.text||'').split(/\n+/).forEach(l=>{ l = l.replace(/\s+/g,' ').trim(); if(l) out.push({page:p, text:l.slice(0,400), v:1}); });
     }
     out.chars = chars; out.hangul = hangul; out.ocr = n; out.pages = doc.numPages;
     return out;
@@ -2186,7 +2195,7 @@ async function pdfLines(k, buf, onProgress){
     const tc = await (await doc.getPage(p)).getTextContent();
     const t = tc.items.map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
     chars += t.replace(/\s/g,'').length; hangul += (t.match(/[가-힣]/g)||[]).length;
-    splitRows(t, p, out);
+    splitRows(t, p, out); visualRows(tc.items, p, out);
   }
   out.chars = chars; out.hangul = hangul;
   let res = out;
@@ -2202,31 +2211,67 @@ function parkCues(){
   const nm = String(park.name||'').replace(/\s+/g,'');
   const km = nm.match(PARK_KIND), num = (nm.replace(PARK_KIND,'').match(/\d+/)||[])[0];
   const j = String(park.loc||'').match(/([가-힣]+?(?:동|리|가))\s*(산\s*)?(\d+(?:-\d+)?)/);
-  return { kind: km && km[1], num, jibun: j ? (j[1] + (j[2]?'산':'') + j[3]) : null, nm };
+  const place = (String(park.name||'').match(/\(([^)]+)\)/)||[])[1] || '';
+  // 택지 조서의 줄임 이름: 근린공원18 → 근18, 어린이공원3 → 어3, 완충녹지5 → 완5
+  const abbr = km && num ? km[1][0] + num : null;
+  const bare = nm.replace(/\(.*$/,'');
+  return { kind: km && km[1], num, jibun: j ? (j[1] + (j[2]?'산':'') + j[3]) : null, dong: j ? j[1] : null, nm: bare, place, abbr };
 }
 const AREA = String.raw`(?:[\d,]+(?:\.\d+)?|-|－)`;
 const DELTA = String.raw`(?:(?:[증감]\)\s*)?[\d,]+(?:\.\d+)?|\([\d,]+(?:\.\d+)?\)|-|－)`;
-const AREA_RE = new RegExp(String.raw`(${AREA})\s+(${DELTA})\s+(${AREA})(?=\s+(?:\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}\.?|-|－|[가-힣(]|$))`, 'g');
+const AREA_RE = new RegExp(String.raw`(${AREA})\s+(${DELTA})\s+(${AREA})(?=\s*$|\s+(?:\d{4}\s*\.\s*\d{1,2}\s*\.\s*\d{1,2}\.?|[^\d,.\s]))`, 'g');
+const ONE_AREA = /(?:^|\s)(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{3,}\.\d+)(?=\s|$)/g;   // 면적 하나 (쉼표 또는 소수점이 있는 큰 수)
+// 공원명만 짧게: 「덕계호수 수변공원」, 「어린이공원 38」, 「완충녹지 완10」, 「근린공원 고2」 꼴
+function shortName(t, c){
+  const u = t.replace(/공\s+원/g,'공원').replace(/녹\s+지/g,'녹지').replace(/\s+/g,' ');
+  const ABBR = {근:'근린공원', 어:'어린이공원', 소:'소공원', 문:'문화공원', 체:'체육공원', 수:'수변공원', 완:'완충녹지', 경:'경관녹지', 연:'연결녹지'};
+  const ab = u.match(/(?:^|\s)([근어소문체수완경연])\s?\d{1,3}(?=\s|$)/);
+  const km = u.match(PARK_KIND); const kind = km ? km[1] : ab ? ABBR[ab[1]] : (c.kind || '');
+  // 고유 이름 + 종류 (예: 덕계호수 수변공원, 하늘물 근린공원)
+  const STOP = /^(기정|변경|신설|폐지|공원|녹지|구분|시설명|시설종류|위치|조서|일원|양주시|경기도|합계|소계)$/;
+  if(kind){ const m = u.match(new RegExp(String.raw`([가-힣]{2,10})\s*${kind}`)); if(m && !STOP.test(m[1]) && !/[동리읍면]$/.test(m[1])) return (m[1] + ' ' + kind).slice(0, 24); }
+  // 번호: 「어린이공원10」 「완10」 「고6」 「38」
+  let id = '';
+  const k2 = kind && u.match(new RegExp(String.raw`${kind}\s*(?:제\s*)?(\d+)\s*호?`)); if(k2) id = k2[1];
+  if(!id){ const m = u.match(/(?:^|\s)(?:기정|변경|신설|폐지)?\s*\(?([가-힣]?\d{1,3})\)?(?=\s)/); if(m) id = m[1]; }
+  if(!id && c.abbr && new RegExp(String.raw`(?:^|\s)${c.abbr[0]}\s*${c.num}(?=\s|$)`).test(u)) id = c.abbr;
+  return ((kind || '공원') + (id ? ' ' + id : '')).slice(0, 24);
+}
 function findParkRow(lines){
   const c = parkCues(); let best = null;
+  const esc2 = x => x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   lines.forEach(L=>{
-    const t = L.text, m0 = t.match(/^(기정|변경|신설|폐지)\s+(.*)$/); if(!m0) return;
-    if(!/공원|녹지|광장|공공공지/.test(t)) return;
-    const flat = t.replace(/\s+/g,'');
+    const t = L.text, flat = t.replace(/\s+/g,'');
+    if(!/공원|녹지|광장|공공공지|근\s?\d|어\s?\d|소\s?\d|문\s?\d|체\s?\d|완\s?\d|경\s?\d/.test(t)) return;
+    // 총괄표(근린공원 17개소·문화공원 2개소…)는 한 공원의 줄이 아님 → 뺌
+    const kinds = new Set((t.match(new RegExp(PARK_KIND.source, 'g'))||[])); if(kinds.size >= 2) return;
+    if(/합\s*계|소\s*계|총\s*괄|개소/.test(t)) return;
+    // 한 줄에 여러 공원(완8 … 완9 … 완10)이 붙은 줄은 뺌
+    const ids = t.match(/(?:^|\s)[근어소문체수완경연]\s?\d{1,3}(?=\s)/g) || []; if(ids.length >= 2) return;
     let score = 0;
     if(c.jibun && flat.includes(c.jibun)) score += 3;
     if(c.kind && t.includes(c.kind)){
       score += 1;
-      if(c.num && new RegExp(String.raw`(^|[^\d-])${c.num}([^\d-]|$)`).test(m0[2].split(c.kind)[0] + ' ' + (m0[2].split(c.kind)[1]||'').slice(0,6))) score += 2;
+      if(c.num && new RegExp(String.raw`${c.kind}\s*(?:제\s*)?${c.num}(?:\s*호)?(?!\d)`).test(t)) score += 2;
     }
-    if(c.nm && c.nm.length>=3 && flat.includes(c.nm.replace(/\(.*$/,''))) score += 2;
+    if(c.abbr && new RegExp(String.raw`(?:^|\s)${c.abbr[0]}\s*${c.num}(?=\s|$)`).test(t)) score += 2;
+    else if(c.abbr && /(?:^|\s)[근어소문체수완경연]\s?\d{1,3}(?=\s|$)/.test(t)) score -= 2;   // 다른 공원의 줄임 이름(완88 ≠ 완89, 근1 ≠ 문1)
+    if(!(c.jibun && flat.includes(c.jibun)) && c.kind && c.num && new RegExp(String.raw`${c.kind}\s*(?:제\s*)?(\d+)`).test(t) && !new RegExp(String.raw`${c.kind}\s*(?:제\s*)?${c.num}(?!\d)`).test(t)) score -= 2;
+    if(c.nm && c.nm.length>=3 && flat.includes(c.nm)) score += 2;
+    if(c.place && c.place.length>=2 && flat.includes(c.place)) score += 1;
+    if(c.dong && flat.includes(c.dong)) score += .5;
     if(score < 3) return;
-    const ms = [...t.matchAll(AREA_RE)]; if(!ms.length) return;
-    const am = ms[ms.length-1];
-    // 공원명: 구분 다음부터 위치(○○동/리/면/읍) 앞까지, 「공원」「녹지」 같은 시설 대분류 낱말은 뺌
-    const head = m0[2].slice(0, m0[2].search(/[가-힣]+(?:동|리|면|읍)(?:\s|\d|산)/) >= 0 ? m0[2].search(/[가-힣]+(?:동|리|면|읍)(?:\s|\d|산)/) : 30);
-    const name = head.replace(/(^|\s)(공\s?원|녹\s?지)(?=\s|$)/g,' ').replace(/\(\s*/g,'(').replace(/\s*\)/g,')').replace(/\s+/g,' ').trim();
-    const row = {kind:m0[1], name, a:am[1], b:am[2], c:am[3], page:L.page, raw:t, score: score + (m0[1]!=='기정'?0.5:0)};
+    const m0 = t.match(/(?:^|\s)(기정|변경|신설|폐지)\s/);
+    // 면적 읽기 전에: 괄호 속 조성면적 「(2,056.8)」은 빼고, 「증 )0.8」→「증)0.8」
+    const tn = t.replace(/\(\s*[\d,]+(?:\.\d+)?\s*\)/g,' ').replace(/([증감])\s*\)\s*/g,'$1)').replace(/\s+/g,' ');
+    const ms = [...tn.matchAll(AREA_RE)];
+    let a = '', b = '', cc = '';
+    if(ms.length){ const am = ms[ms.length-1]; a = am[1]; b = am[2]; cc = am[3]; }
+    else { const one = [...tn.matchAll(ONE_AREA)].map(x=>x[1]).filter(v=> +v.replace(/,/g,'') >= 10); if(!one.length) return; cc = one[0]; }
+    // 택지 조서처럼 기정·변경 두 칸뿐인 표: 「- 6,241.0 -」 → 기정 없음, 변경 6,241.0
+    if(ms.length && /^[-－]$/.test(cc) && /^[\d,]+(?:\.\d+)?$/.test(b)){ cc = b; b = ''; }
+    const row = {kind: m0 ? m0[1] : '면적', name: shortName(t, c), a, b, c:cc, page:L.page, raw:t,
+                 score: score + (m0 && m0[1]!=='기정' ? .5 : 0) + (ms.length ? .3 : 0) + (L.v ? .2 : 0)};
     if(!best || row.score > best.score) best = row;
   });
   return best;
