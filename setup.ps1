@@ -8,6 +8,9 @@ $DONE  = Join-Path $PSScriptRoot ".setup-done-$env:COMPUTERNAME"   # 컴퓨터�
 
 function Pause-Step($msg) { Write-Host ''; Read-Host "  $msg 끝났으면 Enter" | Out-Null }
 
+$mascot = Join-Path $PSScriptRoot 'mascot.ps1'
+if (Test-Path $mascot) { . $mascot; Show-Mascot 'Welcome!' "양주시 공원녹지 대시보드`n처음 세팅을 시작할게요" 2500 }
+
 Write-Host '==============================================' -ForegroundColor Green
 Write-Host '  양주시 공원녹지 대시보드 처음 세팅' -ForegroundColor Green
 Write-Host '==============================================' -ForegroundColor Green
@@ -51,6 +54,7 @@ Write-Host '[5/5] 토지이음 스크립트 설치 창을 엽니다 → Tampermo
 Open-Url $USERJS
 Pause-Step '설치가'
 
+if (Get-Command Show-Mascot -ErrorAction SilentlyContinue) { Show-Mascot '세팅 완료!' "이제 대시보드를 쓸 수 있어요`n(창을 누르면 닫혀요)" 3000 }
 Open-Url $SITE
 Get-Date -Format 'yyyy-MM-dd HH:mm' | Set-Content -Encoding ASCII $DONE
 Write-Host ''
