@@ -170,7 +170,17 @@
   .splitbtn{display:inline-flex}
   .splitbtn button:first-child{border-radius:5px 0 0 5px}
   .splitbtn button:last-child{border-radius:0 5px 5px 0;border-left:none;padding:5px 7px}
-  .region-wrap,.all-wrap{position:relative}
+  .region-wrap,.all-wrap,.crs-wrap{position:relative}
+  header .crs-btn{gap:5px} header .crs-btn .crs-k{font-size:11.5px;opacity:.85;font-weight:500} header .crs-btn b{font-weight:700;letter-spacing:.2px} header .crs-btn .chev{width:14px;height:14px}
+  #crsMenu.crs-menu{z-index:1000;background:#fff;top:42px;right:0;left:auto;bottom:auto;width:420px;color:#222;border-radius:10px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.2)}
+  #crsList{max-height:300px;overflow:auto;border:1px solid #e3e7e2;border-radius:8px}
+  #crsList .cg{font-size:11px;font-weight:700;color:#6b776e;background:#f6f8f5;padding:5px 9px;position:sticky;top:0}
+  #crsList .ci{display:flex;gap:8px;align-items:baseline;padding:6px 9px;cursor:pointer;border-top:1px solid #f0f2ef;font-size:12.5px}
+  #crsList .ci:hover{background:#f1f7f2} #crsList .ci.on{background:#e6f4ea;font-weight:700}
+  #crsList .ci .cc{flex:none;width:76px;color:#2f7d4f;font-weight:700} #crsList .ci small{display:block;color:#6b776e;font-weight:400;font-size:11px}
+  .crs-used{font-size:12px;color:#333;padding:2px 2px 6px} .crs-used div{padding:2px 0}
+  .guide-tag{font-size:11.5px;color:#1c4f8a;background:#eaf2fb;border:1px solid #c7dcf3;border-radius:6px;padding:4px 8px;margin:6px 8px 2px}
+  .crs-note{font-size:11px;color:#2f5d43;background:#eef6f0;border-radius:6px;padding:2px 7px;margin:3px 0 2px 20px;display:inline-block} .crs-note span{color:#6b776e}
   header .all-btn{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:6px 13px 6px 11px;font-size:13px;font-weight:600;transition:background .15s, transform .15s}
   header .all-btn:hover,header .all-btn.drag{background:rgba(255,255,255,.28);border-color:#fff;transform:translateY(-1px)}
   header .all-btn svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -225,6 +235,11 @@
   <span class="sub">Parks &amp; Green Space Master Plan</span>
   <span class="spacer"></span>
   <span class="hinfo" id="info"></span>
+  <span class="crs-wrap"><button id="crsBtn" class="all-btn crs-btn" title="좌표계: 내보내기(SHP·DXF·QGIS)에 쓰고, 좌표계 표기(prj)가 없는 첨부 자료를 읽을 때 씁니다. prj가 있는 자료는 그 좌표계 그대로 읽습니다"><span class="crs-ic">🧭</span><span class="crs-k">좌표계</span><b id="crsNow">EPSG:5186</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="menu crs-menu" id="crsMenu" style="display:none"><div class="mh">좌표계 설정 <span class="hint">· 내보내기·좌표계 표기 없는 자료에 사용</span></div>
+      <div class="mrow"><input id="crsQ" placeholder="찾기 (예: 5174, central, 중부, 베셀)"></div><div id="crsList"></div>
+      <div class="mh" style="margin-top:6px">지금 그림의 첨부 자료 좌표계</div><div id="crsUsed" class="crs-used"></div>
+      <small>첨부한 SHP는 .prj에 적힌 좌표계로 고정해서 읽습니다 (바꾸지 않음). .prj가 없을 때만 위에서 고른 좌표계로 봅니다.</small></div></span>
   <span class="all-wrap"><button id="allBtn" data-drop="__all__" class="all-btn" title="폴더나 여러 파일을 한 번에 넣으면 파일 이름(그림 번호 2-64, 「하천」「보호수」 같은 낱말)을 보고 그림마다 나눠 넣습니다. 이 버튼에 파일을 끌어다 놓아도 됩니다"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></svg>전체 자료 넣기</button>
     <div class="menu all-menu" id="allMenu" style="display:none"><div class="mh">전체 자료 한 번에 넣기</div><small>파일·폴더 이름(그림 번호 2-64, 「하천」「보호수」 같은 낱말)을 보고 그림마다 알아서 나눠 넣습니다. 버튼에 끌어다 놓아도 됩니다.</small><div class="mrow"><button id="allFiles">📄 파일 고르기</button><button id="allDir">📁 폴더째 넣기</button></div></div></span>
   <span class="region-wrap"><button id="regionBtn" class="region-btn" title="분석할 지역 바꾸기"><svg class="pin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.6"/></svg><span class="lbl">분석 지역</span><b id="regionName">양주시</b><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -293,9 +308,9 @@
         <label><input type="checkbox" data-fmt="pdf"><span>PDF<small>지도 화면 그대로 (제목·방위표·축척 포함)</small></span></label>
         <label><input type="checkbox" data-fmt="ppt"><span>PPT (파워포인트)<small>와이드 슬라이드 1장 · 제목 + 지도</small></span></label>
         <label><input type="checkbox" data-fmt="ai"><span>AI (일러스트레이터)<small>도형이 벡터(색 그대로) · 배경은 그림 · 일러에서 바로 열림</small></span></label>
-        <label><input type="checkbox" data-fmt="cad"><span>CAD — DXF · DWG<small>분류마다 레이어 (EPSG:5186, m) · DWG는 캐드에서 「다른 이름으로 저장」</small></span></label>
+        <label><input type="checkbox" data-fmt="cad"><span>CAD — DXF · DWG<small>분류마다 레이어 (<b class="crsNow">EPSG:5186</b>) · DWG는 캐드에서 「다른 이름으로 저장」</small></span></label>
         <label><input type="checkbox" data-fmt="gis"><span>GIS (GeoJSON)<small>레이어별 GeoJSON · 래스터는 PNG+좌표파일</small></span></label>
-        <label><input type="checkbox" data-fmt="shp"><span>SHP<small>shp·shx·dbf·prj·qml (EPSG:5186)</small></span></label>
+        <label><input type="checkbox" data-fmt="shp"><span>SHP<small>shp·shx·dbf·prj·qml (<b class="crsNow">EPSG:5186</b>)</small></span></label>
         <label><input type="checkbox" data-fmt="qgz"><span>QGIS 프로젝트 (qgz)<small>색·범례 포함 · 압축을 풀고 .qgz를 여세요</small></span></label>
         <div class="mh">그림</div>
         <label><input type="radio" name="scope" value="cur" checked><span>지금 그림</span></label>
@@ -323,6 +338,71 @@ const fmt = (v, d=1) => (v==null || !isFinite(v)) ? '-' : Number(v).toLocaleStri
 const today = () => new Date().toISOString().slice(0,10);
 
 proj4.defs('EPSG:5186', '+proj=tmerc +lat_0=38 +lon_0=127 +k=1 +x_0=200000 +y_0=600000 +ellps=GRS80 +units=m +no_defs');
+/* ---------- 좌표계 ----------
+   KCRS: 우리나라에서 쓰는 좌표계 (ArcGIS 「South Korea」 목록과 같은 것). 베셀(Korean 1985)은 +towgs84 로 세계측지계와 맞춤 */
+const B85 = '+ellps=bessel +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43 +units=m +no_defs';
+const G00 = '+ellps=GRS80 +units=m +no_defs';
+const TM = (lon, fn, ell, k=1, fe=200000, lat=38) => `+proj=tmerc +lat_0=${lat} +lon_0=${lon} +k=${k} +x_0=${fe} +y_0=${fn} ${ell}`;
+const KCRS = [
+  ['EPSG:5186','Korea 2000 Korea Central Belt 2010','중부원점(GRS80) 2010 — 국토부 표준', TM(127,600000,G00), 'g', 127, 600000],
+  ['EPSG:5185','Korea 2000 Korea West Belt 2010','서부원점(GRS80) 2010', TM(125,600000,G00), 'g', 125, 600000],
+  ['EPSG:5187','Korea 2000 Korea East Belt 2010','동부원점(GRS80) 2010', TM(129,600000,G00), 'g', 129, 600000],
+  ['EPSG:5188','Korea 2000 Korea East Sea Belt 2010','동해(울릉)원점(GRS80) 2010', TM(131,600000,G00), 'g', 131, 600000],
+  ['EPSG:5179','Korea 2000 Korea Unified Coordinate System','UTM-K(GRS80) — 네이버·도로명주소', TM(127.5,2000000,G00,0.9996,1000000), 'g', 127.5, 2000000],
+  ['EPSG:5181','Korea 2000 Korea Central Belt','중부원점(GRS80) — 카카오맵', TM(127,500000,G00), 'g', 127, 500000],
+  ['EPSG:5180','Korea 2000 Korea West Belt','서부원점(GRS80)', TM(125,500000,G00), 'g', 125, 500000],
+  ['EPSG:5182','Korea 2000 Korea Central Belt Jeju','중부원점 제주(GRS80)', TM(127,550000,G00), 'g', 127, 550000],
+  ['EPSG:5183','Korea 2000 Korea East Belt','동부원점(GRS80)', TM(129,500000,G00), 'g', 129, 500000],
+  ['EPSG:5184','Korea 2000 Korea East Sea Belt','동해원점(GRS80)', TM(131,500000,G00), 'g', 131, 500000],
+  ['EPSG:5174','Korean 1985 Modified Korea Central Belt','보정 중부원점(베셀) — 옛 지적도·연속지적', TM(127.0028902777778,500000,B85), 'b', 127.0028902777778, 500000],
+  ['EPSG:5173','Korean 1985 Modified Korea West Belt','보정 서부원점(베셀)', TM(125.0028902777778,500000,B85), 'b', 125.0028902777778, 500000],
+  ['EPSG:5175','Korean 1985 Modified Korea Central Belt Jeju','보정 중부원점 제주(베셀)', TM(127.0028902777778,550000,B85), 'b', 127.0028902777778, 550000],
+  ['EPSG:5176','Korean 1985 Modified Korea East Belt','보정 동부원점(베셀)', TM(129.0028902777778,500000,B85), 'b', 129.0028902777778, 500000],
+  ['EPSG:5177','Korean 1985 Modified Korea East Sea Belt','보정 동해원점(베셀)', TM(131.0028902777778,500000,B85), 'b', 131.0028902777778, 500000],
+  ['EPSG:2097','Korean 1985 Korea Central Belt','중부원점(베셀)', TM(127,500000,B85), 'b', 127, 500000],
+  ['EPSG:2098','Korean 1985 Korea West Belt','서부원점(베셀)', TM(125,500000,B85), 'b', 125, 500000],
+  ['EPSG:2096','Korean 1985 Korea East Belt','동부원점(베셀)', TM(129,500000,B85), 'b', 129, 500000],
+  ['EPSG:5178','Korean 1985 Korea Unified Coordinate System','UTM-K(베셀)', TM(127.5,2000000,B85,0.9996,1000000), 'b', 127.5, 2000000],
+  ['EPSG:4326','WGS 84','경위도 (GPS·구글)', null, 'w'],
+  ['EPSG:3857','WGS 84 / Pseudo-Mercator','웹 메르카토르 (웹지도)', null, 'm'],
+];
+KCRS.forEach(([code,,,def])=>{ if(def) proj4.defs(code, def); });
+const crsOf = code => KCRS.find(k=>k[0]===code) || KCRS[0];
+let PROJ_CRS = localStorage.getItem('maps_crs') || 'EPSG:5186';
+if(!KCRS.some(k=>k[0]===PROJ_CRS)) PROJ_CRS = 'EPSG:5186';
+const crsLabel = code => { const k = crsOf(code); return `${k[1]} (${k[0]})`; };
+// .prj(WKT)를 읽어 어떤 좌표계인지 알아냄
+function crsFromPrj(w){
+  if(!w) return null;
+  const auth = w.match(/AUTHORITY\["EPSG",\s*"?(\d+)"?\]\s*\]\s*$/);
+  if(auth && KCRS.some(k=>k[0]==='EPSG:'+auth[1])) return 'EPSG:'+auth[1];
+  if(!/PROJCS/i.test(w)) return /GEOGCS/i.test(w) ? 'EPSG:4326' : null;
+  if(/Mercator_Auxiliary|Pseudo.Mercator|Popular_Visualisation/i.test(w)) return 'EPSG:3857';
+  const par = n => { const m = w.match(new RegExp('PARAMETER\\["'+n+'",\\s*(-?[\\d.]+)', 'i')); return m ? +m[1] : null; };
+  const lon = par('central_meridian') ?? par('longitude_of_center'), fn = par('false_northing');
+  const bessel = /bessel|tokyo|korean.?1985|korean_datum_1985/i.test(w);
+  const hit = KCRS.find(k=> k[5]!=null && (k[4]==='b')===bessel && Math.abs(k[5]-lon) < 1e-6 && Math.abs(k[6]-fn) < 1);
+  return hit ? hit[0] : null;
+}
+// 좌표가 m 단위인지(경위도가 아닌지)
+const isMeter = c => Math.abs(c[0]) > 1000 || Math.abs(c[1]) > 1000;
+function reprojGeom(g, from){
+  if(!g || from==='EPSG:4326') return g;
+  const tr = c => typeof c[0]==='number' ? proj4(from, 'EPSG:4326', c.slice(0,2)) : c.map(tr);
+  if(g.type==='GeometryCollection') g.geometries.forEach(x=>reprojGeom(x, from)); else g.coordinates = tr(g.coordinates);
+  return g;
+}
+// 내보낼 때 쓸 .prj (WKT)
+function prjWkt(code){
+  const k = crsOf(code);
+  if(k[4]==='w') return 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["Degree",0.0174532925199433],AUTHORITY["EPSG","4326"]]';
+  if(k[4]==='m') return 'PROJCS["WGS 84 / Pseudo-Mercator",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],PROJECTION["Mercator_1SP"],PARAMETER["central_meridian",0],PARAMETER["scale_factor",1],PARAMETER["false_easting",0],PARAMETER["false_northing",0],UNIT["metre",1],AUTHORITY["EPSG","3857"]]';
+  const d = k[3], g = v => +(d.match(new RegExp('\\+'+v+'=(-?[\\d.]+)'))||[])[1];
+  const geo = k[4]==='b'
+    ? 'GEOGCS["Korean 1985",DATUM["Korean_Datum_1985",SPHEROID["Bessel 1841",6377397.155,299.1528128],TOWGS84[-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]'
+    : 'GEOGCS["Korea 2000",DATUM["Geocentric_datum_of_Korea",SPHEROID["GRS 1980",6378137,298.257222101],TOWGS84[0,0,0,0,0,0,0]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]';
+  return `PROJCS["${k[1]}",${geo},PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",${g('lat_0')}],PARAMETER["central_meridian",${g('lon_0')}],PARAMETER["scale_factor",${g('k')}],PARAMETER["false_easting",${g('x_0')}],PARAMETER["false_northing",${g('y_0')}],UNIT["metre",1],AUTHORITY["EPSG","${k[0].slice(5)}"]]`;
+}
 ol.proj.proj4.register(proj4);
 
 /* ---------- 그림 목록 ---------- */
@@ -378,6 +458,7 @@ const FIGS_ = [
   ['U0','양주시 토지이용계획 종합 (토지이음 보기)'],['U1','양주시 용도지역'],['U2','양주시 용도지구'],['U3','양주시 용도구역 (개발제한구역·도시자연공원구역)'],['U4','양주시 지구단위계획구역·개발행위허가제한지역'],
   ['U5','양주시 산림 관련 지역·지구 (산림보호구역·백두대간·임업진흥권역)'],['U6','양주시 농업진흥지역'],['U7','양주시 환경 관련 지역·지구 (상수원·습지·야생생물·가축사육제한 등)'],
   ['U8','양주시 국가유산·교육환경 보호구역'],['U9','양주시 재해 관련 지역 (급경사재해예방·재해위험지구)'],['U10','양주시 개발·산업 관련 지역·지구 (개별법령)'],
+  ['U21','양주시 공원녹지율 (도시지역·시가화지역 대비)'],['U22','양주시 지역지구별 녹지 (녹지지역·개발제한구역·도시자연공원구역)'],
   ['U11','양주시 도시계획시설 전체'],['U12','양주시 도시계획시설 — 도로'],['U13','양주시 도시계획시설 — 교통시설'],['U14','양주시 도시계획시설 — 공간시설'],
   ['U15','양주시 도시계획시설 — 유통·공급시설'],['U16','양주시 도시계획시설 — 공공·문화체육시설'],['U17','양주시 도시계획시설 — 방재시설'],
   ['U18','양주시 도시계획시설 — 보건위생시설'],['U19','양주시 도시계획시설 — 환경기초시설'],['U20','양주시 도시계획시설 — 기타기반시설'],
@@ -393,6 +474,7 @@ const CATS = [
   ['공원서비스·후보부지 분석', n => /^(도|A)/.test(n)],
   ['토지이음 ① 「국토계획법」에 따른 지역·지구', n => /^U[0-4]$/.test(n)],
   ['토지이음 ② 다른 법령(개별법령)에 따른 지역·지구', n => /^U([5-9]|10)$/.test(n)],
+  ['토지이음 ④ 지역지구로 본 공원녹지 (수립지침 확인표의 빈 항목)', n => /^U2[12]$/.test(n)],
   ['토지이음 ③ 도시계획시설', n => /^U(1[1-9]|20)$/.test(n)],
 ];
 
@@ -416,7 +498,7 @@ const GEN = [C(31,120,180),C(51,160,44),C(227,26,28),C(255,127,0),C(106,61,154),
 /* ---------- 그림별 API 분석 정의 ---------- */
 const UPIS = 'LT_C_UPISUQ153';
 const API = {
-  '00':   {kind:'base', src:'시군 경계 + 현황백판 PNG (+ 브이월드 하천망)'},
+  '00':   {kind:'base', src:'양주시: 보고서 현황백판 PNG · 그 밖의 시: OpenStreetMap으로 자동 생성 (시경계·읍면동·하천·도로·산림)'},
   '2-17': {kind:'dem', mode:'elev',   src:'공개 수치표고 타일(Terrarium, 약 30m 격자)'},
   '2-18': {kind:'dem', mode:'slope',  src:'공개 수치표고 타일 → 경사 계산'},
   '2-19': {kind:'dem', mode:'aspect', src:'공개 수치표고 타일 → 향 계산'},
@@ -440,6 +522,8 @@ const API = {
     {name:'용도구역', fill:false, layers:[['LT_C_UD801','개발제한구역'],['LT_C_UQ162','도시자연공원구역'],['LT_C_UPISUQ161','지구단위계획구역'],['LT_C_UPISUQ171','개발행위허가제한지역']]},
     {name:'국토계획법 외의 법령에 따른 지역·지구', fill:false, layers:[['LT_C_UF151','산림보호구역'],['LT_C_UF901','백두대간보호지역'],['LT_C_UF602','임업 및 산촌 진흥권역'],['LT_C_AGRIXUE101','농업진흥지역'],['LT_C_UM710','상수원보호구역'],['LT_C_UM901','습지보호지역'],['LT_C_UM221','야생생물보호구역'],['LT_C_UM301','대기환경규제지역'],['LT_C_UM000','가축사육제한구역'],['LT_C_UO301','국가유산 보호구역'],['LT_C_UO501','전통사찰보존구역'],['LT_C_UO101','교육환경보호구역'],['LT_C_UP401','급경사재해예방지역'],['LT_C_UP201','재해위험지구'],['LT_C_LHZONE','사업지구(LH)'],['LT_C_UD610','국민임대주택단지'],['LT_C_UD620','보금자리주택지구'],['LT_C_UD601','주거환경개선지구'],['LT_C_UB901','시장정비구역'],['LT_C_UH501','유통단지'],['LT_C_UH701','벤처기업육성지역'],['LT_C_UH402','자유무역지역'],['LT_C_UO601','관광지'],['LT_C_UJ401','온천지구']]},
     {name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ151','도로'],['LT_C_UPISUQ152','교통시설'],['LT_C_UPISUQ153','공간시설'],['LT_C_UPISUQ154','유통·공급시설'],['LT_C_UPISUQ155','공공·문화체육시설'],['LT_C_UPISUQ156','방재시설'],['LT_C_UPISUQ157','보건위생시설'],['LT_C_UPISUQ158','환경기초시설'],['LT_C_UPISUQ159','기타기반시설']]}]},
+  'U21': {kind:'eumRate', src:'브이월드 용도지역(도시지역) · 도시계획시설(공간시설: 공원·녹지)'},
+  'U22': {kind:'eum', groups:[{name:'녹지지역', fill:true, only:/녹지지역/, layers:[['LT_C_UQ111','도시지역']]}, {name:'개발제한구역·도시자연공원구역', fill:false, layers:[['LT_C_UD801','개발제한구역'],['LT_C_UQ162','도시자연공원구역']]}], src:'브이월드 용도지역(녹지지역)·개발제한구역·도시자연공원구역'},
   'U1':  {kind:'eum', groups:[{name:'용도지역', fill:true, layers:[['LT_C_UQ111','도시지역'],['LT_C_UQ112','관리지역'],['LT_C_UQ113','농림지역'],['LT_C_UQ114','자연환경보전지역']]}], src:'브이월드 용도지역(국토계획법)'},
   'U2':  {kind:'eum', groups:[{name:'용도지구', fill:false, layers:[['LT_C_UQ121','경관지구'],['LT_C_UQ123','고도지구'],['LT_C_UQ124','방화지구'],['LT_C_UQ125','방재지구'],['LT_C_UQ126','보호지구'],['LT_C_UQ128','취락지구'],['LT_C_UQ129','개발진흥지구'],['LT_C_UQ130','특정용도제한지구']]}], src:'브이월드 용도지구(국토계획법)'},
   'U3':  {kind:'eum', groups:[{name:'용도구역', fill:false, layers:[['LT_C_UD801','개발제한구역'],['LT_C_UQ162','도시자연공원구역']]}], src:'브이월드 용도구역(국토계획법)', sub:'시가화조정구역·수산자원보호구역은 브이월드에 없어 빠짐'},
@@ -681,9 +765,13 @@ async function parseFigFiles(k){
   for(const f of fs){
     const blob = await (await sGet(f.url)).blob();
     const ext = ((f.name.match(/\.([^.]+)$/)||[])[1]||'').toLowerCase();
-    if(ext==='zip'){ const g = await shp(await blob.arrayBuffer()); (Array.isArray(g)?g:[g]).forEach((x,i)=>out.push({name:x.fileName || f.name.replace(/\.zip$/i,'') + (i?'_'+i:''), fc:x})); }
-    else if(ext==='geojson' || ext==='json'){ out.push({name:f.name.replace(/\.(geo)?json$/i,''), fc:fixCrs(JSON.parse(await blob.text()))}); }
-    else if(ext==='csv' || ext==='txt'){ out.push({name:f.name.replace(/\.(csv|txt)$/i,''), fc:csvToFC(await readText(blob))}); }
+    if(ext==='zip'){   // ZIP 안의 shp·dbf·prj를 꺼내 아래와 같은 방식으로 (prj의 좌표계 그대로)
+      const z = await JSZip.loadAsync(await blob.arrayBuffer());
+      for(const e of Object.values(z.files)){ if(e.dir) continue; const nm0 = e.name.split('/').pop(), x = ((nm0.match(/\.([^.]+)$/)||[])[1]||'').toLowerCase();
+        if(!['shp','dbf','prj','cpg','shx'].includes(x)) continue; const b = nm0.replace(/\.[^.]+$/,''); if(!byBase.has(b)) byBase.set(b, {}); byBase.get(b)[x] = await e.async('blob'); }
+    }
+    else if(ext==='geojson' || ext==='json'){ const r = fixCrs(JSON.parse(await blob.text())); out.push({name:f.name.replace(/\.(geo)?json$/i,''), fc:r.fc, crs:r.crs}); }
+    else if(ext==='csv' || ext==='txt'){ const r = csvToFC(await readText(blob)); out.push({name:f.name.replace(/\.(csv|txt)$/i,''), fc:r.fc, crs:r.crs}); }
     else if(['shp','dbf','prj','cpg','shx'].includes(ext)){
       const b = f.name.replace(/\.[^.]+$/,''); if(!byBase.has(b)) byBase.set(b, {}); byBase.get(b)[ext] = blob;
     }
@@ -692,9 +780,15 @@ async function parseFigFiles(k){
     if(!p.shp) continue;
     const prj = p.prj ? await p.prj.text() : undefined;
     const cpg = p.cpg ? (await p.cpg.text()).trim() : 'UTF-8';
-    const geoms = shp.parseShp(await p.shp.arrayBuffer(), prj);
+    // 좌표는 원래 값 그대로 읽고, prj에 적힌 좌표계로 바꿈 (prj가 없으면 설정한 좌표계로 봄)
+    const geoms = shp.parseShp(await p.shp.arrayBuffer());
+    let code = crsFromPrj(prj), how = 'prj에서 읽음';
+    const c0 = JSON.stringify(geoms.find(g=>g)?.coordinates || []).match(/-?\d+\.?\d*/g) || [];
+    const meter = c0.length > 1 && isMeter([+c0[0], +c0[1]]);
+    if(!code){ code = meter ? PROJ_CRS : 'EPSG:4326'; how = prj ? 'prj를 알아보지 못해 설정 좌표계로 봄' : (meter ? 'prj 없음 → 설정 좌표계로 봄' : 'prj 없음 → 경위도'); }
+    geoms.forEach(g=>reprojGeom(g, code));
     const fc = p.dbf ? shp.combine([geoms, shp.parseDbf(await p.dbf.arrayBuffer(), cpg)]) : {type:'FeatureCollection', features:geoms.map(g=>({type:'Feature', geometry:g, properties:{}}))};
-    out.push({name:b, fc});
+    out.push({name:b, fc, crs:{code, how}});
   }
   return out;
 }
@@ -717,22 +811,23 @@ function csvToFC(text){
   if(la<0) la = find(/위도|lat/i);
   if(lo<0) lo = find(/경도|lon|lng/i);
   if(la<0 || lo<0) throw new Error('CSV에서 위도·경도 열을 찾지 못했습니다 (열 이름: 위도/경도 또는 lat/lon)');
-  const feats = [];
+  const feats = []; let meter = false;
   for(const r of rows){
     let y = parseFloat(r[la]), x = parseFloat(r[lo]); if(!isFinite(x) || !isFinite(y)) continue;
-    if(Math.abs(x) > 1000) [x, y] = proj4('EPSG:5186', 'EPSG:4326', [x, y]);
+    if(Math.abs(x) > 1000){ [x, y] = proj4(PROJ_CRS, 'EPSG:4326', [x, y]); meter = true; }
     const p = {}; h.forEach((k,i)=>{ if(i!==la && i!==lo) p[k] = r[i]; });
     feats.push({type:'Feature', geometry:{type:'Point', coordinates:[x,y]}, properties:p});
   }
-  return {type:'FeatureCollection', features:feats};
+  return {fc:{type:'FeatureCollection', features:feats}, crs: meter ? {code:PROJ_CRS, how:'x·y가 m 단위 → 설정 좌표계로 봄'} : {code:'EPSG:4326', how:'위도·경도'}};
 }
 function fixCrs(fc){
-  const first = JSON.stringify(fc.features?.[0]?.geometry?.coordinates || []).match(/-?\d+\.?\d*/);
-  if(first && Math.abs(+first[0]) > 1000){
-    const tr = c => typeof c[0]==='number' ? proj4('EPSG:5186','EPSG:4326',c.slice(0,2)) : c.map(tr);
-    fc.features.forEach(f=>{ if(f.geometry) f.geometry.coordinates = tr(f.geometry.coordinates); });
-  }
-  return fc;
+  const named = String(fc.crs?.properties?.name || ''), m = named.match(/EPSG:{1,2}(\d+)/i);
+  let code = m && KCRS.some(k=>k[0]==='EPSG:'+m[1]) ? 'EPSG:'+m[1] : null, how = '파일 안 crs 표기';
+  const first = JSON.stringify(fc.features?.[0]?.geometry?.coordinates || []).match(/-?\d+\.?\d*/g) || [];
+  const meter = first.length > 1 && isMeter([+first[0], +first[1]]);
+  if(!code){ code = meter ? PROJ_CRS : 'EPSG:4326'; how = meter ? '좌표가 m 단위 → 설정 좌표계로 봄' : '경위도'; }
+  fc.features.forEach(f=> reprojGeom(f.geometry, code));
+  return {fc, crs:{code, how}};
 }
 
 /* ---------- 상태 표시 ---------- */
@@ -1203,6 +1298,14 @@ const EUM_FILL = [
   [/농림/,[150,232,140]],[/자연환경보전/,[95,175,125]],[/도시지역/,[255,228,200]],
 ];
 const EUM_LINE = [[225,30,30],[150,85,30],[140,140,140],[40,185,40],[120,230,110],[70,205,180],[40,140,225],[30,30,215],[85,85,85],[205,60,165],[235,140,0],[0,150,150],[120,60,200],[180,0,60]];
+// 「공원녹지 기본계획 수립지침」(국토교통부훈령 제1809호) <표 4-1> 기초조사 항목 — 자료 확인표 기준
+const GUIDE = {
+  U0:'법적 규제지역 조사·도면화 (4-4-1(1)(라)) · 토지이용', U1:'토지이용 — 용도별 면적·분포, 시가화지역', U2:'법적 규제지역 (4-4-1(1)(라))', U3:'법적 규제지역 (4-4-1(1)(라)) · 녹지(지역지구별 녹지)',
+  U4:'법적 규제지역 · 시가지개발사업', U5:'법적 규제지역 · 식생(산림)', U6:'법적 규제지역 · 토지이용(농업)', U7:'법적 규제지역 · 수문·수질 · 야생동물',
+  U8:'법적 규제지역 · 문화·역사자원', U9:'법적 규제지역 · 재해', U10:'법적 규제지역 · 시가지개발사업',
+  U11:'도시시설 — 주요 공공시설·교통시설', U12:'도시시설 — 교통시설', U13:'도시시설 — 교통시설', U14:'공원·녹지·광장·공공공지·유원지', U15:'도시시설', U16:'도시시설 — 주요 공공시설', U17:'재해 · 도시시설', U18:'도시시설', U19:'도시시설', U20:'도시시설',
+  U21:'수요분석(제5절) — 공원녹지율 = 공원녹지 ÷ 도시지역·시가화지역 면적 (확인표 「없음」 → 추가)', U22:'녹지 — 지역지구별 녹지 (확인표 녹지 항목 보완)',
+};
 function eumCls(f, nm){
   const pick = k => { const v = f.get(k); const t = typeof v==='string' ? v.trim() : ''; return t && !/^[\d.\-]+$/.test(t) ? t : ''; };
   return pick('uname') || pick('atr_nam') || pick('mls_nam') || pick('dgm_nm') || nm;
@@ -1215,7 +1318,7 @@ async function buildEum(fig, a){
     for(const [id, nm] of g.layers){
       busy(`토지이음 자료 받는 중… ${++done}/${total} (${nm})`);
       let fs = []; try{ fs = (await vwFeatures(id)).filter(f=>inCity(f, b)); }catch(e){ miss.push(nm); continue; }
-      fs.forEach(f0=>{ const f = f0.clone(); f.set('_layer', nm); f.set('분류', eumCls(f, nm)); all.push(f); });
+      fs.forEach(f0=>{ const f = f0.clone(); f.set('_layer', nm); f.set('분류', eumCls(f, nm)); if(!g.only || g.only.test(f.get('분류'))) all.push(f); });
     }
     if(!all.length) continue;
     let values = [...new Set(all.map(f=>f.get('분류')))];
@@ -1236,10 +1339,41 @@ async function buildEum(fig, a){
     L.z = g.fill ? 150 : 300 - gi;
     layers.push(L);
     stats.push(Object.assign({title:`${g.name} — ${geom==='poly'?'면적':geom==='line'?'길이':'개수'}`}, statRows(all, f=>f.get('분류'), geom, R)));
+    if(g.fill && geom==='poly' && g.name==='용도지역'){   // 수립지침: 토지이용 — 시가화지역
+      const grp = v => /주거|상업|공업/.test(v) ? '시가화지역 (주거·상업·공업)' : /녹지지역/.test(v) ? '녹지지역' : /관리/.test(v) ? '관리지역' : /농림/.test(v) ? '농림지역' : /자연환경보전/.test(v) ? '자연환경보전지역' : '기타';
+      stats.push(Object.assign({title:'용도지역 묶음 — 시가화지역·녹지지역'}, statRows(all, f=>grp(f.get('분류')), geom, null)));
+    }
   }
   if(!layers.length) throw new Error(`브이월드에서 ${REGION.name} 토지이용계획 자료를 받지 못했습니다 (0건)`);
   return {layers, stats, srcLabel:(a.src || '브이월드') + ` · 조회 ${today()}`,
     caveat:(a.sub ? a.sub + '. ' : '') + (miss.length ? `받지 못한 레이어: ${miss.join(', ')}. ` : '') + '토지이음과 같은 국토부 자료(브이월드)입니다. 범례의 체크칸으로 항목을 켜고 끄고, 색 칸을 눌러 색을 바꿀 수 있습니다.'};
+}
+
+// 공원녹지율 (수립지침 제5절 수요분석): 공원·녹지 면적 ÷ 도시지역 면적, ÷ 시가화지역(주거·상업·공업) 면적
+async function buildEumRate(fig, a){
+  const b = await getBoundary();
+  busy('도시지역 받는 중…');
+  const urban = (await vwFeatures('LT_C_UQ111')).filter(f=>inCity(f, b)).map(f0=>{ const f = f0.clone(); f.set('분류', eumCls(f, '도시지역')); return f; });
+  busy('도시계획 공간시설(공원·녹지) 받는 중…');
+  const sp = (await vwFeatures(UPIS)).filter(f=>inCity(f, b)).map(f0=>{ const f = f0.clone(); const pk = upisClass(f, 'park'), gr = pk ? null : upisClass(f, 'green'); f.set('분류', pk ? '공원' : gr ? '녹지' : null); return f; }).filter(f=>f.get('분류'));
+  if(!urban.length) throw new Error(`브이월드에서 ${REGION.name} 도시지역을 받지 못했습니다`);
+  const area = fs => fs.reduce((t,f)=>t + measure(f, 'poly'), 0);
+  const built = urban.filter(f=>/주거|상업|공업/.test(f.get('분류')));
+  const aU = area(urban), aB = area(built), aP = area(sp.filter(f=>f.get('분류')==='공원')), aG = area(sp.filter(f=>f.get('분류')==='녹지'));
+  const L1 = vectorL('도시지역', urban, {type:'single', symbol:{kind:'Fill', color:[255,236,200,150], outline:[200,160,110,255], outline_width:.12, outline_style:'solid'}}, 'poly'); L1.z = 150;
+  const L2 = vectorL('시가화지역 (주거·상업·공업)', built, {type:'single', symbol:{kind:'Fill', color:[255,140,80,0], outline:[230,90,30,255], outline_width:.5, outline_style:'solid'}}, 'poly'); L2.z = 250;
+  const R3 = {type:'cat', field:'분류', other:null, cats:[{value:'공원', label:'공원', symbol:{kind:'Fill', color:[47,158,68,220], outline:[30,110,45,255], outline_width:.12, outline_style:'solid'}}, {value:'녹지', label:'녹지', symbol:{kind:'Fill', color:[140,210,110,220], outline:[90,160,70,255], outline_width:.12, outline_style:'solid'}}]};
+  const L3 = vectorL('공원·녹지 (도시계획시설)', sp, R3, 'poly'); L3.z = 300;
+  const pr = (x, d) => d ? x/d*100 : 0;
+  const rows = d => [{label:'공원', v:aP, pct:pr(aP,d), color:R3.cats[0].symbol.color}, {label:'녹지', v:aG, pct:pr(aG,d), color:R3.cats[1].symbol.color}, {label:'공원+녹지', v:aP+aG, pct:pr(aP+aG,d)}];
+  const stats = [
+    {title:'공원녹지율 — 도시지역 대비', rows:rows(aU), total:aU, totalLabel:'도시지역 면적', geom:'poly', keepOrder:true, pctOwn:true},
+    {title:'공원녹지율 — 시가화지역(주거·상업·공업) 대비', rows:rows(aB), total:aB, totalLabel:'시가화지역 면적', geom:'poly', keepOrder:true, pctOwn:true},
+  ];
+  const text = [`도시지역 ${(aU/1e4).toFixed(1)}ha 중 공원·녹지는 ${((aP+aG)/1e4).toFixed(1)}ha로 공원녹지율은 ${pr(aP+aG,aU).toFixed(1)}%입니다 (공원 ${pr(aP,aU).toFixed(1)}%, 녹지 ${pr(aG,aU).toFixed(1)}%).`,
+    `시가화지역(주거·상업·공업 ${(aB/1e4).toFixed(1)}ha) 기준으로는 ${pr(aP+aG,aB).toFixed(1)}%입니다.`];
+  return {layers:[L3, L2, L1], stats, srcLabel:(a.src||'브이월드') + ` · 조회 ${today()}`, fixedText:text,
+    caveat:'도시계획시설로 결정된 공원·녹지 면적 기준(미조성 포함)이며, 도시지역 밖의 공원·녹지도 더했습니다. 정확한 공원녹지율은 생활권별로 나눠 다시 계산하세요.'};
 }
 
 // ---- 3) 공원서비스권 ----
@@ -1321,17 +1455,26 @@ async function buildSvc(fig, a){
 const OSM_Q = {
   edu: 'nwr["amenity"~"^(school|kindergarten|university|college)$"]',
   water: 'nwr["water"~"^(reservoir|basin|pond|lake)$"];nwr["landuse"~"^(reservoir|basin)$"]',
+  bWater: 'way["waterway"~"^(river|stream|canal)$"];nwr["natural"="water"];nwr["waterway"="riverbank"]',
+  bRoad: 'way["highway"~"^(motorway|trunk|primary|secondary|tertiary)$"]',
+  bForest: 'nwr["landuse"="forest"];nwr["natural"="wood"]',
+  bEmd: 'relation["boundary"="administrative"]["admin_level"="8"]',
   green: 'nwr["landuse"~"^(forest|grass|meadow|recreation_ground|orchard)$"];nwr["natural"~"^(wood|scrub|grassland|heath)$"];nwr["leisure"~"^(park|garden|nature_reserve)$"]',
 };
 const osmCache = new Map();
-async function overpass(q){
+async function overpass(q, waitMs=45000){
   if(osmCache.has(q)) return osmCache.get(q);
+  if(osmCache.has('p:'+q)) return osmCache.get('p:'+q);   // 같은 자료를 받는 중이면 그것을 기다림
+  const job = overpassGet(q, waitMs); osmCache.set('p:'+q, job);
+  try{ return await job; } finally { osmCache.delete('p:'+q); }
+}
+async function overpassGet(q, waitMs){
   const [w,s_,e,n] = CITY_LL, bb = `${s_},${w},${n},${e}`;
-  const body = `[out:json][timeout:90];(${q.split(';').map(x=>x+'('+bb+');').join('')});out geom;`;
+  const body = `[out:json][timeout:${Math.round(waitMs/1000)}];(${q.split(';').map(x=>x+'('+bb+');').join('')});out geom;`;
   let last;
   const EPS = ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
   for(let round=0; round<2; round++) for(const ep of EPS){
-    const ac = new AbortController(), tm = setTimeout(()=>ac.abort(), 45000);
+    const ac = new AbortController(), tm = setTimeout(()=>ac.abort(), waitMs + 5000);
     try{ const r = await fetch(ep, {method:'POST', signal:ac.signal, body:'data='+encodeURIComponent(body), headers:{'Content-Type':'application/x-www-form-urlencoded'}});
       const t = await r.text(); clearTimeout(tm);
       if(!r.ok || t[0]!=='{') throw new Error('OpenStreetMap 서버가 바쁩니다 ('+r.status+')');
@@ -1613,9 +1756,58 @@ function svcLayerFrom(){
 }
 
 // ---- 현황백판 ----
+// 현황백판 (양주시 「00_현황백판.png」와 같은 구성): 시경계 · 읍면동 경계 · 하천(본류·지류·면) · 도로(등급별) · 산림
+// 보고서 PNG가 없는 시는 OpenStreetMap(인증키 필요 없음)으로 만들고, 시 경계 밖은 잘라 냄
+const BASE_ROAD = [['고속국도', /^motorway/, [226,205,182,255], .85], ['국도', /^trunk/, [232,218,198,255], .5], ['지방도', /^primary/, [236,224,206,255], .4], ['간선도로', /^secondary/, [238,230,214,255], .32], ['시군도', /^tertiary/, [242,236,226,255], .25]];
+function clipToCity(L, b){
+  const polys = b.geom.getPolygons();
+  L.ol.on('prerender', e=>{ const ctx = e.context; ctx.save(); ctx.beginPath();
+    polys.forEach(pg=> pg.getCoordinates().forEach(ring=> ring.forEach((c,i)=>{ const p = ol.render.getRenderPixel(e, map.getPixelFromCoordinate(c)); i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]); })));
+    ctx.clip('evenodd'); });
+  L.ol.on('postrender', e=> e.context.restore());
+}
+async function buildBaseOsm(fig){
+  const b = await getBoundary(), layers = [], stats = [], miss = [];
+  const prog = new Set(), get = async (k, lab) => { prog.add(lab); busy(`현황백판: OpenStreetMap ${[...prog].join('·')} 받는 중… (큰 시는 1~2분)`);
+    try{ return await overpass(OSM_Q[k], 150000); }catch(e){ miss.push(lab); return {elements:[]}; } finally { prog.delete(lab); } };
+  // 두 개씩 나란히 받음 (공개 서버가 한 번에 2개까지 받아 줌)
+  const [fd, wd] = await Promise.all([get('bForest','산림'), get('bWater','하천')]);
+  const [rd, ed] = await Promise.all([get('bRoad','도로'), b.emd && b.emd.length ? null : get('bEmd','읍면동 경계')]);
+  const forest = osmFeatures(fd, true).filter(f=>inCity(f, b));
+  const wPoly = osmFeatures(wd, true).filter(f=>inCity(f, b));
+  const wLine = osmFeatures({elements:(wd.elements||[]).filter(el=>el.type==='way' && el.tags && el.tags.waterway && el.tags.waterway!=='riverbank')}, undefined).filter(f=>/Line/.test(f.getGeometry().getType()));
+  const roads = osmFeatures(rd, undefined).filter(f=>/Line/.test(f.getGeometry().getType()));
+  let emd = b.emd && b.emd.length ? b.emd.map(f=>f.clone()) : osmFeatures(ed || {elements:[]}, true).filter(f=>inCity(f, b));
+  emd.forEach(f=> f.set('읍면동', String(f.get('이름')||f.get('emd_kor_nm')||f.get('adm_nm')||f.get('emd')||'').split(' ').pop()));
+  const add = (L, z) => { L.z = z; clipToCity(L, b); layers.push(L); };
+  if(forest.length) add(vectorL('산림', forest, {type:'single', symbol:{kind:'Fill', color:[238,245,220,255], outline_style:'no'}}, 'poly'), 110);
+  if(wPoly.length) add(vectorL('하천(면)', wPoly, {type:'single', symbol:{kind:'Fill', color:[178,206,236,255], outline_style:'no'}}, 'poly'), 120);
+  if(roads.length){
+    roads.forEach(f=>{ const h = String(f.get('highway')||''); const r = BASE_ROAD.find(x=>x[1].test(h)); f.set('분류', r ? r[0] : null); });
+    const rs = roads.filter(f=>f.get('분류'));
+    const R = {type:'cat', field:'분류', other:null, cats: BASE_ROAD.filter(x=>rs.some(f=>f.get('분류')===x[0])).map(x=>({value:x[0], label:x[0], symbol:{kind:'Line', color:x[2], width:x[3], line_style:'solid'}}))};
+    add(vectorL('도로', rs, R, 'line'), 130);
+    stats.push(Object.assign({title:'도로 — 등급별 길이'}, statRows(rs.filter(f=>inCity(f,b)), f=>f.get('분류'), 'line', R)));
+  }
+  if(wLine.length){
+    wLine.forEach(f=> f.set('분류', f.get('waterway')==='river' ? '하천(본류)' : '하천(지류)'));
+    const R = {type:'cat', field:'분류', other:null, cats:[{value:'하천(본류)', label:'하천(본류)', symbol:{kind:'Line', color:[160,196,234,255], width:.7, line_style:'solid'}}, {value:'하천(지류)', label:'하천(지류)', symbol:{kind:'Line', color:[170,202,236,255], width:.25, line_style:'solid'}}]};
+    add(vectorL('하천', wLine, R, 'line'), 140);
+    stats.push(Object.assign({title:'하천 — 본류·지류 길이'}, statRows(wLine.filter(f=>inCity(f,b)), f=>f.get('분류'), 'line', R)));
+  }
+  if(emd.length) add(vectorL('읍면동 경계', emd, {type:'single', symbol:{kind:'Fill', color:[255,255,255,0], outline:[105,105,105,255], outline_width:.22, outline_style:'dash'}}, 'poly', {labelField:'읍면동'}), 150);
+  const city = b.feats.map(f=>f.clone());
+  const LC = vectorL(REGION.name + ' 경계', city, {type:'single', symbol:{kind:'Fill', color:[255,255,255,0], outline:[17,17,17,255], outline_width:.55, outline_style:'solid'}}, 'poly'); LC.z = 160; layers.push(LC);
+  if(forest.length) stats.unshift({title:'산림 면적', geom:'poly', rows:[{label:'산림', v:forest.reduce((t,f)=>t+measure(f,'poly'),0), pct:0, color:[200,225,170,255]}].map(r=>(r.pct = 100, r)), total:forest.reduce((t,f)=>t+measure(f,'poly'),0)});
+  busy('');
+  return {layers, stats, blank:true, srcLabel:`OpenStreetMap(산림·하천·도로·읍면동) + ${REGION.name} 경계 · 조회 ${today()}`,
+    fixedText:[`${REGION.name} 현황백판 — 양주시 현황백판과 같은 구성(시경계·읍면동 경계·하천 본류/지류/면·도로 등급·산림)으로 만들었습니다.`, '오른쪽 아래 PNG·PDF·AI·DXF로 받아 다른 주제도의 바탕으로 쓰세요. 범례의 색 칸을 눌러 색을 바꿀 수 있습니다.'],
+    caveat:(miss.length ? `받지 못한 자료: ${miss.join(', ')} (잠시 뒤 다시 열어 보세요). ` : '') + 'OpenStreetMap은 누구나 고치는 지도라 작은 하천·도로가 빠질 수 있습니다. 보고서용 현황백판 PNG가 있으면 「자료 · 첨부」에서 넣으면 그것을 씁니다.'};
+}
 async function buildBase(fig){
   const layers = [];
   const has = await loadBackdrop(true);
+  if(!has && !IS_YJ) return buildBaseOsm(fig);
   if(vkey){
     try{
       const b = await getBoundary();
@@ -1651,7 +1843,7 @@ async function buildFile(fig, fieldChoice){
       if(big) R.other = {label:'기타', symbol:symOf(geom, [170,170,170,255])};
     }else R = {type:'single', symbol:symOf(geom, GEN[layers.length % GEN.length])};
     const lab = geom==='point' && feats.length<=80 ? ['name','이름','명칭','학교명','시설명'].find(k=>feats[0].get(k)!=null) : undefined;
-    layers.push(vectorL(x.name, feats, R, geom, {labelField:lab}));
+    layers.push(vectorL(x.name, feats, R, geom, {labelField:lab, crs:x.crs}));
     stats.push(Object.assign({title:`${x.name} — ${fc ? fc+'별 ' : ''}${geom==='poly'?'면적':geom==='line'?'길이':'개수'}`, top:15}, statRows(feats, f=> fc ? f.get('분류') : x.name, geom, R)));
     if(cands.length) (fieldSel ||= {multi:{}}).multi[x.name] = {cands, cur:fc};
   }
@@ -1887,7 +2079,7 @@ async function showFigure(fig, opts={}){
   $('titleBox').style.display = '';
   $('figTitle').textContent = (fig.no==='00' ? '' : /^도/.test(fig.no) ? `[${fig.no}] ` : /^A/.test(fig.no) ? `[분석 ${fig.no.slice(1)}] ` : `[그림 ${fig.no}] `) + fig.title;
   $('figSrc').textContent = '';
-  figLayers.forEach(l=>{ map.removeLayer(l); try{ const src = l.getSource && l.getSource(); if(src && src.clear) src.clear(true); l.dispose(); }catch(e){} }); figLayers = []; curRes = null;
+  figLayers.forEach(l=>{ map.removeLayer(l); try{ const src = l.getSource && l.getSource(); if(src && src.clear) src.clear(true); l.dispose(); }catch(e){} }); figLayers = []; curRes = null; baseLayer.setVisible(true); hybridTop.setVisible(true);
   await renderAttach(fig, mode);
   if(!mode){
     $('side').innerHTML = `<div class="empty">이 그림은 공공 API로 받을 수 있는 자료가 없습니다.<br>왼쪽 「필요한 자료」를 첨부하면 그려서 분석합니다.</div>`;
@@ -1900,13 +2092,13 @@ async function showFigure(fig, opts={}){
     await drawBoundary().catch(e=>console.warn(e));
     const a = API[fig.key];
     const r = mode==='file' ? await buildFile(fig, opts.field) : mode==='report' ? await buildReport(fig)
-      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : await buildBase(fig);
+      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='eumRate' ? await buildEumRate(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : await buildBase(fig);
     if(seq !== showSeq) return;
     r.mode = mode;
     if(fig.key==='2-64'){ const p = +localStorage.getItem('maps_pop'); if(p) r.pop = p; }
-    r.text = interpret(fig, r);
+    r.text = r.fixedText || interpret(fig, r);
     applyColorOv(fig, r);
-    curRes = r;
+    curRes = r; if(r.blank){ baseLayer.setVisible(false); hybridTop.setVisible(false); }   // 현황백판: 배경 지도 없이 흰 바탕
     r.layers.forEach((L,i)=>{ L.ol.setZIndex(L.isBase ? 100-i : (L.z ?? 300-i)); figLayers.push(L.ol); map.addLayer(L.ol); });
     $('figSrc').textContent = '자료: ' + r.srcLabel;
     renderSide(fig, r);
@@ -1946,10 +2138,11 @@ $('side').addEventListener('click', e=>{ if(e.target.dataset && e.target.dataset
 function renderSide(fig, r){
   const srcCls = r.mode==='api' ? 'api' : r.mode==='file' ? 'file' : 'report';
   const srcTxt = r.mode==='api' ? 'API' : r.mode==='file' ? '첨부 파일' : '보고서 자료';
-  let h = `<div class="sec">범례 <span class="src ${srcCls}">${srcTxt}</span></div>`;
+  let h = (GUIDE[fig.no] ? `<div class="guide-tag" title="공원녹지 기본계획 수립지침 <표 4-1> 기초조사 항목">📘 수립지침: ${esc(GUIDE[fig.no])}</div>` : '') + `<div class="sec">범례 <span class="src ${srcCls}">${srcTxt}</span></div>`;
   if(!r.layers.length) h += `<div class="ctl hint">그릴 레이어가 없습니다.</div>`;
   h += r.layers.map((L,i)=>`<div class="lyr"><label><input type="checkbox" data-li="${i}" checked> ${esc(L.name)}${L.isBase?' <span class="cnt">(배경)</span>':''}
       ${L.features ? `<span class="cnt">(${L.features.length.toLocaleString()})</span>` : ''}</label>
+      ${L.crs ? `<div class="crs-note" title="${esc(L.crs.how)}">🧭 ${esc(crsLabel(L.crs.code))} <span>· ${esc(L.crs.how)}</span></div>` : ''}
       ${L.isBase ? '' : `<ul class="leg">${legendItems(L.R, L.name).map((it,j)=> L.features && it.sym.color ? `<li>${L.R && L.R.type==='cat' ? `<input type="checkbox" class="lg-on" data-off="${i}|${j}" title="이 항목 켜기·끄기" ${L.R.off && L.R.off.has(String(it.label)) ? '' : 'checked'}>` : ''}<label class="swc" title="눌러서 색 바꾸기"><input type="color" data-col="${i}|${j}" value="${hexOf(it.sym.color)}">${swatch(it.sym)}</label><span>${esc(it.label)}</span></li>` : `<li>${swatch(it.sym)}<span>${esc(it.label)}</span></li>`).join('')}</ul>`}</div>`).join('');
   if(r.layers.some(L=>L.features)) h += `<div class="ctl hint">🎨 범례의 색 칸을 누르면 색을 바꿀 수 있습니다 (이 브라우저에 기억${Object.keys(colorOv(fig)).length ? ` · <a href="#" data-act="colReset">원래 색으로</a>` : ''})</div>`;
   if(r.fieldSel){
@@ -1970,7 +2163,7 @@ function renderSide(fig, r){
     const val = v => st.geom==='poly' ? fmt(ha(v),1) : st.geom==='line' ? fmt(km(v),1) : fmt(v,0);
     h += `<div class="sec">${esc(st.title)}</div><table class="st"><tr><th>분류</th><th>${unit}</th><th>%</th></tr>`;
     h += rows.map(x=>`<tr><td>${x.color ? `<span class="bar" style="background:${rgba(x.color)}"></span>` : ''}${esc(x.label)}${st.counts && st.counts[x.label] ? ` <span class="hint">${st.counts[x.label]}개소</span>` : ''}</td><td>${val(x.v)}</td><td>${fmt(x.pct)}</td></tr>`).join('');
-    h += `<tr><td><b>합계</b></td><td><b>${val(st.total)}</b></td><td>${st.pctOwn ? '' : '100.0'}</td></tr></table>`;
+    h += `<tr><td><b>${esc(st.totalLabel||'합계')}</b></td><td><b>${val(st.total)}</b></td><td>${st.pctOwn ? '' : '100.0'}</td></tr></table>`;
   });
   if(r.text && r.text.length) h += `<div class="sec">해석</div><div class="interp">${r.text.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`;
   if(r.caveat) h += `<div class="caveat">※ ${esc(r.caveat)}</div>`;
@@ -2026,7 +2219,7 @@ async function exportInto(dest, fmts){
   for(const f of fmts) if(FMT_FILE[f] && !FMT_FILE[f][2]) dest.file(title + FMT_FILE[f][1], await FMT_FILE[f][0](title));
   if(!curRes || !curRes.layers.some(L=>L.features)) return fmts.some(f=>f!=='png' && !(FMT_FILE[f] && !FMT_FILE[f][2])) ? `${title}: 도형 레이어가 없어 그림 형식만 넣음` : null;
   for(const f of fmts){
-    if(f==='png' || FMT_FILE[f]){ if(FMT_FILE[f] && FMT_FILE[f][2]){ dest.file(title + FMT_FILE[f][1], await FMT_FILE[f][0](title)); if(f==='cad') dest.file('CAD_읽어보기.txt', CAD_README); } continue; }
+    if(f==='png' || FMT_FILE[f]){ if(FMT_FILE[f] && FMT_FILE[f][2]){ dest.file(title + FMT_FILE[f][1], await FMT_FILE[f][0](title)); if(f==='cad') dest.file('CAD_읽어보기.txt', CAD_README()); } continue; }
     const sub = fmts.length > 1 ? dest.folder(title + FMT_NAME[f]) : dest;
     if(f==='gis') await exportGeoJSON(title, sub);
     if(f==='shp') await exportSHP(title, sub);
@@ -2169,7 +2362,7 @@ async function aiBlob(title){
   return doc.output('blob');
 }
 // DXF (R12): 분류마다 레이어를 나누고 레이어 색을 그림 색에 가장 가까운 캐드 색으로. 한글은 \U+ 표기 (AutoCAD·캐드 프로그램이 한글로 보여 줌)
-const CAD_README = 'DXF(R12, 좌표계 EPSG:5186 GRS80 중부원점, 단위 m)\r\n- 분류(용도지역·공원 종류 등)마다 레이어가 나뉘어 있어 레이어 색만 바꾸면 됩니다.\r\n- DWG가 필요하면 AutoCAD 등에서 이 DXF를 열고 「다른 이름으로 저장 → DWG」 하세요 (브라우저에서는 DWG를 직접 만들 수 없습니다).\r\n- 래스터(표고·경사 등) 그림은 CAD에 들어가지 않습니다.\r\n';
+const CAD_README = () => 'DXF(R12, 좌표계 ' + crsLabel(PROJ_CRS) + ', 단위 m)\r\n- 분류(용도지역·공원 종류 등)마다 레이어가 나뉘어 있어 레이어 색만 바꾸면 됩니다.\r\n- DWG가 필요하면 AutoCAD 등에서 이 DXF를 열고 「다른 이름으로 저장 → DWG」 하세요 (브라우저에서는 DWG를 직접 만들 수 없습니다).\r\n- 래스터(표고·경사 등) 그림은 CAD에 들어가지 않습니다.\r\n';
 const dxfEsc = t => String(t).replace(/[^\x20-\x7e]/g, ch=>'\\U+' + ch.charCodeAt(0).toString(16).toUpperCase().padStart(4,'0'));
 function aciOf(col){
   const [r,g,b] = col.map(v=>v/255), mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn, sat = mx ? d/mx : 0;
@@ -2275,7 +2468,7 @@ async function exportGeoJSON(title, into){
 
 /* ---- SHP 쓰기 (EPSG:5186, UTF-8) ---- */
 const PRJ_5186 = 'PROJCS["KGD2002 / Central Belt 2010",GEOGCS["KGD2002",DATUM["Korean_Geodetic_Datum_2002",SPHEROID["GRS 1980",6378137,298.257222101,AUTHORITY["EPSG","7019"]],AUTHORITY["EPSG","6737"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4737"]],PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",38],PARAMETER["central_meridian",127],PARAMETER["scale_factor",1],PARAMETER["false_easting",200000],PARAMETER["false_northing",600000],UNIT["metre",1,AUTHORITY["EPSG","9001"]],AUTHORITY["EPSG","5186"]]';
-const to5186 = c => proj4('EPSG:3857', 'EPSG:5186', [c[0], c[1]]);
+const to5186 = c => proj4('EPSG:3857', PROJ_CRS, [c[0], c[1]]);   // 이름은 그대로지만 설정한 좌표계로 바꿈
 function ringArea(r){ let s = 0; for(let i=0;i<r.length-1;i++) s += r[i][0]*r[i+1][1] - r[i+1][0]*r[i][1]; return s/2; }
 function shpParts(g, kind){
   const t = g.getType(); let parts = [];
@@ -2382,10 +2575,10 @@ async function exportSHP(title, into){
       const nm = groups.length > 1 ? `${base}_${kind}` : base;
       const w = writeShp(feats, kind);
       zip.file(nm+'.shp', w.shp); zip.file(nm+'.shx', w.shx); zip.file(nm+'.dbf', w.dbf);
-      zip.file(nm+'.prj', PRJ_5186); zip.file(nm+'.cpg', 'UTF-8'); zip.file(nm+'.qml', qmlFor(L, kind));
+      zip.file(nm+'.prj', prjWkt(PROJ_CRS)); zip.file(nm+'.cpg', 'UTF-8'); zip.file(nm+'.qml', qmlFor(L, kind));
     }
   }
-  zip.file('읽어보기.txt', readme(title) + '\r\n좌표계: EPSG:5186 (GRS80 중부원점). 글자 인코딩 UTF-8. 같은 이름의 .qml이 있어 QGIS로 열면 색이 적용됩니다.\r\n' + extra);
+  zip.file('읽어보기.txt', readme(title) + '\r\n좌표계: ' + crsLabel(PROJ_CRS) + '. 글자 인코딩 UTF-8. 같은 이름의 .qml이 있어 QGIS로 열면 색이 적용됩니다.\r\n' + extra);
   return into ? null : zip.generateAsync({type:'blob', compression:'DEFLATE'});
 }
 
@@ -2452,7 +2645,7 @@ async function exportQGZ(title, into){
   const qgs = `<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
 <qgis projectname="${xa(title)}" version="3.42.2-Münster">
 <title>${xa(title)}</title>
-<projectCrs><spatialrefsys nativeFormat="Wkt"><wkt></wkt><proj4>+proj=tmerc +lat_0=38 +lon_0=127 +k=1 +x_0=200000 +y_0=600000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs</proj4><srsid>28050</srsid><srid>5186</srid><authid>EPSG:5186</authid><description>KGD2002 / Central Belt 2010</description><projectionacronym>tmerc</projectionacronym><ellipsoidacronym>EPSG:7019</ellipsoidacronym><geographicflag>false</geographicflag></spatialrefsys></projectCrs>
+<projectCrs><spatialrefsys nativeFormat="Wkt"><wkt>${xa(prjWkt(PROJ_CRS))}</wkt><proj4>${xa(crsOf(PROJ_CRS)[3] || (PROJ_CRS==='EPSG:4326' ? '+proj=longlat +datum=WGS84 +no_defs' : '+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +wktext +no_defs'))}</proj4><srid>${PROJ_CRS.slice(5)}</srid><authid>${PROJ_CRS}</authid><description>${xa(crsOf(PROJ_CRS)[1])}</description><geographicflag>${PROJ_CRS==='EPSG:4326'}</geographicflag></spatialrefsys></projectCrs>
 <layer-tree-group><customproperties/>
 ${tree}
 </layer-tree-group>
@@ -2475,7 +2668,7 @@ $('regionName').textContent = REGION.name;
 document.title = REGION.name + ' 공원녹지 기본계획 · 주제도';
 $('homeBtn').title = REGION.name + ' 전체';
 if(!IS_YJ) $('backdropBtn').style.display = 'none';     // 현황백판은 양주시 그림 틀에 맞춰져 있음
-$('allBtn').onclick = e=>{ e.stopPropagation(); const m = $('allMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); };
+$('allBtn').onclick = e=>{ e.stopPropagation(); const m = $('allMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('crsMenu').style.display = 'none'; $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); };
 $('allMenu').onclick = e=> e.stopPropagation();
 $('allFiles').onclick = ()=>{ $('allMenu').style.display = 'none'; pickFor('__all__', ''); };
 $('allDir').onclick = ()=>{ $('allMenu').style.display = 'none'; pickTarget = '__all__'; $('pickDir').click(); };
@@ -2526,6 +2719,25 @@ $('regionGo').onclick = ()=>{ const q = $('regionQ').value.trim(); if(!q) return
 $('regionQ').addEventListener('input', renderRegionList);
 $('regionQ').addEventListener('keydown', e=>{ if(e.key!=='Enter') return; const sh = $('regionList')._shown || []; if(sh.length===1) switchRegion(sh[0][0]); else $('regionGo').click(); });
 document.addEventListener('click', ()=>{ $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); });
+// 좌표계 메뉴
+function crsRender(){
+  $('crsNow').textContent = PROJ_CRS; document.querySelectorAll('.crsNow').forEach(b=> b.textContent = PROJ_CRS);
+  const q = ($('crsQ').value||'').trim().toLowerCase();
+  const grp = [['Korea 2000 (GRS80 · 세계측지계)', k=>k[4]==='g'], ['Korean 1985 (베셀 · 옛 측지계)', k=>k[4]==='b'], ['경위도 · 웹지도', k=>k[4]==='w' || k[4]==='m']];
+  $('crsList').innerHTML = grp.map(([g, t])=>{ const ks = KCRS.filter(t).filter(k=>!q || (k[0]+' '+k[1]+' '+k[2]).toLowerCase().includes(q)); if(!ks.length) return '';
+    return `<div class="cg">${g}</div>` + ks.map(k=>`<div class="ci${k[0]===PROJ_CRS?' on':''}" data-crs="${k[0]}"><span class="cc">${k[0].slice(5)}</span><span>${esc(k[1])}<small>${esc(k[2])}</small></span></div>`).join(''); }).join('') || '<div class="ci">찾는 좌표계가 없습니다</div>';
+  const used = (curRes ? curRes.layers : []).filter(L=>L.crs);
+  $('crsUsed').innerHTML = used.length ? used.map(L=>`<div>📄 <b>${esc(L.name)}</b> — ${esc(crsLabel(L.crs.code))} <span style="color:#6b776e">· ${esc(L.crs.how)}</span></div>`).join('') : '<div style="color:#6b776e">지금 그림에 첨부한 파일이 없습니다 (공공 API 자료는 지도에 맞춰 바로 그립니다)</div>';
+}
+$('crsBtn').onclick = e=>{ e.stopPropagation(); const m = $('crsMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('allMenu').style.display = 'none'; $('regionMenu').style.display = 'none'; if(show){ crsRender(); $('crsQ').focus(); } };
+$('crsMenu').addEventListener('click', e=>{ e.stopPropagation(); const it = e.target.closest('[data-crs]'); if(!it) return;
+  const before = PROJ_CRS; PROJ_CRS = it.dataset.crs; localStorage.setItem('maps_crs', PROJ_CRS); crsRender();
+  info(`좌표계: ${crsLabel(PROJ_CRS)} — 내보내기와 좌표계 표기가 없는 자료에 씁니다`);
+  if(before !== PROJ_CRS && cur && curRes && curRes.layers.some(L=>L.crs && /설정 좌표계/.test(L.crs.how))) showFigure(cur);   // 좌표계 표기 없는 자료는 새 좌표계로 다시 읽기
+});
+$('crsQ').oninput = crsRender;
+document.addEventListener('click', ()=>{ $('crsMenu').style.display = 'none'; });
+crsRender();
 
 (async ()=>{
   setBase();
