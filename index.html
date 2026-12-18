@@ -248,6 +248,7 @@
   .grid td:has(> .st-badge) > .cell{display:inline-block;min-width:0;vertical-align:middle;padding-right:2px}
   .grid td > .st-badge{margin-left:2px;pointer-events:none;vertical-align:middle}
   .st-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:17px;vertical-align:middle;white-space:nowrap}
+  .st-guess{border-style:dashed!important} .st-존치{background:#e7f5ff;color:#1c5d99;border:1px solid #a5d8ff}
   .st-확인{background:#ffc9c9;color:#b02525;border:1px dashed #f03e3e} .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#c3ece9;color:#0b5c5a;border:1px solid #8fd3cf} .st-해제{background:#e6d3bd;color:#6b4a26;border:1px solid #cfb08c}
 </style>
 </head>
@@ -613,10 +614,34 @@ function rowUnsure(s, r){
   const k = bgKey(s.cinfo?.[r]?.[kc]?.css); return k ? (statusColors(s).get(k) || '') : '';
 }
 const UNSURE_BG = '#ffe3e3';
+// 통계 미수록 행: 엑셀에 폐지·실효 기록이 없으므로 다른 자료에 남아 있는지로 상태를 추정해 표시
+//  · 2026 도시계획시설 조서에 있으면 → 「존치」 (결정은 살아 있고 통계에만 빠짐)
+//  · 공녹기(2020)에만 있고 조서·통계에 없으면 → 그 뒤 없어진 것: 최초 결정이 2000.7.1. 이전이면 일몰제 「실효」, 아니면 「폐지」 (추정)
+function rowGuess(s, r){
+  if(!s.hdr || r < s.hdr.first || rowStatus(s, r)) return null;
+  const row = s.rows[r] || [], kc = kindCol(s);
+  if(kc < 0 || !/^현황\s*\(\s*미수록\s*\)$/.test(String(row[kc]??'').trim())) return null;   // 「현황(미수록)」 행만 (묶음 제목 행 제외)
+  const note = row.map(v=>String(v??'')).find(t=>/통계\s*미수록|통계\s*누락/.test(t)); if(!note) return null;
+  if(/고시에만/.test(note)) return {st:'존치', label:'존치', tip:'최근 고시 결정조서에는 있는데 발주처 통계에만 빠져 있습니다 (폐지·실효 아님으로 보임). 통계 누락인지 확인 필요'};
+  const dates = row.map(v=> v instanceof Date ? v.toISOString().slice(0,10) : String(v??'')).map(t=>(t.match(/^(19|20)\d{2}-\d{2}-\d{2}/)||[])[0]).filter(Boolean).sort();
+  const first = dates[0] || '';
+  if(/공녹기에만/.test(note)){
+    const st = first && first <= '2000-07-01' ? '실효' : '폐지';
+    return {st, label: st + '?', tip: `발주처 통계와 2026 도시계획시설 조서에 모두 없고 2020 공원녹지기본계획에만 있습니다 → 그 뒤 없어진 것으로 보입니다.${first ? ` 최초 결정 ${first}` : ''}${st==='실효' ? ' (2000.7.1. 이전 결정 → 2020.7.1. 장기미집행 공원 일몰제 실효로 추정)' : ''}. 고시문으로 확인 필요`};
+  }
+  return {st:'존치', label:'존치', tip:'2026 도시계획시설 조서에는 결정이 남아 있는데 발주처 통계에만 빠져 있습니다 (폐지·실효 아님으로 보임). 통계 누락인지 확인 필요'};
+}
 function statusBadge(s, r, c){
+  if(s.hdr && r >= s.hdr.first && c === s.hdr.name && c !== kindCol(s)){   // 통계 미수록 행의 추정 상태는 넓은 공원명 칸 옆에
+    const gs = rowGuess(s, r);
+    return gs ? `<span class="st-badge st-${gs.st} st-guess" title="${esc(gs.tip)}">${gs.label}</span>` : '';
+  }
   if(!s.hdr || r < s.hdr.first || c !== kindCol(s)) return '';
   const st = rowStatus(s, r);
-  if(!st){ const g = rowUnsure(s, r);
+  if(!st){
+    const gs = rowGuess(s, r);
+    if(gs) return s.hdr.name >= 0 && s.hdr.name !== c ? '' : `<span class="st-badge st-${gs.st} st-guess" title="${esc(gs.tip)}">${gs.label}</span>`;
+    const g = rowUnsure(s, r);
     return g ? `<span class="st-badge st-확인" title="엑셀 칸 색은 ${g} 색인데, 발주처 통계(맨 끝 「대조 결과」 칸)에 「통계상 ${g}」 기록이 없습니다 — ${g}인지 확인 필요 (대시보드 화면에서만 다른 색으로 표시)">확인 필요</span>` : ''; }
   // 이 행의 칸 색에 맞춘 색 (칸보다 조금 진한 바탕 + 같은 계열의 진한 글자)
   let sty = '';
