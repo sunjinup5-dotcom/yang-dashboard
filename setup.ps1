@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $SITE  = 'https://sunjinup5-dotcom.github.io/yang-dashboard/'
 $MAPS  = $SITE + 'maps.html'
 $USERJS = $SITE + 'eum-gosi-pdf.user.js'
-$DONE  = Join-Path $PSScriptRoot '.setup-done'
+$DONE  = Join-Path $PSScriptRoot ".setup-done-$env:COMPUTERNAME"   # 컴퓨터마다 따로 (OneDrive로 폴더가 동기화돼도 새 컴퓨터는 다시 세팅)
 
 function Pause-Step($msg) { Write-Host ''; Read-Host "  $msg 끝났으면 Enter" | Out-Null }
 
