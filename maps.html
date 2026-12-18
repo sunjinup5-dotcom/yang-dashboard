@@ -49,6 +49,7 @@
   .cat.shut{color:#8a958c}
   .cat-grp{margin-top:6px;padding:9px 12px 6px;font-size:12px;font-weight:800;color:#2f7d4f;background:#f1f7f2;border-top:2px solid #2f7d4f}
   .cat-grp span{font-weight:500;font-size:10.5px;color:#6b776e}
+  .leg .lg-on{margin:0 2px 0 0;width:13px;height:13px;vertical-align:middle;accent-color:#2f7d4f}
   .leg .swc{position:relative;cursor:pointer;display:inline-flex} .leg .swc input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;padding:0;border:0}
   .leg .swc:hover .sw{outline:2px solid #2f7d4f;outline-offset:1px}
   .fig{display:flex;gap:6px;align-items:baseline;padding:5px 10px 5px 12px;font-size:12.5px;cursor:pointer;border-left:3px solid transparent}
@@ -371,7 +372,7 @@ const FIGS_ = [
   ['도1','양주시 공원서비스권역 및 소외지역 분석도'],['도2','양주시 공원서비스 수준(30m 격자 중첩 횟수) 분석도'],
   ['도3','양주시 공원확충 후보부지 분석도'],['도4','양주시 집계구별 공원서비스 소외인구 분포도'],
   ['도5','양주시 공원서비스 소외지역 내 국공유지 현황도'],['도6','양주시 소외지역 내 연속 국공유지(1만㎡ 이상) 현황도'],
-  ['U1','양주시 용도지역'],['U2','양주시 용도지구'],['U3','양주시 용도구역 (개발제한구역·도시자연공원구역)'],['U4','양주시 지구단위계획구역·개발행위허가제한지역'],
+  ['U0','양주시 토지이용계획 종합 (토지이음 보기)'],['U1','양주시 용도지역'],['U2','양주시 용도지구'],['U3','양주시 용도구역 (개발제한구역·도시자연공원구역)'],['U4','양주시 지구단위계획구역·개발행위허가제한지역'],
   ['U5','양주시 산림 관련 지역·지구 (산림보호구역·백두대간·임업진흥권역)'],['U6','양주시 농업진흥지역'],['U7','양주시 환경 관련 지역·지구 (상수원·습지·야생생물·가축사육제한 등)'],
   ['U8','양주시 국가유산·교육환경 보호구역'],['U9','양주시 재해 관련 지역 (급경사재해예방·재해위험지구)'],['U10','양주시 개발·산업 관련 지역·지구 (개별법령)'],
   ['U11','양주시 도시계획시설 전체'],['U12','양주시 도시계획시설 — 도로'],['U13','양주시 도시계획시설 — 교통시설'],['U14','양주시 도시계획시설 — 공간시설'],
@@ -387,7 +388,7 @@ const CATS = [
   ['인문환경 (토지이용·시설·문화)', n => /^2-(4[1-9]|5\d|6[0-3])$/.test(n)],
   ['공원·녹지 현황', n => /^2-(6[4-9]|7\d)$/.test(n)],
   ['공원서비스·후보부지 분석', n => /^(도|A)/.test(n)],
-  ['토지이음 ① 「국토계획법」에 따른 지역·지구', n => /^U[1-4]$/.test(n)],
+  ['토지이음 ① 「국토계획법」에 따른 지역·지구', n => /^U[0-4]$/.test(n)],
   ['토지이음 ② 다른 법령(개별법령)에 따른 지역·지구', n => /^U([5-9]|10)$/.test(n)],
   ['토지이음 ③ 도시계획시설', n => /^U(1[1-9]|20)$/.test(n)],
 ];
@@ -430,26 +431,32 @@ const API = {
   '2-66': {kind:'vw', upis:'green', layers:[[UPIS,'도시계획 공간시설']], src:'브이월드 도시계획(공간시설) 중 녹지'},
   '2-67': {kind:'vw', upis:'plaza', layers:[[UPIS,'도시계획 공간시설']], src:'브이월드 도시계획(공간시설) 중 광장·공공공지'},
   // 토지이음 토지이용계획과 같은 구분 (브이월드 2D 데이터 API 레이어 — 토지이음과 같은 국토부 자료)
-  'U1':  {kind:'vw', byLayer:'zone', layers:[['LT_C_UQ111','도시지역'],['LT_C_UQ112','관리지역'],['LT_C_UQ113','농림지역'],['LT_C_UQ114','자연환경보전지역']], src:'브이월드 용도지역(국토계획법)'},
-  'U2':  {kind:'vw', byLayer:true, layers:[['LT_C_UQ121','경관지구'],['LT_C_UQ123','고도지구'],['LT_C_UQ124','방화지구'],['LT_C_UQ125','방재지구'],['LT_C_UQ126','보호지구'],['LT_C_UQ128','취락지구'],['LT_C_UQ129','개발진흥지구'],['LT_C_UQ130','특정용도제한지구']], src:'브이월드 용도지구(국토계획법)'},
-  'U3':  {kind:'vw', byLayer:true, layers:[['LT_C_UD801','개발제한구역'],['LT_C_UQ162','도시자연공원구역']], src:'브이월드 용도구역(국토계획법)', sub:'시가화조정구역·수산자원보호구역은 브이월드에 없어 빠짐'},
-  'U4':  {kind:'vw', byLayer:true, layers:[['LT_C_UPISUQ161','지구단위계획구역'],['LT_C_UPISUQ171','개발행위허가제한지역']], src:'브이월드 지구단위계획·개발행위허가제한지역'},
-  'U5':  {kind:'vw', byLayer:true, layers:[['LT_C_UF151','산림보호구역'],['LT_C_UF901','백두대간보호지역'],['LT_C_UF602','임업 및 산촌 진흥권역']], src:'브이월드 산림 관련 지역·지구'},
-  'U6':  {kind:'vw', layers:[['LT_C_AGRIXUE101','농업진흥지역']], src:'브이월드 농업진흥지역도'},
-  'U7':  {kind:'vw', byLayer:true, layers:[['LT_C_UM710','상수원보호구역'],['LT_C_UM901','습지보호지역'],['LT_C_UM221','야생생물보호구역'],['LT_C_UM301','대기환경규제지역'],['LT_C_UM000','가축사육제한구역']], src:'브이월드 환경 관련 지역·지구'},
-  'U8':  {kind:'vw', byLayer:true, layers:[['LT_C_UO301','국가유산 보호구역'],['LT_C_UO501','전통사찰보존구역'],['LT_C_UO101','교육환경보호구역']], src:'브이월드 국가유산·교육환경 보호구역'},
-  'U9':  {kind:'vw', byLayer:true, layers:[['LT_C_UP401','급경사재해예방지역'],['LT_C_UP201','재해위험지구']], src:'브이월드 재해 관련 지역'},
-  'U10': {kind:'vw', byLayer:true, layers:[['LT_C_LHZONE','사업지구(LH)'],['LT_C_UD610','국민임대주택단지'],['LT_C_UD620','보금자리주택지구'],['LT_C_UD601','주거환경개선지구'],['LT_C_UB901','시장정비구역'],['LT_C_UH501','유통단지'],['LT_C_UH701','벤처기업육성지역'],['LT_C_UH402','자유무역지역'],['LT_C_UO601','관광지'],['LT_C_UJ401','온천지구']], src:'브이월드 개별법령 지역·지구'},
-  'U11': {kind:'vw', byLayer:true, layers:[['LT_C_UPISUQ151','도로'],['LT_C_UPISUQ152','교통시설'],['LT_C_UPISUQ153','공간시설'],['LT_C_UPISUQ154','유통·공급시설'],['LT_C_UPISUQ155','공공·문화체육시설'],['LT_C_UPISUQ156','방재시설'],['LT_C_UPISUQ157','보건위생시설'],['LT_C_UPISUQ158','환경기초시설'],['LT_C_UPISUQ159','기타기반시설']], src:'브이월드 도시계획시설'},
-  'U12': {kind:'vw', layers:[['LT_C_UPISUQ151','도시계획시설(도로)']], src:'브이월드 도시계획시설(도로)'},
-  'U13': {kind:'vw', layers:[['LT_C_UPISUQ152','도시계획시설(교통시설)']], src:'브이월드 도시계획시설(교통시설)'},
-  'U14': {kind:'vw', layers:[['LT_C_UPISUQ153','도시계획시설(공간시설)']], src:'브이월드 도시계획시설(공간시설)'},
-  'U15': {kind:'vw', layers:[['LT_C_UPISUQ154','도시계획시설(유통·공급시설)']], src:'브이월드 도시계획시설(유통공급시설)'},
-  'U16': {kind:'vw', layers:[['LT_C_UPISUQ155','도시계획시설(공공·문화체육시설)']], src:'브이월드 도시계획시설(공공문화체육시설)'},
-  'U17': {kind:'vw', layers:[['LT_C_UPISUQ156','도시계획시설(방재시설)']], src:'브이월드 도시계획시설(방재시설)'},
-  'U18': {kind:'vw', layers:[['LT_C_UPISUQ157','도시계획시설(보건위생시설)']], src:'브이월드 도시계획시설(보건위생시설)'},
-  'U19': {kind:'vw', layers:[['LT_C_UPISUQ158','도시계획시설(환경기초시설)']], src:'브이월드 도시계획시설(환경기초시설)'},
-  'U20': {kind:'vw', layers:[['LT_C_UPISUQ159','도시계획시설(기타기반시설)']], src:'브이월드 도시계획시설(기타기반시설)'},
+  'U0':  {kind:'eum', src:'브이월드 토지이용계획(토지이음과 같은 국토부 자료)', groups:[
+    {name:'용도지역', fill:true, layers:[['LT_C_UQ111','도시지역'],['LT_C_UQ112','관리지역'],['LT_C_UQ113','농림지역'],['LT_C_UQ114','자연환경보전지역']]},
+    {name:'용도지구', fill:false, layers:[['LT_C_UQ121','경관지구'],['LT_C_UQ123','고도지구'],['LT_C_UQ124','방화지구'],['LT_C_UQ125','방재지구'],['LT_C_UQ126','보호지구'],['LT_C_UQ128','취락지구'],['LT_C_UQ129','개발진흥지구'],['LT_C_UQ130','특정용도제한지구']]},
+    {name:'용도구역', fill:false, layers:[['LT_C_UD801','개발제한구역'],['LT_C_UQ162','도시자연공원구역'],['LT_C_UPISUQ161','지구단위계획구역'],['LT_C_UPISUQ171','개발행위허가제한지역']]},
+    {name:'국토계획법 외의 법령에 따른 지역·지구', fill:false, layers:[['LT_C_UF151','산림보호구역'],['LT_C_UF901','백두대간보호지역'],['LT_C_UF602','임업 및 산촌 진흥권역'],['LT_C_AGRIXUE101','농업진흥지역'],['LT_C_UM710','상수원보호구역'],['LT_C_UM901','습지보호지역'],['LT_C_UM221','야생생물보호구역'],['LT_C_UM301','대기환경규제지역'],['LT_C_UM000','가축사육제한구역'],['LT_C_UO301','국가유산 보호구역'],['LT_C_UO501','전통사찰보존구역'],['LT_C_UO101','교육환경보호구역'],['LT_C_UP401','급경사재해예방지역'],['LT_C_UP201','재해위험지구'],['LT_C_LHZONE','사업지구(LH)'],['LT_C_UD610','국민임대주택단지'],['LT_C_UD620','보금자리주택지구'],['LT_C_UD601','주거환경개선지구'],['LT_C_UB901','시장정비구역'],['LT_C_UH501','유통단지'],['LT_C_UH701','벤처기업육성지역'],['LT_C_UH402','자유무역지역'],['LT_C_UO601','관광지'],['LT_C_UJ401','온천지구']]},
+    {name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ151','도로'],['LT_C_UPISUQ152','교통시설'],['LT_C_UPISUQ153','공간시설'],['LT_C_UPISUQ154','유통·공급시설'],['LT_C_UPISUQ155','공공·문화체육시설'],['LT_C_UPISUQ156','방재시설'],['LT_C_UPISUQ157','보건위생시설'],['LT_C_UPISUQ158','환경기초시설'],['LT_C_UPISUQ159','기타기반시설']]}]},
+  'U1':  {kind:'eum', groups:[{name:'용도지역', fill:true, layers:[['LT_C_UQ111','도시지역'],['LT_C_UQ112','관리지역'],['LT_C_UQ113','농림지역'],['LT_C_UQ114','자연환경보전지역']]}], src:'브이월드 용도지역(국토계획법)'},
+  'U2':  {kind:'eum', groups:[{name:'용도지구', fill:false, layers:[['LT_C_UQ121','경관지구'],['LT_C_UQ123','고도지구'],['LT_C_UQ124','방화지구'],['LT_C_UQ125','방재지구'],['LT_C_UQ126','보호지구'],['LT_C_UQ128','취락지구'],['LT_C_UQ129','개발진흥지구'],['LT_C_UQ130','특정용도제한지구']]}], src:'브이월드 용도지구(국토계획법)'},
+  'U3':  {kind:'eum', groups:[{name:'용도구역', fill:false, layers:[['LT_C_UD801','개발제한구역'],['LT_C_UQ162','도시자연공원구역']]}], src:'브이월드 용도구역(국토계획법)', sub:'시가화조정구역·수산자원보호구역은 브이월드에 없어 빠짐'},
+  'U4':  {kind:'eum', groups:[{name:'용도구역', fill:false, layers:[['LT_C_UPISUQ161','지구단위계획구역'],['LT_C_UPISUQ171','개발행위허가제한지역']]}], src:'브이월드 지구단위계획·개발행위허가제한지역'},
+  'U5':  {kind:'eum', groups:[{name:'국토계획법 외의 법령에 따른 지역·지구', fill:false, layers:[['LT_C_UF151','산림보호구역'],['LT_C_UF901','백두대간보호지역'],['LT_C_UF602','임업 및 산촌 진흥권역']]}], src:'브이월드 산림 관련 지역·지구'},
+  'U6':  {kind:'eum', groups:[{name:'국토계획법 외의 법령에 따른 지역·지구', fill:false, layers:[['LT_C_AGRIXUE101','농업진흥지역']]}], src:'브이월드 농업진흥지역도'},
+  'U7':  {kind:'eum', groups:[{name:'국토계획법 외의 법령에 따른 지역·지구', fill:false, layers:[['LT_C_UM710','상수원보호구역'],['LT_C_UM901','습지보호지역'],['LT_C_UM221','야생생물보호구역'],['LT_C_UM301','대기환경규제지역'],['LT_C_UM000','가축사육제한구역']]}], src:'브이월드 환경 관련 지역·지구'},
+  'U8':  {kind:'eum', groups:[{name:'국토계획법 외의 법령에 따른 지역·지구', fill:false, layers:[['LT_C_UO301','국가유산 보호구역'],['LT_C_UO501','전통사찰보존구역'],['LT_C_UO101','교육환경보호구역']]}], src:'브이월드 국가유산·교육환경 보호구역'},
+  'U9':  {kind:'eum', groups:[{name:'국토계획법 외의 법령에 따른 지역·지구', fill:false, layers:[['LT_C_UP401','급경사재해예방지역'],['LT_C_UP201','재해위험지구']]}], src:'브이월드 재해 관련 지역'},
+  'U10': {kind:'eum', groups:[{name:'국토계획법 외의 법령에 따른 지역·지구', fill:false, layers:[['LT_C_LHZONE','사업지구(LH)'],['LT_C_UD610','국민임대주택단지'],['LT_C_UD620','보금자리주택지구'],['LT_C_UD601','주거환경개선지구'],['LT_C_UB901','시장정비구역'],['LT_C_UH501','유통단지'],['LT_C_UH701','벤처기업육성지역'],['LT_C_UH402','자유무역지역'],['LT_C_UO601','관광지'],['LT_C_UJ401','온천지구']]}], src:'브이월드 개별법령 지역·지구'},
+  'U11': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ151','도로'],['LT_C_UPISUQ152','교통시설'],['LT_C_UPISUQ153','공간시설'],['LT_C_UPISUQ154','유통·공급시설'],['LT_C_UPISUQ155','공공·문화체육시설'],['LT_C_UPISUQ156','방재시설'],['LT_C_UPISUQ157','보건위생시설'],['LT_C_UPISUQ158','환경기초시설'],['LT_C_UPISUQ159','기타기반시설']]}], src:'브이월드 도시계획시설'},
+  'U12': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ151','도시계획시설(도로)']]}], src:'브이월드 도시계획시설(도로)'},
+  'U13': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ152','도시계획시설(교통시설)']]}], src:'브이월드 도시계획시설(교통시설)'},
+  'U14': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ153','도시계획시설(공간시설)']]}], src:'브이월드 도시계획시설(공간시설)'},
+  'U15': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ154','도시계획시설(유통·공급시설)']]}], src:'브이월드 도시계획시설(유통공급시설)'},
+  'U16': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ155','도시계획시설(공공·문화체육시설)']]}], src:'브이월드 도시계획시설(공공문화체육시설)'},
+  'U17': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ156','도시계획시설(방재시설)']]}], src:'브이월드 도시계획시설(방재시설)'},
+  'U18': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ157','도시계획시설(보건위생시설)']]}], src:'브이월드 도시계획시설(보건위생시설)'},
+  'U19': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ158','도시계획시설(환경기초시설)']]}], src:'브이월드 도시계획시설(환경기초시설)'},
+  'U20': {kind:'eum', groups:[{name:'도시계획시설', fill:false, layers:[['LT_C_UPISUQ159','도시계획시설(기타기반시설)']]}], src:'브이월드 도시계획시설(기타기반시설)'},
   '2-65': {kind:'svc', mode:'cover', src:'공원 경계 → 유치거리 버퍼 계산'},
   '도1':  {kind:'svc', mode:'cover', src:'공원 경계 → 유치거리 버퍼, 서비스권·소외지역 계산'},
   '2-47': {kind:'osm', q:'edu', src:'OpenStreetMap 학교·유치원·대학 (인증키 필요 없음)'},
@@ -973,18 +980,18 @@ function olStyle(sym){
 }
 function symbolFor(R, f, exprField){
   if(R.type==='single') return R.symbol;
-  if(R.type==='cat'){ const v = f.get(R.field); const c = R.cats.find(c=> String(c.value)===String(v)); return c ? c.symbol : (R.other && R.other.symbol); }
+  if(R.type==='cat'){ const v = f.get(R.field); if(R.off && R.off.has(String(v))) return null; const c = R.cats.find(c=> String(c.value)===String(v)); return c ? c.symbol : (R.other && R.other.symbol); }
   if(R.type==='grad'){ const v = +f.get(exprField || R.field); const c = R.classes.find(c=> v>=c.lo && v<c.hi); return c && c.symbol; }
   return null;
 }
-function vecStyle(R, geom, labelField, exprField){
+function vecStyle(R, geom, labelField, exprField, labelColor){
   return (f, res) => {
     const sym = symbolFor(R, f, exprField); if(!sym) return null;
     const s = olStyle(sym);
     if(!labelField || res > 20) return s;
     const t = f.get(labelField); if(t==null || t==='') return s;
     return [s, new ol.style.Style({text:new ol.style.Text({text:String(t), font:'600 11.5px Malgun Gothic,sans-serif', offsetY: geom==='point' ? -13 : 0, overflow:geom!=='point',
-      fill:new ol.style.Fill({color:'#1f2a22'}), stroke:new ol.style.Stroke({color:'#fff', width:3})})})];
+      fill:new ol.style.Fill({color:labelColor||'#1f2a22'}), stroke:new ol.style.Stroke({color:'#fff', width:3})})})];
   };
 }
 function symOf(geom, color){
@@ -1015,7 +1022,7 @@ function swatch(sym){
 /* ---------- 결과 레이어 ---------- */
 function vectorL(name, features, R, geom, opt={}){
   const L = Object.assign({name, kind:'vector', geom, R, features}, opt);
-  L.ol = new ol.layer.Vector({source:new ol.source.Vector({features}), style:vecStyle(R, geom, opt.labelField, opt.exprField),
+  L.ol = new ol.layer.Vector({source:new ol.source.Vector({features}), style:vecStyle(R, geom, opt.labelField, opt.exprField, opt.labelColor),
     declutter: geom==='point' && !!opt.labelField, renderMode: geom==='poly' && features.length > 3000 ? 'image' : undefined});
   L.ol.set('L', L);
   return L;
@@ -1177,6 +1184,56 @@ async function buildVw(fig, a, fieldChoice){
   return {layers:[L], stats, srcLabel:(a.src || '브이월드') + ` · 조회 ${today()}`,
     fieldSel: cands.length ? {cands, cur:fc} : null,
     caveat:(a.sub ? a.sub + '. ' : '') + '브이월드 최신 자료라 보고서 기준일과 다를 수 있습니다. ' + REGION.name + ' 경계 밖 도형은 대표점 기준으로 뺐고, 경계에 걸친 도형은 통째로 셉니다.'};
+}
+
+// ---- 2-1) 토지이음 보기: 토지이음 「토지이용계획」 범례와 같은 묶음·색 ----
+// 용도지역은 면 색, 나머지(지구·구역·시설)는 색 테두리 + 빨간 이름 글자 (토지이음 지도와 같은 방식)
+const EUM_FILL = [
+  [/제1종전용주거/,[255,247,170]],[/제2종전용주거/,[255,240,150]],[/제1종일반주거/,[255,232,120]],[/제2종일반주거/,[255,218,100]],[/제3종일반주거/,[255,200,85]],[/준주거/,[255,180,90]],[/주거/,[255,225,120]],
+  [/중심상업/,[255,110,110]],[/일반상업/,[255,140,140]],[/근린상업/,[255,175,175]],[/유통상업/,[240,140,170]],[/상업/,[255,150,150]],
+  [/전용공업/,[190,150,225]],[/일반공업/,[205,175,240]],[/준공업/,[222,200,245]],[/공업/,[210,185,240]],
+  [/보전녹지/,[120,195,110]],[/생산녹지/,[165,218,135]],[/자연녹지/,[190,235,165]],[/녹지/,[175,225,150]],
+  [/계획관리/,[110,205,205]],[/생산관리/,[165,225,195]],[/보전관리/,[200,240,240]],[/관리/,[160,220,220]],
+  [/농림/,[150,232,140]],[/자연환경보전/,[95,175,125]],[/도시지역/,[255,228,200]],
+];
+const EUM_LINE = [[225,30,30],[150,85,30],[140,140,140],[40,185,40],[120,230,110],[70,205,180],[40,140,225],[30,30,215],[85,85,85],[205,60,165],[235,140,0],[0,150,150],[120,60,200],[180,0,60]];
+function eumCls(f, nm){
+  const pick = k => { const v = f.get(k); const t = typeof v==='string' ? v.trim() : ''; return t && !/^[\d.\-]+$/.test(t) ? t : ''; };
+  return pick('uname') || pick('atr_nam') || pick('mls_nam') || pick('dgm_nm') || nm;
+}
+async function buildEum(fig, a){
+  const b = await getBoundary(), layers = [], stats = [], miss = [];
+  const total = a.groups.reduce((n,g)=>n+g.layers.length, 0); let done = 0, li = 0;
+  for(const [gi, g] of a.groups.entries()){
+    let all = [];
+    for(const [id, nm] of g.layers){
+      busy(`토지이음 자료 받는 중… ${++done}/${total} (${nm})`);
+      let fs = []; try{ fs = (await vwFeatures(id)).filter(f=>inCity(f, b)); }catch(e){ miss.push(nm); continue; }
+      fs.forEach(f0=>{ const f = f0.clone(); f.set('_layer', nm); f.set('분류', eumCls(f, nm)); all.push(f); });
+    }
+    if(!all.length) continue;
+    let values = [...new Set(all.map(f=>f.get('분류')))];
+    if(values.length > 30){ all.forEach(f=> f.set('분류', f.get('_layer'))); values = [...new Set(all.map(f=>f.get('분류')))]; }   // 이름이 제각각이면 레이어 이름으로
+    values.sort((x,y)=> x.localeCompare(y, 'ko'));
+    const geom = gtype(all[0].getGeometry());
+    const symOfV = (v, j) => {
+      if(g.fill){ const hit = EUM_FILL.find(([re])=>re.test(v)); const c = hit ? hit[1] : EUM_LINE[j % EUM_LINE.length];
+        return {kind:'Fill', color:[...c, 235], outline:[Math.round(c[0]*.75),Math.round(c[1]*.75),Math.round(c[2]*.75),255], outline_width:.12, outline_style:'solid'}; }
+      const c = EUM_LINE[(li + j) % EUM_LINE.length];
+      if(geom==='line') return {kind:'Line', color:[...c,255], width:.6, line_style:'solid'};
+      if(geom==='point') return {kind:'Marker', color:[...c,255], outline:[255,255,255,255], size:3, shape:'circle'};
+      return {kind:'Fill', color:[...c, 0], outline:[...c, 255], outline_width:.55, outline_style:'solid'};
+    };
+    const R = {type:'cat', field:'분류', other:null, cats: values.map((v,j)=>({value:v, label:v, symbol:symOfV(v, j)}))};
+    li += values.length;
+    const L = vectorL(g.name, all, R, geom, g.fill ? {} : {labelField:'분류', labelColor:'#e03131'});
+    L.z = g.fill ? 150 : 300 - gi;
+    layers.push(L);
+    stats.push(Object.assign({title:`${g.name} — ${geom==='poly'?'면적':geom==='line'?'길이':'개수'}`}, statRows(all, f=>f.get('분류'), geom, R)));
+  }
+  if(!layers.length) throw new Error(`브이월드에서 ${REGION.name} 토지이용계획 자료를 받지 못했습니다 (0건)`);
+  return {layers, stats, srcLabel:(a.src || '브이월드') + ` · 조회 ${today()}`,
+    caveat:(a.sub ? a.sub + '. ' : '') + (miss.length ? `받지 못한 레이어: ${miss.join(', ')}. ` : '') + '토지이음과 같은 국토부 자료(브이월드)입니다. 범례의 체크칸으로 항목을 켜고 끄고, 색 칸을 눌러 색을 바꿀 수 있습니다.'};
 }
 
 // ---- 3) 공원서비스권 ----
@@ -1837,14 +1894,14 @@ async function showFigure(fig, opts={}){
     await drawBoundary().catch(e=>console.warn(e));
     const a = API[fig.key];
     const r = mode==='file' ? await buildFile(fig, opts.field) : mode==='report' ? await buildReport(fig)
-      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : await buildBase(fig);
+      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : await buildBase(fig);
     if(seq !== showSeq) return;
     r.mode = mode;
     if(fig.key==='2-64'){ const p = +localStorage.getItem('maps_pop'); if(p) r.pop = p; }
     r.text = interpret(fig, r);
     applyColorOv(fig, r);
     curRes = r;
-    r.layers.forEach((L,i)=>{ L.ol.setZIndex(L.isBase ? 100-i : 300-i); figLayers.push(L.ol); map.addLayer(L.ol); });
+    r.layers.forEach((L,i)=>{ L.ol.setZIndex(L.isBase ? 100-i : (L.z ?? 300-i)); figLayers.push(L.ol); map.addLayer(L.ol); });
     $('figSrc').textContent = '자료: ' + r.srcLabel;
     renderSide(fig, r);
   }catch(e){
@@ -1874,6 +1931,11 @@ $('side').addEventListener('input', e=>{
   L.ol.changed();
   const ov = colorOv(cur); ov[L.name+'|'+it.label] = el.value; localStorage.setItem(colorKey(cur), JSON.stringify(ov));
 });
+$('side').addEventListener('change', e=>{
+  const el = e.target; if(!el.dataset || el.dataset.off==null || !curRes) return;
+  const [li, j] = el.dataset.off.split('|').map(Number), L = curRes.layers[li], it = legendItems(L.R, L.name)[j]; if(!it) return;
+  L.R.off = L.R.off || new Set(); el.checked ? L.R.off.delete(String(it.label)) : L.R.off.add(String(it.label)); L.ol.changed();
+});
 $('side').addEventListener('click', e=>{ if(e.target.dataset && e.target.dataset.act==='colReset' && cur){ localStorage.removeItem(colorKey(cur)); showFigure(cur); } });
 function renderSide(fig, r){
   const srcCls = r.mode==='api' ? 'api' : r.mode==='file' ? 'file' : 'report';
@@ -1882,7 +1944,7 @@ function renderSide(fig, r){
   if(!r.layers.length) h += `<div class="ctl hint">그릴 레이어가 없습니다.</div>`;
   h += r.layers.map((L,i)=>`<div class="lyr"><label><input type="checkbox" data-li="${i}" checked> ${esc(L.name)}${L.isBase?' <span class="cnt">(배경)</span>':''}
       ${L.features ? `<span class="cnt">(${L.features.length.toLocaleString()})</span>` : ''}</label>
-      ${L.isBase ? '' : `<ul class="leg">${legendItems(L.R, L.name).map((it,j)=> L.features && it.sym.color ? `<li><label class="swc" title="눌러서 색 바꾸기"><input type="color" data-col="${i}|${j}" value="${hexOf(it.sym.color)}">${swatch(it.sym)}</label><span>${esc(it.label)}</span></li>` : `<li>${swatch(it.sym)}<span>${esc(it.label)}</span></li>`).join('')}</ul>`}</div>`).join('');
+      ${L.isBase ? '' : `<ul class="leg">${legendItems(L.R, L.name).map((it,j)=> L.features && it.sym.color ? `<li>${L.R && L.R.type==='cat' ? `<input type="checkbox" class="lg-on" data-off="${i}|${j}" title="이 항목 켜기·끄기" ${L.R.off && L.R.off.has(String(it.label)) ? '' : 'checked'}>` : ''}<label class="swc" title="눌러서 색 바꾸기"><input type="color" data-col="${i}|${j}" value="${hexOf(it.sym.color)}">${swatch(it.sym)}</label><span>${esc(it.label)}</span></li>` : `<li>${swatch(it.sym)}<span>${esc(it.label)}</span></li>`).join('')}</ul>`}</div>`).join('');
   if(r.layers.some(L=>L.features)) h += `<div class="ctl hint">🎨 범례의 색 칸을 누르면 색을 바꿀 수 있습니다 (이 브라우저에 기억${Object.keys(colorOv(fig)).length ? ` · <a href="#" data-act="colReset">원래 색으로</a>` : ''})</div>`;
   if(r.fieldSel){
     if(r.fieldSel.multi) Object.entries(r.fieldSel.multi).forEach(([nm, fsel])=>{
