@@ -1121,7 +1121,9 @@ $('dlName').addEventListener('keydown', e=>{ if(e.key==='Enter') $('dlGo').click
    ===================================================================== */
 const YANGJU = ol.proj.fromLonLat([127.0457, 37.7853]);
 const KEY_STORE = 'vworld_api_key';
-let vkey = localStorage.getItem(KEY_STORE) || '';
+// 팀 공용 브이월드 키: 이 브라우저에 저장된 키가 없으면 이걸 씀 (다른 키를 넣고 '적용'하면 그 키를 기억함)
+const DEFAULT_VKEY = 'DCF97957-B9BB-47C1-8AF2-7847CEFDE8A5';
+let vkey = localStorage.getItem(KEY_STORE) || DEFAULT_VKEY;
 $('vkey').value = vkey;
 
 const baseLayer = new ol.layer.Tile();
@@ -1231,7 +1233,7 @@ async function loadVworldParks(){
       }
     }
     vwSrc.clear(); vwSrc.addFeatures(feats);
-    const vc = ($('vwCount')||{});
+    const vc = $('vwCount') || {style:{}};   // 범례가 아직 안 그려졌으면 빈 객체로 (예전엔 여기서 멈춰 아래 채우기가 안 됐음)
     vc.textContent = feats.length ? `(${feats.length})` : (err ? `(⚠ ${err} — 눌러서 다시 시도)` : '(0)');
     vc.style.cursor = err && !feats.length ? 'pointer' : '';
     vc.title = err && !feats.length ? '브이월드에 다시 물어봅니다. 새로 받은 인증키는 브이월드에 반영될 때까지 잠시 「올바르지 않습니다」로 나올 수 있습니다.' : '';
@@ -1272,6 +1274,7 @@ $('baseLayer').onchange = ()=>{ clearHybrid(); setBase(); };
 $('applyKey').onclick = ()=>{
   vkey = $('vkey').value.trim();
   vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
+  if(!vkey){ vkey = DEFAULT_VKEY; $('vkey').value = vkey; }
   clearHybrid(); setBase(); vwSrc.clear(); vwRetries = 0; loadVworldParks();
 };
 

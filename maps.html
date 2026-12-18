@@ -748,7 +748,9 @@ const VIEW_EXT = ol.proj.transformExtent(VIEW_LL, 'EPSG:4326', 'EPSG:3857');
 const CITY_LL = REGION.ll;
 const CITY_EXT = ol.proj.transformExtent(CITY_LL, 'EPSG:4326', 'EPSG:3857');
 const KEY_STORE = 'vworld_api_key';
-let vkey = localStorage.getItem(KEY_STORE) || '';
+// 팀 공용 브이월드 키: 이 브라우저에 저장된 키가 없으면 이걸 씀 (다른 키를 넣고 '적용'하면 그 키를 기억함)
+const DEFAULT_VKEY = 'DCF97957-B9BB-47C1-8AF2-7847CEFDE8A5';
+let vkey = localStorage.getItem(KEY_STORE) || DEFAULT_VKEY;
 $('vkey').value = vkey;
 const baseLayer = new ol.layer.Tile({zIndex:-10});
 const hybridTop = new ol.layer.Tile({zIndex:-9});
@@ -777,6 +779,7 @@ $('baseLayer').onchange = setBase;
 $('applyKey').onclick = ()=>{
   vkey = $('vkey').value.trim();
   vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
+  if(!vkey){ vkey = DEFAULT_VKEY; $('vkey').value = vkey; }
   vwCache.clear(); boundary = null; demData = null; note(''); setBase(); refreshTags(); if(cur) showFigure(cur);
 };
 $('homeBtn').onclick = ()=> fitCity();
