@@ -244,6 +244,8 @@
   .gosi-tbl .empty{padding:14px;color:var(--muted);font-size:12.5px}
   .park-empty{flex:1;display:flex;align-items:center;justify-content:center}
   .new-gosi{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#fff0f0;color:#c92a2a;border:1px solid #ffc9c9;font-size:11px;font-weight:700}
+  .st-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:17px;vertical-align:middle;white-space:nowrap}
+  .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#fff0f6;color:#a61e4d;border:1px solid #faa2c1} .st-해제{background:#fff4e6;color:#c2410c;border:1px solid #ffc078}
 </style>
 </head>
 <body>
@@ -261,8 +263,8 @@
   <section class="panel" id="excelPanel">
     <div class="panel-head">
       <h2>📊 비교 현황</h2>
-      <label class="btn" title="자료 첨부: 엑셀(.xlsx) = 비교표 열기 · PDF·한글(HWPX) = 표를 읽어 비교표에 계획 블록(8열)으로 넣기. 여러 개를 함께 골라도 됩니다. 표 칸에 끌어다 놓아도 됩니다"><svg class="ic-up" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5H6.2a4.2 4.2 0 0 1-.6-8.36 6 6 0 0 1 11.62-1.4A4.6 4.6 0 0 1 17.5 18.5H17"/><path d="M12 20.5v-9M8.6 14.6 12 11.2l3.4 3.4"/></svg>자료 첨부<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv,.pdf,.hwpx,.hwp" multiple></label>
-      <label class="btn" title="폴더 지정: 폴더 안(하위 폴더 포함)에서 엑셀 비교표를 먼저 열고, PDF·한글(HWPX) 자료를 하나씩 확인 창으로 넣습니다. 다른 파일은 건너뜁니다. 폴더를 표 칸에 끌어다 놓아도 됩니다">📁 폴더 지정<input type="file" id="xlsxDir" webkitdirectory directory multiple></label>
+      <label class="btn" style="display:none" title="자료 첨부: 엑셀(.xlsx) = 비교표 열기 · PDF·한글(HWPX) = 표를 읽어 비교표에 계획 블록(8열)으로 넣기. 여러 개를 함께 골라도 됩니다. 표 칸에 끌어다 놓아도 됩니다"><svg class="ic-up" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5H6.2a4.2 4.2 0 0 1-.6-8.36 6 6 0 0 1 11.62-1.4A4.6 4.6 0 0 1 17.5 18.5H17"/><path d="M12 20.5v-9M8.6 14.6 12 11.2l3.4 3.4"/></svg>자료 첨부<input type="file" id="xlsxFile" accept=".xlsx,.xls,.csv,.pdf,.hwpx,.hwp" multiple></label>
+      <label class="btn" style="display:none" title="폴더 지정: 폴더 안(하위 폴더 포함)에서 엑셀 비교표를 먼저 열고, PDF·한글(HWPX) 자료를 하나씩 확인 창으로 넣습니다. 다른 파일은 건너뜁니다. 폴더를 표 칸에 끌어다 놓아도 됩니다">📁 폴더 지정<input type="file" id="xlsxDir" webkitdirectory directory multiple></label>
       <button id="addRow" title="선택한 행 아래에 행 추가 (위 행 서식 복사)">+ 행</button>
       <button id="addCol">+ 열</button>
       <button id="delRow" class="danger">선택 행 삭제</button>
@@ -581,6 +583,23 @@ function renderTabs(){
   el.appendChild(add);
 }
 
+// 폐지·실효·해제 행: 맨 끝 「대조 결과」 칸에만 적혀 있어 스크롤해야 보이므로 「구분」 칸에 표시 (화면 표시만, 엑셀 값은 그대로)
+function kindCol(s){
+  if(s._kindCol !== undefined) return s._kindCol;
+  s._kindCol = -1;
+  if(s.hdr && s.hdr.first > 0) for(let r=0; r<s.hdr.first && s._kindCol<0; r++){ const row = s.rows[r]||[]; for(let c=0; c<Math.min(row.length, 8); c++) if(String(row[c]??'').replace(/\s/g,'')==='구분'){ s._kindCol = c; break; } }
+  return s._kindCol;
+}
+function rowStatus(s, r){
+  const row = s.rows[r]; if(!row) return '';
+  for(let c=row.length-1; c>=0; c--){ const m = String(row[c]??'').match(/통계상\s*(폐지|실효|해제)/); if(m) return m[1]; }
+  return '';
+}
+function statusBadge(s, r, c){
+  if(!s.hdr || r < s.hdr.first || c !== kindCol(s)) return '';
+  const st = rowStatus(s, r); if(!st) return '';
+  return `<span class="st-badge st-${st}" title="발주처 통계상 ${st} (맨 끝 「대조 결과」 칸 내용)">${st}</span>`;
+}
 function cellHtml(s, r, c){
   const ci = s.cinfo?.[r]?.[c];
   if(ci && ci.rich){
@@ -615,7 +634,7 @@ function renderGrid(){
       const st = ci && !ci.rich && (ci.color||ci.bold) ? ` style="${ci.color?'color:'+ci.color+';':''}${ci.bold?'font-weight:700':''}"` : '';
       const ro = ci && (ci.fx || ci.slave);
       const span = ci && !(q && ri>=keepTop) ? `${ci.cs>1?` colspan="${ci.cs}"`:''}${ci.rs>1?` rowspan="${ci.rs}"`:''}` : '';
-      h += `<td class="${d}"${span}><span class="cell${ci&&ci.fx?' fx':''}"${st} contenteditable="${ro?'false':'true'}" data-r="${ri}" data-c="${c}"${ci&&ci.fx?' title="수식 칸: 엑셀에서 계산됩니다"':''}>${cellHtml(s,ri,c)}</span></td>`;
+      h += `<td class="${d}"${span}><span class="cell${ci&&ci.fx?' fx':''}"${st} contenteditable="${ro?'false':'true'}" data-r="${ri}" data-c="${c}"${ci&&ci.fx?' title="수식 칸: 엑셀에서 계산됩니다"':''}>${cellHtml(s,ri,c)}</span>${statusBadge(s,ri,c)}</td>`;
     }
     h += '</tr>';
   });
@@ -1348,16 +1367,19 @@ const cmp = {on:new Set(['s1','s2','s3']), col:{}, scope:localStorage.getItem('c
 const cmpSrc = new ol.source.Vector();
 let cmpMax = 1;
 const cmpLayer = new ol.layer.Vector({source:cmpSrc, zIndex:7, visible:false, declutter:false,
+  // 공원 경계 그대로: 세 자료를 같은 경계 위에 굵기가 다른 겹선으로 (바깥=수립, 가운데=재정비, 안쪽=발주처 현황)
   style: f => {
-    const out = [], z = map.getView().getZoom(), base = z >= 15 ? 34 : z >= 13 ? 24 : 16;
-    CMP_SRC.forEach((S,i)=>{
-      if(!cmp.on.has(S.id)) return;
-      const a = f.get(S.id); if(!(a > 0)) return;
-      const r = Math.max(3, base * Math.sqrt(a / cmpMax));
-      out.push(new ol.style.Style({image:new ol.style.Circle({radius:r, displacement:[(i-1)*(base*0.75), 0],
-        fill:new ol.style.Fill({color:hexA(S.color,.55)}), stroke:new ol.style.Stroke({color:S.color, width:f.get('chg') ? 2.2 : 1.2})}), zIndex: -r}));
+    const out = [], z = map.getView().getZoom(), k = z >= 16 ? 1 : z >= 14 ? .8 : .6;
+    const act = CMP_SRC.filter(S=> cmp.on.has(S.id) && f.get(S.id) > 0);
+    act.forEach((S,i)=>{
+      const w = (act.length - i) * 3.2 * k + 1;
+      out.push(new ol.style.Style({stroke:new ol.style.Stroke({color:hexA(S.color, .95), width:w}),
+        fill: i===act.length-1 ? new ol.style.Fill({color:hexA(S.color, .18)}) : undefined, zIndex:i,
+        image:new ol.style.Circle({radius:(act.length - i) * 4 * k + 3, fill:new ol.style.Fill({color:hexA(S.color, i===act.length-1 ? .9 : .55)}), stroke:new ol.style.Stroke({color:'#fff', width:1})})}));   // 경계 없이 점만 있는 공원
     });
-    if(f.get('chg') && z >= 14) out.push(new ol.style.Style({text:new ol.style.Text({text:f.get('name'), offsetY:-(base+6), font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#222'}), stroke:new ol.style.Stroke({color:'#fff', width:3})})}));
+    if(act.length && z >= 15) out.push(new ol.style.Style({zIndex:9, text:new ol.style.Text({overflow:true,
+      text:f.get('name') + (f.get('chg') ? '\n' + act.map(S=>`${S.short} ${fmtA(f.get(S.id))}`).join(' · ') : ''),
+      font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#222'}), stroke:new ol.style.Stroke({color:'#fff', width:3})})}));
     return out;
   }});
 map.addLayer(cmpLayer);
@@ -1390,7 +1412,9 @@ function cmpPlace(sh, r){
   if(!fs.length) return null;
   const ext = ol.extent.createEmpty(); fs.forEach(f=>ol.extent.extend(ext, f.getGeometry().getExtent()));
   const c = interiorCoord(fs[0]) || ol.extent.getCenter(ext);
-  return {c, how};
+  const gs = fs.map(f=>f.getGeometry()).filter(Boolean);
+  const geom = gs.length===1 ? gs[0].clone() : new ol.geom.GeometryCollection(gs.map(g=>g.clone()));
+  return {c, how, geom};
 }
 function cmpBuild(){
   cmpSrc.clear(); cmp.rows = []; cmp.has = new Map();
@@ -1412,7 +1436,7 @@ function cmpBuild(){
       const p = cmpPlace(sh, r);
       const row = {sheet:sh.name, name, r, ...v, chg, placed:!!p, how: p ? p.how : ''};
       cmp.rows.push(row);
-      if(p){ const f = new ol.Feature(new ol.geom.Point(p.c)); f.setProperties({...v, name, chg, kind:'cmp'}); feats.push(f); CMP_SRC.forEach(S=>{ if(v[S.id] > mx) mx = v[S.id]; }); }
+      if(p){ const f = new ol.Feature(p.geom || new ol.geom.Point(p.c)); f.setProperties({...v, name, chg, kind:'cmp'}); feats.push(f); CMP_SRC.forEach(S=>{ if(v[S.id] > mx) mx = v[S.id]; }); }
     }
   });
   cmpMax = mx; cmpSrc.addFeatures(feats);
@@ -1420,12 +1444,12 @@ function cmpBuild(){
 function cmpRender(){
   const P = $('cmpPanel');
   if(!P.querySelector('.yr-body')) return;
-  if(!state.sheets.length){ P.querySelector('.yr-body').innerHTML = '<div class="yr-msg">비교표 엑셀을 먼저 여세요 (왼쪽 「자료 첨부」).</div>'; return; }
+  if(!state.sheets.length){ P.querySelector('.yr-body').innerHTML = '<div class="yr-msg">비교표 엑셀을 먼저 여세요 (왼쪽 표 칸에 엑셀을 끌어다 놓거나 눌러서 고르기).</div>'; return; }
   cmpBuild();
   const by = new Map();
   cmp.rows.forEach(x=>{ const o = by.get(x.sheet) || {s1:[0,0], s2:[0,0], s3:[0,0]}; CMP_SRC.forEach(S=>{ if(x[S.id] > 0){ o[S.id][0]++; o[S.id][1] += x[S.id]; } }); by.set(x.sheet, o); });
   const on = CMP_SRC.filter(S=>cmp.on.has(S.id));
-  let h = `<table><thead><tr><th rowspan="2">구분</th>${on.map(S=>`<th colspan="2" style="color:${S.color}">${S.short}</th>`).join('')}${on.length>1?'<th rowspan="2">면적 증감<br>(끝−처음)</th>':''}</tr><tr>${on.map(()=>'<th>개소</th><th>면적(㎡)</th>').join('')}</tr></thead><tbody>`;
+  let h = `<table><thead><tr><th rowspan="2">구분</th>${on.map(S=>`<th colspan="2" style="color:${S.color}">${S.short}</th>`).join('')}${on.length>1?`<th rowspan="2" title="가장 최근 자료의 면적에서 가장 처음 자료의 면적을 뺀 값입니다. 그 시트에 없는 자료는 빼고 계산합니다.">면적 변화<br><small style="font-weight:400">${on.at(-1).short} − ${on[0].short}</small></th>`:''}</tr><tr>${on.map(()=>'<th>개소</th><th>면적(㎡)</th>').join('')}</tr></thead><tbody>`;
   const tot = {s1:[0,0], s2:[0,0], s3:[0,0]};
   const line = (lab, o, b, has) => {
     const av = on.filter(S=> !has || has[S.id]!=null);
@@ -1433,7 +1457,8 @@ function cmpRender(){
     return `<tr>${b?'<td><b>'+lab+'</b></td>':'<td>'+esc(lab)+'</td>'}${on.map(S=> has && has[S.id]==null ? '<td class="n muted" colspan="2" title="이 시트에는 이 자료 블록이 없습니다">자료 없음</td>' : `<td class="n">${o[S.id][0]}</td><td class="n">${fmtA(o[S.id][1])}</td>`).join('')}${on.length>1?(d==null?'<td class="n muted">-</td>':`<td class="n ${d>0?'up':d<0?'dn':''}" title="${av[0].short} → ${av[av.length-1].short}">${d>0?'+':''}${fmtA(d)}</td>`):''}</tr>`; };
   if(on.length){
     by.forEach((o,k)=>{ CMP_SRC.forEach(S=>{ tot[S.id][0]+=o[S.id][0]; tot[S.id][1]+=o[S.id][1]; }); h += line(k, o, false, cmp.has.get(k)); });
-    h += line('합계 (자료가 있는 시트만 더함)', tot, true) + '</tbody></table>';
+    h += line('합계', tot, true) + '</tbody></table>';
+    if(on.length>1) h += `<div class="yr-msg" style="text-align:left;padding:6px 9px;font-size:11px">※ 면적 변화 = <b>${on.at(-1).label}</b> 면적 − <b>${on[0].label}</b> 면적. <span style="color:#2b8a3e">+</span>는 그동안 공원 면적이 늘어난 것, <span style="color:#c92a2a">−</span>는 줄어든 것입니다 (그 시트에 없는 자료는 빼고 계산).</div>`;
   } else h = '<div class="yr-msg">위에서 자료를 하나 이상 켜세요.</div>';
   P.querySelector('.yr-body').innerHTML = h;
   cmpLayer.setVisible(true); cmpLayer.changed(); renderLegend();
@@ -1442,10 +1467,10 @@ function cmpOpen(){
   const P = $('cmpPanel');
   P.hidden = false;
   P.innerHTML = `<div class="yr-h">📐 계획별 면적 비교 <span class="hint" style="font-weight:400">현황면적</span><span class="sp"></span><button data-cmp-fold title="접기·펴기">▾</button></div>
-    <div class="cmp-fold"><div class="cmp-lg">${CMP_SRC.map(S=>`<div class="cmp-it"><span class="lg-sw" style="background:${hexA(S.color,.55)};border:1.5px solid ${S.color};border-radius:50%"></span><span class="t">${S.label}</span></div>`).join('')}
+    <div class="cmp-fold"><div class="cmp-lg">
       <div class="cmp-opt"><label><input type="radio" name="cmpScope" value="all" ${cmp.scope==='all'?'checked':''}> 모든 시트</label> <label><input type="radio" name="cmpScope" value="cur" ${cmp.scope==='cur'?'checked':''}> 지금 시트만</label></div></div>
     <div class="yr-body"></div>
-    <div class="yr-foot"><button id="cmpCsv">⬇ 표 CSV</button><span>원 크기 = 면적 · 원을 누르면 그 행으로</span></div></div>`;
+    <div class="yr-foot"><button id="cmpCsv">⬇ 표 CSV</button><span>지도: 공원 경계에 세 자료를 겹선으로 (바깥 수립 · 가운데 재정비 · 안쪽 현황) · 도형을 누르면 그 행으로</span></div></div>`;
   cmpRender();
 }
 $('cmpPanel').addEventListener('click', e=>{
@@ -1490,10 +1515,7 @@ function renderLegend(){
   const nShp = new Set([...bndIdx.keys()]).size;
   const row = (id, on, sw, label, n, title='') => `<label title="${esc(title)}"><input type="checkbox" data-lg="${id}" ${on?'checked':''}><span class="lg-sw" style="${sw}"></span>${label}${n!==''?` <b>${n}</b>`:''}</label>`;
   el.innerHTML = `<div class="lg-h">범례 <button data-lg-fold title="접기·펴기">${el.classList.contains('fold')?'▸':'▾'}</button></div>` +
-    row('shp', bndLayer.getVisible(), 'border:2px solid rgba(46,125,50,.9);background:rgba(46,125,50,.15)', 'SHP 공원 경계', nShp, '첨부한 SHP에서 이름이 맞는 공원') +
-    row('fill', fillLayer.getVisible(), 'border:2px solid #d9480f;background:rgba(253,126,20,.35)', 'SHP에 없어 브이월드로 채움', fillSrc.getFeatures().length, '표의 공원명이 SHP에 없어서 브이월드 도시계획(공원·녹지)에서 이름·직접 연결로 찾아 그림') +
-    row('vw', vwLayer.getVisible(), 'border:2px dashed rgba(240,140,0,.95);background:rgba(240,140,0,.07)', '브이월드 공원·녹지 전체', vwSrc.getFeatures().length, '브이월드 도시계획 공간시설 중 공원·녹지 (도시계획 결정 경계)') +
-    (typeof cmpLayer!=='undefined' && cmpLayer.getVisible() ? '<div class="lg-h" style="margin-top:5px">계획별 현황면적 (원 크기 = 면적)</div>' + CMP_SRC.map(S=>`<div class="lg-it"><span class="lg-sw" style="border:1.5px solid ${S.color};background:${hexA(S.color,.55)};border-radius:50%;width:12px"></span>${S.label}</div>`).join('') : '') +
+    (typeof cmpLayer!=='undefined' && cmpLayer.getVisible() ? '<div class="lg-h" style="margin-top:2px;font-size:11.5px">계획별 현황면적 <span style="font-weight:400;color:#6b776e">(공원 경계 · 바깥→안)</span></div>' + CMP_SRC.map((S,i)=>row('cmp-'+S.id, cmp.on.has(S.id), `border:${3-i}px solid ${S.color};background:${hexA(S.color,.18)};border-radius:2px`, S.label, '', S.label + ' 현황면적을 공원 경계에 표시')).join('') : '') +
     (!vkey ? '<div class="lg-miss">브이월드 키를 넣으면 SHP에 없는 공원을 브이월드에서 채웁니다</div>' : '');
 }
 document.addEventListener('change', e=>{
@@ -1520,7 +1542,6 @@ function highlightFeature(r, zoom){
     const v = vwForRow(r);
     if(v.list.length){ v.list.forEach(f=>{ f.set('sel',true); selVw.push(f); }); matchNote(`SHP에 같은 이름이 없어 브이월드 도형으로 표시 (${v.how}: ${v.list.map(f=>f.get('dgm_nm')).join(', ')})`); }
     else if(park.lonlat && park.row===r){ selectVwAt(park.lonlat, false); if(selVw.length) matchNote(`SHP에 같은 이름이 없어 지번 위치의 브이월드 도형으로 표시 (${selVw.map(f=>f.get('dgm_nm')).join(', ')})`); }
-    else if(vwSrc.getFeatures().length) matchNote('SHP·브이월드에서 이 공원을 찾지 못했습니다 — 지도에서 브이월드 도형(주황 점선)을 누르면 이 행과 연결할 수 있습니다');
   }
   if(!zoom) return;
   if(selBnd.length){
