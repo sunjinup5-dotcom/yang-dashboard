@@ -1724,7 +1724,7 @@ async function showPark(r){
   Object.assign(park, { name: rowName(s,r), loc: s.hdr.loc>=0 ? String(s.rows[r][s.hdr.loc]??'') : '', gosi: sortGosi(extractGosi(s.rows[r])),
                         pnu:null, addr:'', view:'', msg:'', lonlat:null, row:r, hist:'', histN:0, histCached:null, newKeys:null });
   setMode('park'); renderGosiTable(); extractAll();
-  const needHist = autoUpis() || !park.gosi.length;   // 비교표에 고시번호가 없으면 「자동으로 열기」가 꺼져 있어도 토지이음 고시이력에서 찾음
+  const needHist = autoUpis();   // 토지이음 옆 창은 「자동으로 열기」를 켰을 때만 엶
   if(vkey && needHist) prepUpisWin();   // await 전에 열어야 팝업 차단에 안 걸림
   if(!vkey){ park.msg = '브이월드 키를 지도 칸에 넣으면 이 공원의 토지이음 「도시계획 열람」이 자동으로 뜹니다'; renderParkBar(); blankPark(); return; }
   park.msg = '필지 찾는 중…'; renderParkBar(); blankPark('토지이음 도시계획 열람을 여는 중…');
@@ -2095,7 +2095,7 @@ function renderGosiTable(){
     : park.hist==='none' ? '⚠ 토지이음 옆 창에서 고시이력을 받지 못했습니다. 확장 스크립트가 1.2.0 이상인지 확인해 주세요 (Tampermonkey → 대시보드). 옆 창이 없거나 팝업 차단됐다면 「🗺 도시계획 열람 ↗」을 누르세요.'
     : park.hist==='ok' ? (park.histN ? '' : '토지이음에도 이 필지의 공원·녹지·지구단위계획 고시이력이 없습니다.') : '';
   if(!park.gosi.length){
-    box.innerHTML = `<div class="empty">${park.hist==='ok' ? '비교표에도, 토지이음 고시이력에도 이 공원의 고시번호가 없습니다.' : park.hist==='none' ? '비교표에는 고시번호가 적혀 있지 않고, 토지이음 고시이력도 받지 못했습니다.' : park.pnu ? '비교표에는 고시번호가 적혀 있지 않아 토지이음 고시이력에서 찾고 있습니다…' : '비교표에는 고시번호가 적혀 있지 않습니다. 필지를 찾으면 토지이음 고시이력에서 찾습니다.'}${histMsg && park.hist!=='wait' ? '<br>'+esc(histMsg) : ''}</div>`;
+    box.innerHTML = `<div class="empty">${park.hist==='ok' ? '비교표에도, 토지이음 고시이력에도 이 공원의 고시번호가 없습니다.' : park.hist==='none' ? '비교표에는 고시번호가 적혀 있지 않고, 토지이음 고시이력도 받지 못했습니다.' : park.pnu ? (park.hist ? '비교표에는 고시번호가 적혀 있지 않아 토지이음 고시이력에서 찾고 있습니다…' : '비교표에는 고시번호가 적혀 있지 않습니다. 토지이음 고시이력은 위의 「🗺 도시계획 열람 ↗」을 누르면 찾습니다.') : '비교표에는 고시번호가 적혀 있지 않습니다. 필지를 찾으면 토지이음 고시이력에서 찾습니다.'}${histMsg && park.hist!=='wait' ? '<br>'+esc(histMsg) : ''}</div>`;
     return;
   }
   // 바뀐 순서(오래된 고시 → 최근 고시). 변경 = 조서의 「변경후」 면적, 괄호는 조서의 증감

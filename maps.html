@@ -212,6 +212,8 @@
   .region-menu .mrow input{flex:1;padding:6px 9px;font-size:12.5px;border:1px solid #d5dbd3;border-radius:7px}
   .region-menu .mrow button{border-radius:7px;background:var(--accent);color:#fff;border-color:var(--accent)}
   .region-menu small{display:block;color:var(--muted);font-size:11px;padding:0 4px 2px;line-height:1.45}
+  #saveMenu{position:fixed;width:330px;max-width:calc(100vw - 16px);overflow:auto;box-sizing:border-box;z-index:1000}   /* 화면 기준으로 띄워 칸 밖으로 잘리지 않게 (위치는 열 때 계산) */
+  #saveMenu label span, #saveMenu small{white-space:normal;overflow-wrap:anywhere} #expCrs{width:100%;max-width:100%}
   .menu{position:absolute;right:12px;bottom:44px;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:4px;z-index:30;min-width:240px}
   .menu label{display:flex;gap:8px;align-items:flex-start;padding:5px 8px;border-radius:4px;cursor:pointer;font-size:12.5px}
   .menu label:hover{background:var(--accent-soft)}
@@ -2240,7 +2242,16 @@ map.on('singleclick', evt=>{
    ===================================================================== */
 const safeName = s => String(s||'주제도').replace(/[\\/:*?"<>|]/g,'_').replace(/\s+/g,' ').trim();
 function download(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000); }
-$('saveMenuBtn').onclick = e => { e.stopPropagation(); const m = $('saveMenu'); m.style.display = m.style.display==='none' ? '' : 'none'; };
+function placeSaveMenu(){   // 버튼 위쪽(자리가 없으면 아래쪽)에, 화면 안에 다 들어오게
+  const m = $('saveMenu'); if(m.style.display==='none') return;
+  const b = $('saveMenuBtn').getBoundingClientRect(), vw = innerWidth, vh = innerHeight, w = Math.min(330, vw - 16);
+  m.style.right = 'auto'; m.style.left = Math.max(8, Math.min(b.right - w, vw - w - 8)) + 'px';
+  const up = b.top - 8, down = vh - b.bottom - 8;
+  if(up >= Math.min(m.scrollHeight, 360) || up >= down){ m.style.top = 'auto'; m.style.bottom = (vh - b.top + 6) + 'px'; m.style.maxHeight = (up - 6) + 'px'; }
+  else { m.style.bottom = 'auto'; m.style.top = (b.bottom + 6) + 'px'; m.style.maxHeight = (down - 6) + 'px'; }
+}
+$('saveMenuBtn').onclick = e => { e.stopPropagation(); const m = $('saveMenu'); m.style.display = m.style.display==='none' ? '' : 'none'; placeSaveMenu(); };
+addEventListener('resize', placeSaveMenu); addEventListener('scroll', placeSaveMenu, true);
 document.addEventListener('click', e=>{ if(!e.target.closest('#saveMenu')) $('saveMenu').style.display = 'none'; });
 $('pngBtn').onclick = ()=> savePNG();
 $('saveMenu').addEventListener('click', e=> e.stopPropagation());
@@ -2790,7 +2801,7 @@ $('crsBtn').onclick = e=>{ e.stopPropagation(); const m = $('crsMenu'), show = m
 $('crsMenu').addEventListener('click', e=> e.stopPropagation());
 document.addEventListener('click', ()=>{ $('crsMenu').style.display = 'none'; });
 $('expCrs').innerHTML = [['Korea 2000 (GRS80 · 세계측지계)', 'g'], ['Korean 1985 (베셀 · 옛 측지계)', 'b'], ['경위도 · 웹지도', 'wm']].map(([g, t])=>
-  `<optgroup label="${g}">` + KCRS.filter(k=>t.includes(k[4])).map(k=>`<option value="${k[0]}">${k[0].slice(5)} · ${esc(k[1])} — ${esc(k[2])}</option>`).join('') + '</optgroup>').join('');
+  `<optgroup label="${g}">` + KCRS.filter(k=>t.includes(k[4])).map(k=>`<option value="${k[0]}" title="${esc(k[1])}">${k[0].slice(5)} · ${esc(k[2])}</option>`).join('') + '</optgroup>').join('');
 $('expCrs').value = PROJ_CRS;
 $('expCrs').onchange = ()=>{ PROJ_CRS = $('expCrs').value; localStorage.setItem('maps_crs', PROJ_CRS); crsRender(); info('내려받을 파일 좌표계: ' + crsLabel(PROJ_CRS)); };
 crsRender();
