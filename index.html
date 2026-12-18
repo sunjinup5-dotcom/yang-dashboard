@@ -245,6 +245,8 @@
   .gosi-tbl .empty{padding:14px;color:var(--muted);font-size:12.5px}
   .park-empty{flex:1;display:flex;align-items:center;justify-content:center}
   .new-gosi{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#fff0f0;color:#c92a2a;border:1px solid #ffc9c9;font-size:11px;font-weight:700}
+  .grid td:has(> .st-badge){position:relative}
+  .grid td > .st-badge{position:absolute;right:4px;top:50%;transform:translateY(-50%);margin:0;pointer-events:none;z-index:1}
   .st-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:17px;vertical-align:middle;white-space:nowrap}
   .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#fff0f6;color:#a61e4d;border:1px solid #faa2c1} .st-해제{background:#fff4e6;color:#c2410c;border:1px solid #ffc078}
 </style>
