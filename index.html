@@ -205,7 +205,10 @@
   .yr-panel .lg-sw{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
   .yr-panel .yr-msg{color:#6b776e;padding:6px 0}
   .yr-panel .cmp-lg{padding:6px 9px;border-bottom:1px solid #e3e7e2}
-  .yr-panel .cmp-lg label{display:flex;align-items:center;gap:6px;margin:3px 0;cursor:pointer}
+  .yr-panel .cmp-lg .cmp-it,.map-legend .lg-it{display:flex;align-items:center;gap:6px;margin:3px 0}
+  .map-legend.fold .lg-it{display:none}
+  #cmpPanel{bottom:auto;max-height:calc(100% - 40px);overflow:auto}
+  #cmpPanel.fold .cmp-fold{display:none}
   .yr-panel .cmp-lg .t{flex:1}
   .yr-panel .cmp-opt{margin-top:4px;color:#6b776e}
   .yr-panel .cmp-opt label{display:inline-flex;margin-right:10px}
@@ -287,8 +290,6 @@
           <option value="gray">회색지도</option>
           <option value="midnight">야간지도</option>
         </select>
-        <label class="hint" title="브이월드 도시계획(공간시설) 중 공원·녹지 — 도시계획 결정 경계"><input type="checkbox" id="showVw" checked> <span class="sw" style="border-color:#f08c00;border-style:dashed;background:rgba(240,140,0,.2)"></span>브이월드 도시계획 <span id="vwCount" class="hint"></span></label>
-        <button id="cmpBtn" title="계획별 면적 비교: 비교표의 2035 공원녹지기본계획 수립 · 재정비 · 발주처 현황(2026.6.30.) 면적을 지도에 색을 달리해 보여 줍니다">📐 계획별 면적</button>
         <span class="grow"></span>
         <input type="password" id="vkey" placeholder="브이월드 API 키" style="width:170px">
         <button id="applyKey">적용</button>
@@ -1129,6 +1130,33 @@ const bndLayer = new ol.layer.Vector({
     : ST[f.get('kind')] || ST.park
 });
 const bndIdx = new Map();   // 공원명(공백 무시) → [경계]
+/* 공원명 표기가 달라도 같은 공원으로 보기: 종류 + 지명 + 번호가 같으면 같은 공원
+   예) 「완충녹지회천19」=「완충녹지19(회천지구)」, 「운암 2호 어린이공원」=「어린이공원(운암2)」, 「소공원홍죽1」=「소공원(홍죽)1」
+   「지구·택지·도시·취락」 같은 덧말과 「제」「호」는 무시. 「공업」은 다른 공원일 수 있어 그대로 둠. 후보가 하나일 때만 잇는다. */
+const PK_TYPES = ['어린이공원','근린공원','소공원','수변공원','체육공원','문화공원','역사공원','묘지공원','도시농업공원','방재공원','주제공원','완충녹지','경관녹지','연결녹지','공공공지','광장'];
+function pcanon(x){
+  let s = String(x||'').replace(/[\s·ㆍ_]/g,'').replace(/(\d)호(?=[가-힣(]|$)/g,'$1').replace(/제(?=\d)/g,'').replace(/\((신규|신설|가칭)\)/g,'');
+  let type = ''; for(const t of PK_TYPES){ if(s.includes(t)){ type = t; s = s.replace(t,' '); break; } }
+  if(!type) return '';
+  const nums = (s.match(/\d+(?:-\d+)?/g)||[]).join(',');
+  const place = s.replace(/\d+(?:-\d+)?/g,' ').replace(/[()\[\]\-,.]/g,' ').replace(/택지내|택지|지구|도시|취락/g,' ').split(/\s+/).filter(Boolean).sort().join('+');
+  return type + '|' + place + '|' + nums;
+}
+const bndCanon = new Map();
+function idxBnd(f, n){
+  const k = nm(n); if(!k) return;
+  if(!bndIdx.has(k)) bndIdx.set(k, []); bndIdx.get(k).push(f);
+  const c = pcanon(n); if(c){ if(!bndCanon.has(c)) bndCanon.set(c, []); bndCanon.get(c).push(f); }
+}
+function unidxBnd(f){
+  const k = nm(f.get('name')), c = pcanon(f.get('name'));
+  [[bndIdx,k],[bndCanon,c]].forEach(([M,key])=>{ const a = M.get(key); if(a){ const b = a.filter(x=>x!==f); b.length ? M.set(key,b) : M.delete(key); } });
+}
+function bndFor(name){
+  const ex = bndIdx.get(nm(name)); if(ex && ex.length) return ex;
+  const c = pcanon(name); const a = c && bndCanon.get(c);
+  return a && new Set(a.map(f=>nm(f.get('name')))).size===1 ? a : [];
+}
 // 브이월드 도시계획(공간시설 LT_C_UPISUQ153) 중 공원·녹지: 주황 점선, 고르면 진한 주황
 const vwStyle = new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(240,140,0,.95)', width:1.6, lineDash:[6,4]}), fill:new ol.style.Fill({color:'rgba(240,140,0,.07)'})});
 const vwSrc = new ol.source.Vector();
@@ -1145,7 +1173,6 @@ const map = new ol.Map({
   view: new ol.View({center: YANGJU, zoom: 12, maxZoom: 19}),
   controls: ol.control.defaults.defaults().extend([new ol.control.ScaleLine()])
 });
-$('showVw').onchange = e => { vwLayer.setVisible(e.target.checked); renderLegend(); };
 
 // 양주시 영역을 3×3으로 나눠 브이월드 데이터 API(GetFeature)로 받음. 도형·속성은 브이월드 원본 그대로.
 let vwLoading = null, vwRetryTimer = null, vwRetries = 0;
@@ -1155,7 +1182,7 @@ async function loadVworldParks(){
   if(!vkey) return;
   if(vwLoading) return vwLoading;
   vwLoading = (async ()=>{
-    $('vwCount').textContent = '(불러오는 중…)';
+    ($('vwCount')||{}).textContent = '(불러오는 중…)';
     // 대상지 전체를 한 번에 (1,000개씩 몇 쪽). 예전처럼 9칸으로 나눠 묻지 않음 — 요청이 몰리면 브이월드가 키를 잠시 막음
     const seen = new Set(), feats = [];
     let err = '';
@@ -1180,7 +1207,7 @@ async function loadVworldParks(){
       }
     }
     vwSrc.clear(); vwSrc.addFeatures(feats);
-    const vc = $('vwCount');
+    const vc = ($('vwCount')||{});
     vc.textContent = feats.length ? `(${feats.length})` : (err ? `(⚠ ${err} — 눌러서 다시 시도)` : '(0)');
     vc.style.cursor = err && !feats.length ? 'pointer' : '';
     vc.title = err && !feats.length ? '브이월드에 다시 물어봅니다. 새로 받은 인증키는 브이월드에 반영될 때까지 잠시 「올바르지 않습니다」로 나올 수 있습니다.' : '';
@@ -1229,8 +1256,7 @@ function addBoundaries(fc, kind){
   const fs = new ol.format.GeoJSON().readFeatures(fc, {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'});
   fs.forEach(f=>{
     f.set('kind', kind);
-    const k = nm(f.get('name'));
-    if(k){ if(!bndIdx.has(k)) bndIdx.set(k, []); bndIdx.get(k).push(f); }
+    idxBnd(f, f.get('name'));
   });
   bndSrc.addFeatures(fs);
   return fs.length;
@@ -1272,7 +1298,7 @@ function selectVwAt(lonlat, zoom){
     map.getView().fit(ext, {padding:[50,50,50,50], maxZoom:17, duration:450});
   }
 }
-function boundariesForRow(r){ return bndIdx.get(nm(rowName(cur(), r))) || []; }
+function boundariesForRow(r){ return bndFor(rowName(cur(), r)); }
 /* SHP 이름과 표의 공원명이 다를 때 브이월드 도형으로 잇기
    ① 직접 연결: 행을 고른 채 브이월드 도형을 누르고 「연결」 → 이 브라우저에 기억 (vw_links)
    ② 이름: 브이월드 라벨(dgm_nm)과 공원명이 같거나, 괄호를 뺀 이름이 같고 괄호 속 지명이 라벨에 들어 있을 때 (한 개로 좁혀질 때만)
@@ -1291,6 +1317,8 @@ function vwForRow(r, sh){
   if(ln && ln.length){ const l = all.filter(f=>ln.includes(vwKey(f))); if(l.length) return {list:l, how:'직접 연결'}; }
   let l = all.filter(f=> nm(f.get('dgm_nm'))===nm(name));
   if(l.length) return {list:l, how:'브이월드 이름'};
+  const pc = pcanon(name);
+  if(pc){ l = all.filter(f=> pcanon(f.get('dgm_nm'))===pc); if(l.length && new Set(l.map(f=>nm(f.get('dgm_nm')))).size===1) return {list:l, how:'브이월드 이름(표기만 다름)'}; }
   const c = coreNm(name), pl = placeNm(name);
   if(c.length >= 3){
     l = all.filter(f=> coreNm(f.get('dgm_nm'))===c && (!pl || nm(f.get('dgm_nm')).includes(pl) || nm(f.get('dgm_nm'))===c));
@@ -1315,7 +1343,7 @@ const CMP_SRC = [
   {id:'s2', label:'2035 공원녹지기본계획 재정비', short:'재정비', color:'#2f9e44', title:/재정비|수정본/, cols:['현황면적','계획면적']},
   {id:'s3', label:'발주처 현황 (2026.6.30.)', short:'2026.6.30', color:'#f76707', title:/발주처|2026\.\s*6\.\s*30/, not:/수정본/, cols:['현황면적','계획면적']},
 ];
-const cmp = {on:new Set(['s1','s2','s3']), col:JSON.parse(localStorage.getItem('cmp_col')||'{}'), scope:localStorage.getItem('cmp_scope')||'all', rows:[]};
+const cmp = {on:new Set(['s1','s2','s3']), col:{}, scope:localStorage.getItem('cmp_scope')||'all', rows:[]};   // 현황면적만 비교
 const cmpSrc = new ol.source.Vector();
 let cmpMax = 1;
 const cmpLayer = new ol.layer.Vector({source:cmpSrc, zIndex:7, visible:false, declutter:false,
@@ -1355,7 +1383,7 @@ function cmpCols(sh){
 }
 function cmpPlace(sh, r){
   const name = rowName(sh, r);
-  const b = bndIdx.get(nm(name)) || [];
+  const b = bndFor(name);
   let fs = b, how = 'SHP';
   if(!fs.length){ fs = vwForRow(r, sh).list; how = '브이월드'; }
   if(!fs.length) return null;
@@ -1390,6 +1418,7 @@ function cmpBuild(){
 }
 function cmpRender(){
   const P = $('cmpPanel');
+  if(!P.querySelector('.yr-body')) return;
   if(!state.sheets.length){ P.querySelector('.yr-body').innerHTML = '<div class="yr-msg">비교표 엑셀을 먼저 여세요 (왼쪽 「자료 첨부」).</div>'; return; }
   cmpBuild();
   const by = new Map();
@@ -1405,27 +1434,21 @@ function cmpRender(){
     by.forEach((o,k)=>{ CMP_SRC.forEach(S=>{ tot[S.id][0]+=o[S.id][0]; tot[S.id][1]+=o[S.id][1]; }); h += line(k, o, false, cmp.has.get(k)); });
     h += line('합계 (자료가 있는 시트만 더함)', tot, true) + '</tbody></table>';
   } else h = '<div class="yr-msg">위에서 자료를 하나 이상 켜세요.</div>';
-  const ch = cmp.rows.filter(x=>x.chg), miss = cmp.rows.filter(x=>!x.placed);
-  h += `<div class="yr-msg">면적이 자료마다 다른 공원 <b>${ch.length}</b>곳 (지도에 굵은 테두리·이름)${miss.length ? ` · 지도 위치를 못 찾은 공원 <b>${miss.length}</b>곳 (SHP를 첨부하거나 브이월드 키를 넣으면 표시)` : ''}</div>`;
-  if(ch.length) h += `<table class="cmp-list"><thead><tr><th>공원</th>${on.map(S=>`<th style="color:${S.color}">${S.short}</th>`).join('')}</tr></thead><tbody>` +
-    ch.map(x=>`<tr data-cmp="${esc(x.sheet)}|${x.r}"><td title="${esc(x.sheet)}">${esc(x.name)}${x.placed?'':' <span class="muted">(위치 없음)</span>'}</td>${on.map(S=>`<td class="n">${x[S.id]==null?'-':fmtA(x[S.id])}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
   P.querySelector('.yr-body').innerHTML = h;
   cmpLayer.setVisible(true); cmpLayer.changed(); renderLegend();
 }
 function cmpOpen(){
   const P = $('cmpPanel');
-  if(!P.hidden){ P.hidden = true; cmpLayer.setVisible(false); renderLegend(); return; }
   P.hidden = false;
-  P.innerHTML = `<div class="yr-h">📐 계획별 면적 비교<span class="sp"></span><button data-cmp-x title="닫기 (지도에서 지움)">✕</button></div>
-    <div class="cmp-lg">${CMP_SRC.map(S=>`<label><input type="checkbox" data-cmps="${S.id}" ${cmp.on.has(S.id)?'checked':''}><span class="lg-sw" style="background:${hexA(S.color,.55)};border:1.5px solid ${S.color};border-radius:50%"></span><span class="t">${S.label}</span><select data-cmpc="${S.id}" title="이 자료에서 쓸 면적 열">${S.cols.map(c=>`<option ${ (cmp.col[S.id]||S.cols[0])===c?'selected':''}>${c}</option>`).join('')}</select></label>`).join('')}
+  P.innerHTML = `<div class="yr-h">📐 계획별 면적 비교 <span class="hint" style="font-weight:400">현황면적</span><span class="sp"></span><button data-cmp-fold title="접기·펴기">▾</button></div>
+    <div class="cmp-fold"><div class="cmp-lg">${CMP_SRC.map(S=>`<div class="cmp-it"><span class="lg-sw" style="background:${hexA(S.color,.55)};border:1.5px solid ${S.color};border-radius:50%"></span><span class="t">${S.label}</span></div>`).join('')}
       <div class="cmp-opt"><label><input type="radio" name="cmpScope" value="all" ${cmp.scope==='all'?'checked':''}> 모든 시트</label> <label><input type="radio" name="cmpScope" value="cur" ${cmp.scope==='cur'?'checked':''}> 지금 시트만</label></div></div>
     <div class="yr-body"></div>
-    <div class="yr-foot"><button id="cmpCsv">⬇ 표 CSV</button><span>원 크기 = 면적 · 원을 누르면 그 행으로 · 값은 비교표에서 읽음</span></div>`;
+    <div class="yr-foot"><button id="cmpCsv">⬇ 표 CSV</button><span>원 크기 = 면적 · 원을 누르면 그 행으로</span></div></div>`;
   cmpRender();
 }
-$('cmpBtn').onclick = cmpOpen;
 $('cmpPanel').addEventListener('click', e=>{
-  if(e.target.closest('[data-cmp-x]')){ $('cmpPanel').hidden = true; cmpLayer.setVisible(false); renderLegend(); return; }
+  if(e.target.closest('[data-cmp-fold]')){ const P = $('cmpPanel'); P.classList.toggle('fold'); e.target.closest('[data-cmp-fold]').textContent = P.classList.contains('fold') ? '▸' : '▾'; return; }
   const tr = e.target.closest('[data-cmp]');
   if(tr){ const [sn, r] = tr.dataset.cmp.split('|'); const si = state.sheets.findIndex(x=>x.name===sn); if(si<0) return;
     if(si!==state.active){ state.active = si; renderTabs(); syncMapPoints(); renderGrid(); }
@@ -1437,11 +1460,10 @@ $('cmpPanel').addEventListener('click', e=>{
 });
 $('cmpPanel').addEventListener('change', e=>{
   const t = e.target;
-  if(t.dataset.cmps){ t.checked ? cmp.on.add(t.dataset.cmps) : cmp.on.delete(t.dataset.cmps); cmpRender(); }
-  if(t.dataset.cmpc){ cmp.col[t.dataset.cmpc] = t.value; localStorage.setItem('cmp_col', JSON.stringify(cmp.col)); cmpRender(); }
   if(t.name==='cmpScope'){ cmp.scope = t.value; localStorage.setItem('cmp_scope', t.value); cmpRender(); }
 });
 
+cmpOpen();   // 계획별 면적 비교는 늘 켜 둠
 
 let fillMiss = [];
 function refreshFill(){
@@ -1451,7 +1473,7 @@ function refreshFill(){
     if(!sh.hdr || sh.hdr.name < 0) return;
     for(let r = sh.hdr.first; r < sh.rows.length; r++){
       const name = rowName(sh, r); if(!name || /합계|소계|^계$/.test(name)) continue;
-      if((bndIdx.get(nm(name))||[]).length) continue;
+      if(bndFor(name).length) continue;
       const v = vwForRow(r, sh);
       if(!v.list.length){ fillMiss.push(name); continue; }
       v.list.forEach(f=>{ const k = vwKey(f); if(used.has(k)) return; used.add(k);
@@ -1460,7 +1482,7 @@ function refreshFill(){
   });
   fillSrc.addFeatures(add);
   renderLegend();
-  if(!$('cmpPanel').hidden) cmpRender();
+  $('cmpPanel').hidden ? cmpOpen() : cmpRender();
 }
 function renderLegend(){
   const el = $('mapLegend'); if(!el) return;
@@ -1470,8 +1492,7 @@ function renderLegend(){
     row('shp', bndLayer.getVisible(), 'border:2px solid rgba(46,125,50,.9);background:rgba(46,125,50,.15)', 'SHP 공원 경계', nShp, '첨부한 SHP에서 이름이 맞는 공원') +
     row('fill', fillLayer.getVisible(), 'border:2px solid #d9480f;background:rgba(253,126,20,.35)', 'SHP에 없어 브이월드로 채움', fillSrc.getFeatures().length, '표의 공원명이 SHP에 없어서 브이월드 도시계획(공원·녹지)에서 이름·직접 연결로 찾아 그림') +
     row('vw', vwLayer.getVisible(), 'border:2px dashed rgba(240,140,0,.95);background:rgba(240,140,0,.07)', '브이월드 공원·녹지 전체', vwSrc.getFeatures().length, '브이월드 도시계획 공간시설 중 공원·녹지 (도시계획 결정 경계)') +
-    (typeof cmpLayer!=='undefined' && cmpLayer.getVisible() ? '<div class="lg-h" style="margin-top:5px">계획별 면적 (원 크기 = 면적)</div>' + CMP_SRC.map(S=>row('cmp-'+S.id, cmp.on.has(S.id), `border:1.5px solid ${S.color};background:${hexA(S.color,.55)};border-radius:50%;width:12px`, S.label, '')).join('') : '') +
-    (fillMiss.length ? `<div class="lg-miss" title="${esc(fillMiss.join(', '))}">SHP·브이월드 모두 못 찾음 <b>${fillMiss.length}</b> — 행을 고르고 지도에서 주황 점선 도형을 누르면 연결</div>` : '') +
+    (typeof cmpLayer!=='undefined' && cmpLayer.getVisible() ? '<div class="lg-h" style="margin-top:5px">계획별 현황면적 (원 크기 = 면적)</div>' + CMP_SRC.map(S=>`<div class="lg-it"><span class="lg-sw" style="border:1.5px solid ${S.color};background:${hexA(S.color,.55)};border-radius:50%;width:12px"></span>${S.label}</div>`).join('') : '') +
     (!vkey ? '<div class="lg-miss">브이월드 키를 넣으면 SHP에 없는 공원을 브이월드에서 채웁니다</div>' : '');
 }
 document.addEventListener('change', e=>{
@@ -1480,7 +1501,7 @@ document.addEventListener('change', e=>{
   if(id==='shp'){ bndLayer.setVisible(on); shpLayers.forEach(L=>L.layer.setVisible(on)); }
   if(id==='fill') fillLayer.setVisible(on);
   if(id.startsWith('cmp-')){ const k = id.slice(4); on ? cmp.on.add(k) : cmp.on.delete(k); const cb = document.querySelector(`[data-cmps="${k}"]`); if(cb) cb.checked = on; cmpRender(); }
-  if(id==='vw'){ vwLayer.setVisible(on); $('showVw').checked = on; }
+  if(id==='vw') vwLayer.setVisible(on);
 });
 document.addEventListener('click', e=>{ if(e.target.closest('[data-lg-fold]')){ const el = $('mapLegend'); el.classList.toggle('fold'); renderLegend(); } });
 function matchNote(t){ const n = $('matchNote'); if(!n) return; n.textContent = t || ''; n.style.display = t ? '' : 'none'; }
@@ -1615,11 +1636,15 @@ function parseJibun(loc){
   const m = String(loc||'').match(/((?:[가-힣]+(?:읍|면)\s*)?[가-힣]+?(?:동|리|가))\s*(산\s*)?(\d+(?:-\d+)?)/);
   return m ? `경기도 양주시 ${m[1].replace(/\s+/g,' ')} ${m[2]?'산':''}${m[3]}` : null;
 }
+const YJ_LL = [126.86, 37.68, 127.17, 37.96];   // 양주시 범위 (경도·위도)
+const inYJ = ll => ll && ll[0] >= YJ_LL[0] && ll[0] <= YJ_LL[2] && ll[1] >= YJ_LL[1] && ll[1] <= YJ_LL[3];
+function fitYJ(){ map.getView().fit(ol.proj.transformExtent(YJ_LL, 'EPSG:4326', 'EPSG:3857'), {padding:[20,20,20,20], duration:450}); }
 async function pnuByAddress(q){
   const u = 'https://api.vworld.kr/req/search?' + new URLSearchParams({service:'search', request:'search', version:'2.0',
     size:'1', page:'1', query:q, type:'address', category:'parcel', crs:'EPSG:4326', format:'json', errorformat:'json', key:vkey});
   const d = await jsonp(u);
   const it = d && d.response && d.response.result && d.response.result.items && d.response.result.items[0];
+  if(it && it.point && !inYJ([+it.point.x, +it.point.y])) return null;
   return it && /^\d{19}$/.test(it.id) ? {pnu:it.id, addr:(it.address && it.address.parcel) || q, lonlat: it.point ? [+it.point.x, +it.point.y] : null} : null;
 }
 async function pnuByPoint(lonlat){
@@ -1651,9 +1676,10 @@ async function showPark(r){
     if(q) hit = await pnuByAddress(q).catch(()=>null);
     if(!hit){ const ll = interiorLonLat(boundariesForRow(r)); if(ll) hit = await pnuByPoint(ll).catch(()=>null); }
     if(seq !== park.seq) return;
+    if(!hit && !boundariesForRow(r).length && !selVw.length) fitYJ();
     if(!hit){ park.msg = '필지번호를 찾지 못했습니다 (위치 표기 확인)'; renderParkBar(); blankPark(); upisWinMsg(park.msg); return; }
     park.pnu = hit.pnu; park.addr = hit.addr; park.msg = ''; park.lonlat = hit.lonlat;
-    if(!boundariesForRow(r).length) selectVwAt(hit.lonlat, true);
+    if(!boundariesForRow(r).length){ selectVwAt(hit.lonlat, true); if(!selVw.length && inYJ(hit.lonlat)) map.getView().animate({center:ol.proj.fromLonLat(hit.lonlat), zoom:Math.max(map.getView().getZoom(), 16), duration:450}); }
     if(autoUpis()) openUpis(); else { renderParkBar(); blankPark(); }
     renderGosiTable();
   }catch(e){ if(seq===park.seq){ park.msg = '필지 찾기 실패: '+e.message; renderParkBar(); blankPark(); upisWinMsg(park.msg); } }
@@ -2699,7 +2725,9 @@ function guessDbfEncoding(buf){
 const SHP_EXT = /\.(shp|dbf|prj|cpg|shx|zip)$/i;
 const filePath = f => f._path || f.webkitRelativePath || f.name;   // 폴더 안 상대 경로
 const fileDir = f => filePath(f).replace(/[^\\/]*$/, '');
-async function parseShpFiles(files, report={}){
+// 큰 폴더(예: 과업 폴더 전체)를 넣으면 공원·녹지 경계 SHP만 골라 읽음 (읽기 전에 경로 이름으로 거름)
+const PARK_SHP = /공원|녹지|park/i, NOT_PARK_SHP = /서비스|소외|후보|국공유|연속부지|인구|빼기|집계구|읍면동|시경계|미확인|복수|지질|표고|경사|임상|토성|산사태|생태|문화재|교육|공공시설|토지소유|조류|포유|어류|양서|[\\/]del[\\/]|\(이전\)/i;
+async function parseShpFiles(files, report={}, folder=false){
   // .zip은 풀어서 안의 파일과 함께, 같은 폴더·같은 이름끼리 한 세트로 묶음
   const all = [];
   report.skipped = 0; report.missing = [];
@@ -2718,6 +2746,10 @@ async function parseShpFiles(files, report={}){
     groups.get(key)[ext] = f;
   }
   // 다른 폴더에 같은 이름이 있으면 레이어 이름에 폴더 이름을 붙여 구분
+  if(folder && groups.size > 6){
+    const keep = [...groups].filter(([,g])=>{ const p = g.dir + g.base; return PARK_SHP.test(p) && !NOT_PARK_SHP.test(p); });
+    if(keep.length){ report.skipped += groups.size - keep.length; groups.clear(); keep.forEach(([k,g])=>groups.set(k,g)); report.parkOnly = true; }
+  }
   const baseCount = {}; for(const g of groups.values()) baseCount[g.base] = (baseCount[g.base]||0) + 1;
   for(const g of groups.values()){
     const base = baseCount[g.base] > 1 && g.dir ? g.dir.replace(/[\\/]$/,'').split(/[\\/]/).pop() + '/' + g.base : g.base;
@@ -2729,7 +2761,7 @@ async function parseShpFiles(files, report={}){
     if(!cpg && dbfBuf) cpg = guessDbfEncoding(dbfBuf);
     const geo = shp.parseShp(await g.shp.arrayBuffer(), prj);
     const fc = dbfBuf ? shp.combine([geo, shp.parseDbf(dbfBuf, cpg)]) : {type:'FeatureCollection', features: geo.map(gm=>({type:'Feature', geometry:gm, properties:{}}))};
-    out.push({name: base, fc, noPrj: !g.prj});
+    out.push({name: base, fc, noPrj: !g.prj, path: g.dir + g.base});
   }
   return out;
 }
@@ -2741,7 +2773,7 @@ function addShpLayer(name, fc, opts={}){
   fs.forEach(f=>{
     f.set('kind','shp'); f.set('layerName', name);
     const n = field ? f.get(field) : ''; f.set('name', n);
-    const k = nm(n); if(k){ if(!bndIdx.has(k)) bndIdx.set(k, []); bndIdx.get(k).push(f); }
+    idxBnd(f, n);
   });
   src.addFeatures(fs);
   const fill = color + '22';
@@ -2766,7 +2798,7 @@ function addShpLayer(name, fc, opts={}){
 function removeShpLayer(id){
   const i = shpLayers.findIndex(x=>x.id===id); if(i<0) return;
   const L = shpLayers[i];
-  L.src.getFeatures().forEach(f=>{ const k = nm(f.get('name')); const a = bndIdx.get(k); if(a){ const b = a.filter(x=>x!==f); b.length ? bndIdx.set(k,b) : bndIdx.delete(k); } });
+  L.src.getFeatures().forEach(unidxBnd);
   map.removeLayer(L.layer); shpLayers.splice(i,1); renderShpList(); saveShps();
 }
 function renderShpList(){
@@ -2780,7 +2812,7 @@ function renderShpList(){
 async function attachShp(files, fromFolder){
   try{
     const rep = {};
-    const list = await parseShpFiles([...files], rep);
+    const list = await parseShpFiles([...files], rep, fromFolder);
     if(!list.length){
       return alert(fromFolder
         ? `이 폴더(하위 폴더 포함)에서 SHP 파일을 찾지 못했습니다.${rep.missing.length ? '\n.shp 없이 .dbf만 있는 것: ' + rep.missing.join(', ') : ''}`
@@ -2795,7 +2827,7 @@ async function attachShp(files, fromFolder){
       if(!ol.extent.isEmpty(ext)) map.getView().fit(ext, {padding:[40,40,40,40], maxZoom:16, duration:400});
     }
     const notes = [];
-    if(fromFolder || list.length > 1) notes.push(`SHP ${list.length}개 세트를 그렸습니다${rep.skipped ? ` (SHP가 아닌 파일 ${rep.skipped}개 건너뜀)` : ''}`);
+    if(fromFolder || list.length > 1) notes.push(`공원·녹지 SHP ${list.length}개 세트를 그렸습니다 (${list.map(x=>x.name).join(', ')})${rep.skipped ? ` · ${rep.parkOnly ? '공원·녹지 경계가 아닌 SHP·파일' : '다른 파일'} ${rep.skipped}개 건너뜀` : ''}`);
     if(rep.missing.length) notes.push(`.shp가 없어 못 그린 것: ${rep.missing.join(', ')}`);
     if(list.some(x=>x.noPrj)) notes.push('.prj가 없는 SHP는 GRS80 중부원점(EPSG:5186)으로 보고 그렸습니다');
     if(notes.length){ $('mapNote').textContent = notes.join(' · '); $('mapNote').style.display=''; }
