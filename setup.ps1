@@ -1,10 +1,9 @@
 ﻿# 양주시 공원녹지 대시보드 - 처음 한 번 세팅
-# Claude로 이 폴더를 처음 열면 자동으로 실행됩니다 (.claude/settings.json). 직접 실행하려면 setup.bat를 두 번 누르세요.
+# 선택 사항: 대시보드가 처음 세팅 안내를 직접 띄우므로 꼭 필요하진 않음. 바탕화면 바로가기까지 한 번에 하고 싶을 때 setup.bat를 두 번 누르세요.
 $ErrorActionPreference = 'Stop'
 $SITE  = 'https://sunjinup5-dotcom.github.io/yang-dashboard/'
 $MAPS  = $SITE + 'maps.html'
 $USERJS = $SITE + 'eum-gosi-pdf.user.js'
-$DONE  = Join-Path $PSScriptRoot ".setup-done-$env:COMPUTERNAME"   # 컴퓨터마다 따로 (OneDrive로 폴더가 동기화돼도 새 컴퓨터는 다시 세팅)
 
 function Pause-Step($msg) { Write-Host ''; Read-Host "  $msg 끝났으면 Enter" | Out-Null }
 
@@ -56,7 +55,6 @@ Pause-Step '설치가'
 
 if (Get-Command Show-Mascot -ErrorAction SilentlyContinue) { Show-Mascot '세팅 완료!' "이제 대시보드를 쓸 수 있어요`n(창을 누르면 닫혀요)" 3000 }
 Open-Url $SITE
-Get-Date -Format 'yyyy-MM-dd HH:mm' | Set-Content -Encoding ASCII $DONE
 Write-Host ''
 Write-Host '세팅 완료! 대시보드가 열렸습니다. 브이월드 키는 이미 들어 있습니다.' -ForegroundColor Green
 Write-Host '고시문 「새 창」을 쓰려면 주소창 오른쪽의 팝업 차단 아이콘에서 「항상 허용」을 고르세요.'

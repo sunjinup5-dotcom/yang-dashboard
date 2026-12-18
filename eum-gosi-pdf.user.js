@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         토지이음 고시이력 → 고시문 PDF 바로 열기
 // @namespace    https://sunjinup5-dotcom.github.io/yang-dashboard/
-// @version      1.2.0
+// @version      1.3.0
 // @description  토지이음 「도시계획 열람」의 관련 고시 정보 표와 「고시별 조서정보」 고시이력 옆에 📕 PDF 버튼을 붙입니다. 누르면 상세 화면·첨부파일을 거치지 않고 고시문 PDF가 새 탭에서 열립니다.
 // @match        https://www.eum.go.kr/web/cp/cv/cvUpisDet.jsp*
 // @match        https://eum.go.kr/web/cp/cv/cvUpisDet.jsp*
+// @match        https://sunjinup5-dotcom.github.io/yang-dashboard/*
 // @grant        none
 // @run-at       document-idle
 // @downloadURL  https://sunjinup5-dotcom.github.io/yang-dashboard/eum-gosi-pdf.user.js
@@ -14,13 +15,16 @@
 /*
   하는 일
   - 토지이음 화면이 직접 하는 일(고시 상세 열기 → 첨부파일 받기)을 버튼 한 번으로 이어서 할 뿐입니다.
-  - 토지이음 자기 사이트 안에서만 동작합니다. 단, 이 창을 양주 대시보드가 열었을 때(window.opener)에만
+  - 양주 대시보드에서는 「설치됨」 표시(html의 data-yangju-userscript)만 남기고 아무것도 하지 않습니다 (대시보드가 처음 세팅 안내를 띄울지 판단하는 데 씀).
+  - 그 밖에는 토지이음 자기 사이트 안에서만 동작합니다. 단, 이 창을 양주 대시보드가 열었을 때(window.opener)에만
     화면에 이미 나와 있는 고시이력(고시번호·기관·날짜·제목)을 대시보드 창에 넘겨 줍니다 (공개 정보, 다른 곳으로는 보내지 않음).
   - PDF 고르는 순서: 이름에 「고시문」이 있는 PDF → 고시번호가 들어간 PDF → 첫 번째 PDF.
     PDF가 없으면(HWP만 있는 경우 등) 고시 상세 화면을 새 탭에 엽니다.
 */
 (function () {
   'use strict';
+  // 양주 대시보드: 설치됨 표시만 남기고 끝
+  if (location.hostname.endsWith('github.io')) { document.documentElement.setAttribute('data-yangju-userscript', '1.3.0'); return; }
   const W = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
   const BASE = location.origin + '/web';
   const MARK = 'data-pdfbtn';
