@@ -1,12 +1,15 @@
 // ==UserScript==
 // @name         토지이음 고시이력 → 고시문 PDF 바로 열기
 // @namespace    https://sunjinup5-dotcom.github.io/yang-dashboard/
-// @version      1.3.0
+// @version      1.4.0
 // @description  토지이음 「도시계획 열람」의 관련 고시 정보 표와 「고시별 조서정보」 고시이력 옆에 📕 PDF 버튼을 붙입니다. 누르면 상세 화면·첨부파일을 거치지 않고 고시문 PDF가 새 탭에서 열립니다.
 // @match        https://www.eum.go.kr/web/cp/cv/cvUpisDet.jsp*
 // @match        https://eum.go.kr/web/cp/cv/cvUpisDet.jsp*
 // @match        https://sunjinup5-dotcom.github.io/yang-dashboard/*
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @connect      www.eum.go.kr
+// @connect      eum.go.kr
+// @connect      www.eum.ne.kr
 // @run-at       document-idle
 // @downloadURL  https://sunjinup5-dotcom.github.io/yang-dashboard/eum-gosi-pdf.user.js
 // @updateURL    https://sunjinup5-dotcom.github.io/yang-dashboard/eum-gosi-pdf.user.js
@@ -16,6 +19,8 @@
   하는 일
   - 토지이음 화면이 직접 하는 일(고시 상세 열기 → 첨부파일 받기)을 버튼 한 번으로 이어서 할 뿐입니다.
   - 양주 대시보드에서는 「설치됨」 표시(html의 data-yangju-userscript)만 남기고 아무것도 하지 않습니다 (대시보드가 처음 세팅 안내를 띄울지 판단하는 데 씀).
+  - 대시보드가 「이 필지 고시이력 받아 줘」(yangju-eum-fetch)라고 하면 토지이음 창을 띄우지 않고 뒤에서 토지이음 화면과 똑같이
+    물어봐서(도시계획 열람 → 지구 정보 → 고시이력) 그 결과만 대시보드에 돌려줍니다. 공개 정보이고 다른 곳으로는 보내지 않습니다.
   - 그 밖에는 토지이음 자기 사이트 안에서만 동작합니다. 단, 이 창을 양주 대시보드가 열었을 때(window.opener)에만
     화면에 이미 나와 있는 고시이력(고시번호·기관·날짜·제목)을 대시보드 창에 넘겨 줍니다 (공개 정보, 다른 곳으로는 보내지 않음).
   - PDF 고르는 순서: 이름에 「고시문」이 있는 PDF → 고시번호가 들어간 PDF → 첫 번째 PDF.
@@ -24,7 +29,43 @@
 (function () {
   'use strict';
   // 양주 대시보드: 설치됨 표시만 남기고 끝
-  if (location.hostname.endsWith('github.io')) { document.documentElement.setAttribute('data-yangju-userscript', '1.3.0'); return; }
+  if (location.hostname.endsWith('github.io')) {
+    document.documentElement.setAttribute('data-yangju-userscript', '1.4.0');
+    document.documentElement.setAttribute('data-yangju-bg', '1');   // 창 없이 고시이력 받기 가능
+    const gx = (url, headers) => new Promise((ok, no) => GM_xmlhttpRequest({ method: 'GET', url, headers: headers || {}, timeout: 40000,
+      onload: r => r.status === 200 ? ok(r.responseText) : no(new Error('토지이음 응답 ' + r.status)),
+      onerror: () => no(new Error('토지이음에 연결하지 못함')), ontimeout: () => no(new Error('토지이음 응답 시간 초과')) }));
+    const pick = (html, re) => { let v = null; html.split('\n').forEach(l => { if (/^\s*\/\//.test(l)) return; const m = l.match(re); if (m) v = m; }); return v; };
+    window.addEventListener('message', async e => {
+      const d = e.data;
+      if (e.source !== window || !d || d.type !== 'yangju-eum-fetch' || !/^\d{19}$/.test(String(d.pnu || ''))) return;
+      const pnu = d.pnu, ref = 'https://www.eum.go.kr/web/cp/cv/cvUpisDet.jsp?pnu=' + pnu;
+      try {
+        // 토지이음 「도시계획 열람」 화면이 하는 순서 그대로: 화면 → 지구 정보(pnu_analysis) → 고시이력(selectListNtfcHistByRec)
+        const html = await gx(ref);
+        const sm = pick(html, /setMap\('\d+'\s*,\s*'(\d+)'\s*,\s*'([^']+)'/);
+        if (!sm) throw new Error('토지이음 화면 형식이 바뀜');
+        const conn = (pick(html, /getUpisUrlConnector\s*=\s*"([^"]+)"/) || [0, '/web/api/Upis/UrlConnector.jsp'])[1];
+        const sel = (pick(html, /selectNtfcByPnu\s*=\s*"([^"]+)"/) || [0, '/upispweb/linkmgmt/api/selectListNtfcHistByRec'])[1];
+        const jg = JSON.parse(await gx(`${sm[2]}/MapPlan?req=pnu_analysis&version=${sm[1]}&pnus=${pnu}`));
+        const list = (jg.jigu_info || []).filter(it => it.wtnnc_sn).map(it => ({
+          type: /CB/.test(it.fd_code || '') ? 'UQ150' : /DA/.test(it.fd_code || '') ? 'UQ160' : (it.type || 'UQ110'), wtnnc_cd: it.wtnnc_sn, siteCd: it.wtnnc_sn.substr(0, 5) }));
+        let data = {};
+        if (list.length) {
+          const txt = (await gx(`https://www.eum.go.kr${conn}?url=${sel}&json=${encodeURIComponent(JSON.stringify(list))}`, { Referer: ref })).trim();
+          if (!txt) throw new Error('토지이음이 빈 답을 보냄');
+          data = JSON.parse(txt);
+        }
+        const items = Object.keys(data).filter(k => /_ntfcList$/.test(k) && Array.isArray(data[k]) && data[k].length)
+          .map(k => ({ wtnnc: k.replace(/_ntfcList$/, ''), ucode_nm: data[k][0].ucode_nm || '',
+            list: data[k].filter(n => n && n.notice_no).map(n => ({ org_cd: n.org_cd, organ_nm: n.organ_nm, notice_no: n.notice_no, notice_date: n.notice_date, title: n.title })) }));
+        window.postMessage({ type: 'yangju-eum-ntfc', pnu, items, bg: true }, location.origin);
+      } catch (err) {
+        window.postMessage({ type: 'yangju-eum-ntfc-err', pnu, msg: String(err && err.message || err) }, location.origin);
+      }
+    });
+    return;
+  }
   const W = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
   const BASE = location.origin + '/web';
   const MARK = 'data-pdfbtn';
