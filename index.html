@@ -248,7 +248,10 @@
   .grid td:has(> .st-badge) > .cell{display:inline-block;min-width:0;vertical-align:middle;padding-right:2px}
   .grid td > .st-badge{margin-left:2px;pointer-events:none;vertical-align:middle}
   .st-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:17px;vertical-align:middle;white-space:nowrap}
-  .st-guess{border-style:dashed!important} .st-존치{background:#e7f5ff;color:#1c5d99;border:1px solid #a5d8ff}
+  #dailyNote{position:fixed;right:16px;bottom:16px;z-index:9000;max-width:420px;background:#fff;border:1px solid #cfd8d2;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:10px 30px 10px 12px;font-size:12.5px;line-height:1.7;color:#334}
+  #dailyNote.dn-new{border-color:#2f7d4f;background:#f1faf4} #dailyNote a{color:#1c6b3f;text-decoration:none} #dailyNote a:hover{text-decoration:underline}
+  #dailyNote .dn-x{position:absolute;right:6px;top:4px;border:none;background:none;font-size:16px;cursor:pointer;color:#888}
+  td:has(> .st-guess) > .cell:not(:focus){font-size:0} td:has(> .st-guess) > .cell:not(:focus)::before{content:'미수록';font-size:12.5px}   /* 「현황(미수록)」을 좁은 구분 칸에 맞게 줄여 보임 (엑셀 값은 그대로, 누르면 원래 글자) */ .st-존치{background:#e7f5ff;color:#1c5d99;border:1px solid #a5d8ff}
   .st-확인{background:#ffc9c9;color:#b02525;border:1px dashed #f03e3e} .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#c3ece9;color:#0b5c5a;border:1px solid #8fd3cf} .st-해제{background:#e6d3bd;color:#6b4a26;border:1px solid #cfb08c}
 </style>
 </head>
@@ -622,25 +625,21 @@ function rowGuess(s, r){
   const row = s.rows[r] || [], kc = kindCol(s);
   if(kc < 0 || !/^현황\s*\(\s*미수록\s*\)$/.test(String(row[kc]??'').trim())) return null;   // 「현황(미수록)」 행만 (묶음 제목 행 제외)
   const note = row.map(v=>String(v??'')).find(t=>/통계\s*미수록|통계\s*누락/.test(t)); if(!note) return null;
-  if(/고시에만/.test(note)) return {st:'존치', label:'존치', tip:'최근 고시 결정조서에는 있는데 발주처 통계에만 빠져 있습니다 (폐지·실효 아님으로 보임). 통계 누락인지 확인 필요'};
+  if(/고시에만/.test(note)) return {st:'존치', label:'존치', tip:'최근 고시 결정조서에는 있는데 발주처 통계에만 빠져 있습니다 (폐지·실효 아님)'};
   const dates = row.map(v=> v instanceof Date ? v.toISOString().slice(0,10) : String(v??'')).map(t=>(t.match(/^(19|20)\d{2}-\d{2}-\d{2}/)||[])[0]).filter(Boolean).sort();
   const first = dates[0] || '';
   if(/공녹기에만/.test(note)){
     const st = first && first <= '2000-07-01' ? '실효' : '폐지';
-    return {st, label: st + '?', tip: `발주처 통계와 2026 도시계획시설 조서에 모두 없고 2020 공원녹지기본계획에만 있습니다 → 그 뒤 없어진 것으로 보입니다.${first ? ` 최초 결정 ${first}` : ''}${st==='실효' ? ' (2000.7.1. 이전 결정 → 2020.7.1. 장기미집행 공원 일몰제 실효로 추정)' : ''}. 고시문으로 확인 필요`};
+    return {st, label: st, tip: `발주처 통계와 2026 도시계획시설 조서에 모두 없고 2020 공원녹지기본계획에만 있습니다 → 그 뒤 결정이 없어짐.${first ? ` 최초 결정 ${first}` : ''}${st==='실효' ? ' (2000.7.1. 이전 결정 → 2020.7.1. 장기미집행 공원 일몰제 실효)' : ''}`};
   }
-  return {st:'존치', label:'존치', tip:'2026 도시계획시설 조서에는 결정이 남아 있는데 발주처 통계에만 빠져 있습니다 (폐지·실효 아님으로 보임). 통계 누락인지 확인 필요'};
+  return {st:'존치', label:'존치', tip:'2026 도시계획시설 조서에는 결정이 남아 있는데 발주처 통계에만 빠져 있습니다 (폐지·실효 아님)'};
 }
 function statusBadge(s, r, c){
-  if(s.hdr && r >= s.hdr.first && c === s.hdr.name && c !== kindCol(s)){   // 통계 미수록 행의 추정 상태는 넓은 공원명 칸 옆에
-    const gs = rowGuess(s, r);
-    return gs ? `<span class="st-badge st-${gs.st} st-guess" title="${esc(gs.tip)}">${gs.label}</span>` : '';
-  }
   if(!s.hdr || r < s.hdr.first || c !== kindCol(s)) return '';
   const st = rowStatus(s, r);
   if(!st){
     const gs = rowGuess(s, r);
-    if(gs) return s.hdr.name >= 0 && s.hdr.name !== c ? '' : `<span class="st-badge st-${gs.st} st-guess" title="${esc(gs.tip)}">${gs.label}</span>`;
+    if(gs) return `<span class="st-badge st-${gs.st} st-guess" title="${esc(gs.tip)}">${gs.label}</span>`;
     const g = rowUnsure(s, r);
     return g ? `<span class="st-badge st-확인" title="엑셀 칸 색은 ${g} 색인데, 발주처 통계(맨 끝 「대조 결과」 칸)에 「통계상 ${g}」 기록이 없습니다 — ${g}인지 확인 필요 (대시보드 화면에서만 다른 색으로 표시)">확인 필요</span>` : ''; }
   // 이 행의 칸 색에 맞춘 색 (칸보다 조금 진한 바탕 + 같은 계열의 진한 글자)
@@ -2362,6 +2361,7 @@ async function extractAll(){
 const EUM_ORIGINS = ['https://www.eum.go.kr', 'https://eum.go.kr'];
 window.addEventListener('message', e=>{
   const d0 = e.data;
+  if(e.source===window && e.origin===location.origin && d0 && /^yangju-eum-ntfc/.test(d0.type||'') && dailyWait.has(d0.pnu)){ dailyWait.get(d0.pnu)(d0); return; }
   if(e.source===window && e.origin===location.origin && d0 && d0.pnu===park.pnu){   // 확장 스크립트가 뒤에서 받아 온 고시이력
     if(d0.type==='yangju-eum-ntfc' && Array.isArray(d0.items)){ clearTimeout(bgTimer); applyHist(d0.items, false); }
     else if(d0.type==='yangju-eum-ntfc-err' && park.hist!=='ok'){ clearTimeout(bgTimer); park.histErr = d0.msg || ''; if(!(upisWin && !upisWin.closed)){ park.hist = park.hist==='cached' ? 'cached' : 'none'; } renderGosiTable(); }
@@ -2373,6 +2373,54 @@ window.addEventListener('message', e=>{
 });
 // 고시이력은 필지마다 이 브라우저에 저장 → 다음에 그 공원을 고르면 바로 보여 주고, 토지이음에서 새로 받은 것과 견줘 새 고시를 🆕로 표시
 const histKey = pnu => 'hist:' + pnu;
+const FRESH_DAYS = 14;   // 새 고시 🆕 표시는 찾은 날부터 14일
+const freshKeep = arr => arr.filter(f=> f && f.k && Date.now() - (f.t||0) < FRESH_DAYS*864e5);
+const histItemKeys = items => (items||[]).filter(it=>/공원|녹지|광장|공공공지|지구단위계획/.test(it.ucode_nm||'')).flatMap(it=>(it.list||[]).map(n=>n.organ_nm+'|'+n.notice_no));
+async function idbKeysWith(prefix){ try{ const d = await idb(); return await new Promise((ok,no)=>{ const q = d.transaction('kv').objectStore('kv').getAllKeys(IDBKeyRange.bound(prefix, prefix+'\uffff')); q.onsuccess=()=>ok(q.result||[]); q.onerror=()=>no(q.error); }); }catch(_){ return []; } }
+// ── 하루 한 번: 그날 대시보드를 처음 열면, 한 번이라도 고시이력을 받아 둔 공원(필지)들을 뒤에서 차례로 다시 받아 새 고시를 찾음
+//    (토지이음 스크립트 1.4+ 필요 · 창은 열지 않음 · 새 고시는 그 공원을 고르면 🆕로 표시, 위에 알림)
+const dailyWait = new Map();
+function bgFetchOnce(pnu, ms){
+  return new Promise(res=>{
+    const t = setTimeout(()=>{ dailyWait.delete(pnu); res(null); }, ms || 45000);
+    dailyWait.set(pnu, d=>{ clearTimeout(t); dailyWait.delete(pnu); res(d); });
+    window.postMessage({type:'yangju-eum-fetch', pnu}, location.origin);
+  });
+}
+async function dailyHistCheck(force){
+  const today = new Date().toLocaleDateString('sv');
+  if(!bgHist() || (!force && localStorage.getItem('hist_daily') === today)) return;
+  localStorage.setItem('hist_daily', today);
+  const keys = await idbKeysWith('hist:'); if(!keys.length) return;
+  const found = [];
+  for(const [i, key] of keys.entries()){
+    const pnu = key.slice(5); if(pnu === park.pnu) continue;   // 지금 보고 있는 공원은 이미 새로 받는 중
+    dailyNote(`🔎 새 고시 확인 중… ${i+1}/${keys.length}`);
+    const c = await idbGet(key); const d = await bgFetchOnce(pnu);
+    if(!c || !d || d.type!=='yangju-eum-ntfc' || !Array.isArray(d.items)) continue;
+    const old = new Set(histItemKeys(c.items)), diff = histItemKeys(d.items).filter(k=>!old.has(k));
+    const fresh = freshKeep(c.fresh || []).concat(diff.map(k=>({k, t:Date.now()})));
+    await idbPut(key, {items:d.items, t:Date.now(), name:c.name || '', fresh});
+    if(diff.length) found.push({name:c.name || ('필지 '+pnu), n:diff.length, titles:diff});
+    await new Promise(r=>setTimeout(r, 1500));   // 토지이음에 부담 주지 않게 천천히
+  }
+  localStorage.setItem('hist_daily_result', JSON.stringify({day:today, n:keys.length, found}));
+  dailyNote(found.length ? null : `✓ 오늘 새 고시 확인 끝 (${keys.length}곳) — 새 고시 없음`, found);
+}
+// 페이지를 열고 잠시 뒤(확장 스크립트가 표시를 남길 시간) 한 번 시도
+addEventListener('load', ()=>{ setTimeout(()=>dailyHistCheck(), 8000); setTimeout(()=>dailyHistCheck(), 30000); });
+function dailyNote(text, found){
+  let b = document.getElementById('dailyNote');
+  if(!b){ b = document.createElement('div'); b.id = 'dailyNote'; document.body.appendChild(b);
+    b.addEventListener('click', e=>{ if(e.target.closest('.dn-x')){ b.remove(); return; }
+      const a = e.target.closest('[data-park]'); if(!a) return;
+      for(const [si, sh] of state.sheets.entries()){ const r = findRowByName(sh, a.dataset.park); if(r >= 0){ state.active = si; renderGrid(); selectRow(r); setTimeout(()=>{ const tr = document.querySelector(`tr[data-r="${r}"]`); if(tr) tr.scrollIntoView({block:'center'}); }, 50); break; } } }); }
+  if(found && found.length){
+    b.className = 'dn-new';
+    b.innerHTML = `<button class="dn-x" title="닫기">×</button><b>🆕 새 고시 ${found.reduce((n,f)=>n+f.n,0)}건 (${found.length}곳)</b> — 누르면 그 공원으로<br>` +
+      found.map(f=>`<a href="#" data-park="${esc(f.name)}">${esc(f.name)} · ${f.titles.map(t=>esc(t.replace('|',' 제')+'호')).join(', ')}</a>`).join('<br>');
+  } else { b.className = ''; b.innerHTML = `<button class="dn-x" title="닫기">×</button>${esc(text||'')}`; if(/끝/.test(text||'')) setTimeout(()=>{ if(b.className==='') b.remove(); }, 6000); }
+}
 async function showCachedHist(pnu, seq0){
   const c = await idbGet(histKey(pnu));
   if(!c || seq0 !== park.seq || park.hist==='ok') return;
@@ -2383,9 +2431,12 @@ function applyHist(items, fromCache){
   if(!fromCache){
     park.hist = 'ok'; clearInterval(histTimer);
     const old = park.histCached ? new Set(park.histCached.items.flatMap(it=>(it.list||[]).map(n=>n.organ_nm+'|'+n.notice_no))) : null;
-    park.newKeys = old ? new Set(use.flatMap(it=>(it.list||[]).map(n=>n.organ_nm+'|'+n.notice_no)).filter(x=>!old.has(x))) : new Set();
-    idbPut(histKey(park.pnu), {items, t:Date.now()}); park.histCached = {items, t:Date.now()};
-  } else park.hist = park.hist || 'cached';
+    const diff = old ? use.flatMap(it=>(it.list||[]).map(n=>n.organ_nm+'|'+n.notice_no)).filter(x=>!old.has(x)) : [];
+    const fresh = freshKeep((park.histCached && park.histCached.fresh) || []).concat(diff.map(k=>({k, t:Date.now()})));
+    park.newKeys = new Set(fresh.map(f=>f.k));
+    const rec = {items, t:Date.now(), name:park.name, fresh};
+    idbPut(histKey(park.pnu), rec); park.histCached = rec;
+  } else { park.hist = park.hist || 'cached'; if(!park.newKeys || !park.newKeys.size) park.newKeys = new Set(freshKeep((park.histCached && park.histCached.fresh) || []).map(f=>f.k)); }
   park.histN = use.reduce((n,it)=>n+(it.list||[]).length, 0);
   const have = new Set(park.gosi.map(gk)); let added = 0;
   use.forEach(it=> (it.list||[]).forEach(n=>{
