@@ -248,7 +248,7 @@
   .grid td:has(> .st-badge) > .cell{display:inline-block;min-width:0;vertical-align:middle;padding-right:2px}
   .grid td > .st-badge{margin-left:2px;pointer-events:none;vertical-align:middle}
   .st-badge{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:17px;vertical-align:middle;white-space:nowrap}
-  .st-확인{background:#fff3bf;color:#8a5a00;border:1px dashed #e0a800} .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#c3ece9;color:#0b5c5a;border:1px solid #8fd3cf} .st-해제{background:#e6d3bd;color:#6b4a26;border:1px solid #cfb08c}
+  .st-확인{background:#ffc9c9;color:#b02525;border:1px dashed #f03e3e} .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#c3ece9;color:#0b5c5a;border:1px solid #8fd3cf} .st-해제{background:#e6d3bd;color:#6b4a26;border:1px solid #cfb08c}
 </style>
 </head>
 <body>
@@ -612,7 +612,7 @@ function rowUnsure(s, r){
   const kc = kindCol(s); if(kc < 0) return '';
   const k = bgKey(s.cinfo?.[r]?.[kc]?.css); return k ? (statusColors(s).get(k) || '') : '';
 }
-const UNSURE_BG = '#ffe9a8';
+const UNSURE_BG = '#ffe3e3';
 function statusBadge(s, r, c){
   if(!s.hdr || r < s.hdr.first || c !== kindCol(s)) return '';
   const st = rowStatus(s, r);
