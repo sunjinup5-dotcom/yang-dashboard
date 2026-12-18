@@ -1792,6 +1792,8 @@ function prepUpisWin(){
 }
 let histTimer = null;
 const bgHist = () => document.documentElement.getAttribute('data-yangju-bg')==='1';
+// 옛 스크립트(1.4.0 전)면 한 번 눌러 업데이트하는 버튼 (Tampermonkey 업데이트 화면이 열림 → 「업데이트」)
+const updBtn = () => `<a class="chip" href="eum-gosi-pdf.user.js?v=1.4.0" target="_blank" rel="noopener" style="margin-left:6px" title="Tampermonkey 화면이 열리면 「업데이트」를 누르고, 이 화면을 새로고침하세요">⬆ 토지이음 스크립트 업데이트</a>`;
 let bgTimer = null;
 function fetchHistBg(){
   if(!park.pnu) return;
@@ -2131,7 +2133,7 @@ function renderGosiTable(){
     : park.hist==='none' ? '⚠ 토지이음에서 고시이력을 받지 못했습니다' + (park.histErr ? ` (${park.histErr})` : '') + '. 「🗺 도시계획 열람 ↗」을 누르면 토지이음 창에서 받아 옵니다.'
     : park.hist==='ok' ? (park.histN ? '' : '토지이음에도 이 필지의 공원·녹지·지구단위계획 고시이력이 없습니다.') : '';
   if(!park.gosi.length){
-    box.innerHTML = `<div class="empty">${park.hist==='ok' ? '비교표에도, 토지이음 고시이력에도 이 공원의 고시번호가 없습니다.' : park.hist==='none' ? '비교표에는 고시번호가 적혀 있지 않고, 토지이음 고시이력도 받지 못했습니다.' : park.pnu ? (park.hist ? '비교표에는 고시번호가 적혀 있지 않아 토지이음 고시이력에서 찾고 있습니다…' : '비교표에는 고시번호가 적혀 있지 않습니다. 토지이음 스크립트를 1.4.0으로 업데이트하면(Tampermonkey → 업데이트 확인) 창을 열지 않아도 고시이력이 여기에 자동으로 뜹니다.') : '비교표에는 고시번호가 적혀 있지 않습니다. 필지를 찾으면 토지이음 고시이력에서 찾습니다.'}${histMsg && park.hist!=='wait' ? '<br>'+esc(histMsg) : ''}</div>`;
+    box.innerHTML = `<div class="empty">${park.hist==='ok' ? '비교표에도, 토지이음 고시이력에도 이 공원의 고시번호가 없습니다.' : park.hist==='none' ? '비교표에는 고시번호가 적혀 있지 않고, 토지이음 고시이력도 받지 못했습니다.' : park.pnu ? (park.hist ? '비교표에는 고시번호가 적혀 있지 않아 토지이음 고시이력에서 찾고 있습니다…' : '비교표에는 고시번호가 적혀 있지 않습니다. 이 버튼으로 토지이음 스크립트를 1.4.0으로 업데이트하면 창을 열지 않아도 고시이력이 여기에 자동으로 뜹니다.' + '\u0000UPD') : '비교표에는 고시번호가 적혀 있지 않습니다. 필지를 찾으면 토지이음 고시이력에서 찾습니다.'}${histMsg && park.hist!=='wait' ? '<br>'+esc(histMsg) : ''}</div>`.replace('\u0000UPD', updBtn());
     return;
   }
   // 바뀐 순서(오래된 고시 → 최근 고시). 변경 = 조서의 「변경후」 면적, 괄호는 조서의 증감
@@ -2153,7 +2155,7 @@ function renderGosiTable(){
   const histBtn = '';
   const nNew = park.newKeys ? park.newKeys.size : 0;
   const histOk = park.hist==='ok' && park.histN ? `<div class="empty" style="padding:6px 10px">토지이음 최신 고시이력 ${park.histN}건을 받아 합쳤습니다${nNew ? ` · 지난번보다 <b>새 고시 ${nNew}건</b>` : ''}.${histBtn}</div>` : '';
-  const histNote = !park.hist && park.pnu ? `<div class="empty" style="padding:6px 10px">지금 표는 비교표에 적힌 (최근) 고시만입니다. 토지이음 스크립트를 1.4.0으로 업데이트하면 고시이력 전체를 창 없이 자동으로 받습니다.${histBtn}</div>` : '';
+  const histNote = !park.hist && park.pnu ? `<div class="empty" style="padding:6px 10px">지금 표는 비교표에 적힌 (최근) 고시만입니다. 토지이음 스크립트를 1.4.0으로 업데이트하면 고시이력 전체를 창 없이 자동으로 받습니다.${updBtn()}</div>` : '';
   box.innerHTML = h + '</tbody></table>' + (histMsg ? `<div class="empty" style="padding:6px 10px">${esc(histMsg)}${park.hist==='none' ? histBtn : ''}</div>` : '') + histOk + histNote +
     '<div class="gosi-hint">고시번호를 누르면 고시문이 서브 창으로 열립니다 (끌어서 옮기기 · 오른쪽 아래 모서리로 크기 조절 · Esc로 닫기)</div>';
 }
