@@ -131,6 +131,7 @@
   .maptools{position:absolute;left:12px;bottom:40px;z-index:5;display:flex;gap:6px}
   .maptools button{background:rgba(255,255,255,.95);box-shadow:0 1px 3px rgba(0,0,0,.12)}
   .maptools button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .maptools button.loading{opacity:.6;cursor:progress}
   .map-note{position:absolute;left:12px;bottom:76px;z-index:5;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:5px;font-size:12px;padding:5px 9px;color:var(--muted);max-width:70%}
   .map-note.warn{color:#b8540f;border-color:#f0c9a8}
   .busy{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.55);font-size:13px;color:var(--accent);font-weight:700;pointer-events:none}
@@ -256,7 +257,7 @@
           <input type="search" id="figQ" placeholder="번호·이름 검색" style="width:100%"></div>
         <div id="figList"></div>
       </div>
-      <div>
+      <div id="attachWrap">
         <div class="panel-head"><h2>자료 · 첨부</h2></div>
         <div id="attachPane"></div>
       </div>
@@ -928,6 +929,7 @@ async function loadBackdrop(show){
   return true;
 }
 $('backdropBtn').onclick = async ()=>{
+  if(!IS_YJ && !backdropLayer.getSource()){ showOsmBackdrop(!osmBdGroup.getVisible()); return; }
   if(!backdropLayer.getSource()){
     if(!(await loadBackdrop(true))){ alert('현황백판 PNG가 아직 없습니다.\n「52. 기초자료 분석/05_이미지(PNG)/00_현황백판.png」를 고르세요.'); pickFor('__base__', '.png'); }
     return;
@@ -1462,8 +1464,16 @@ const OSM_Q = {
   green: 'nwr["landuse"~"^(forest|grass|meadow|recreation_ground|orchard)$"];nwr["natural"~"^(wood|scrub|grassland|heath)$"];nwr["leisure"~"^(park|garden|nature_reserve)$"]',
 };
 const osmCache = new Map();
-async function overpass(q, waitMs=45000){
+async function overpass(q, waitMs=45000, keep){
   if(osmCache.has(q)) return osmCache.get(q);
+  if(keep){   // 백판 자료는 이 브라우저(Cache Storage)에 120일 저장
+    const url = location.origin + '/__osm__/' + encodeURIComponent(CITY_LL.map(v=>v.toFixed(4)).join(',') + '|' + q);
+    try{ const c = await caches.open('maps-osm'), r = await c.match(url);
+      if(r){ const o = await r.json(); if(Date.now() - o.t < 120*864e5){ osmCache.set(q, o.d); return o.d; } } }catch(e){}
+    const d = await overpass(q, waitMs);
+    try{ if(d.elements && d.elements.length) await (await caches.open('maps-osm')).put(url, new Response(JSON.stringify({t:Date.now(), d}))); }catch(e){}
+    return d;
+  }
   if(osmCache.has('p:'+q)) return osmCache.get('p:'+q);   // 같은 자료를 받는 중이면 그것을 기다림
   const job = overpassGet(q, waitMs); osmCache.set('p:'+q, job);
   try{ return await job; } finally { osmCache.delete('p:'+q); }
@@ -1766,20 +1776,33 @@ function clipToCity(L, b){
     ctx.clip('evenodd'); });
   L.ol.on('postrender', e=> e.context.restore());
 }
-async function buildBaseOsm(fig){
-  const b = await getBoundary(), layers = [], stats = [], miss = [];
-  const prog = new Set(), get = async (k, lab) => { prog.add(lab); busy(`현황백판: OpenStreetMap ${[...prog].join('·')} 받는 중… (큰 시는 1~2분)`);
-    try{ return await overpass(OSM_Q[k], 150000); }catch(e){ miss.push(lab); return {elements:[]}; } finally { prog.delete(lab); } };
-  // 두 개씩 나란히 받음 (공개 서버가 한 번에 2개까지 받아 줌)
-  const [fd, wd] = await Promise.all([get('bForest','산림'), get('bWater','하천')]);
-  const [rd, ed] = await Promise.all([get('bRoad','도로'), b.emd && b.emd.length ? null : get('bEmd','읍면동 경계')]);
-  const forest = osmFeatures(fd, true).filter(f=>inCity(f, b));
-  const wPoly = osmFeatures(wd, true).filter(f=>inCity(f, b));
-  const wLine = osmFeatures({elements:(wd.elements||[]).filter(el=>el.type==='way' && el.tags && el.tags.waterway && el.tags.waterway!=='riverbank')}, undefined).filter(f=>/Line/.test(f.getGeometry().getType()));
-  const roads = osmFeatures(rd, undefined).filter(f=>/Line/.test(f.getGeometry().getType()));
-  let emd = b.emd && b.emd.length ? b.emd.map(f=>f.clone()) : osmFeatures(ed || {elements:[]}, true).filter(f=>inCity(f, b));
+// 백판 자료 (산림·하천·도로·읍면동): 한 번 받으면 이 브라우저에 저장 → 다음부터 바로 그림. 페이지를 열면 뒤에서 미리 받아 둠
+let baseDataJob = null;
+function getBaseData(quiet){
+  if(baseDataJob) return baseDataJob;
+  baseDataJob = (async ()=>{
+    const b = await getBoundary(), miss = [];
+    const prog = new Set(), get = async (k, lab) => { prog.add(lab); if(!quiet) busy(`현황백판: OpenStreetMap ${[...prog].join('·')} 받는 중… (처음 한 번만, 큰 시는 1~2분)`);
+      try{ return await overpass(OSM_Q[k], 150000, true); }catch(e){ miss.push(lab); return {elements:[]}; } finally { prog.delete(lab); } };
+    const [fd, wd] = await Promise.all([get('bForest','산림'), get('bWater','하천')]);   // 공개 서버가 한 번에 2개까지 받아 줌
+    const [rd, ed] = await Promise.all([get('bRoad','도로'), b.emd && b.emd.length ? null : get('bEmd','읍면동 경계')]);
+    if(!quiet) busy('');
+    return {b, miss, fd, wd, rd, ed};
+  })();
+  baseDataJob.then(d=>{ if(d.miss.length) baseDataJob = null; }, ()=>{ baseDataJob = null; });   // 못 받은 게 있으면 다음에 다시
+  return baseDataJob;
+}
+function makeBaseLayers(d){
+  const {b} = d, layers = [], stats = [];
+  const forest = osmFeatures(d.fd, true).filter(f=>inCity(f, b));
+  const wPoly = osmFeatures(d.wd, true).filter(f=>inCity(f, b));
+  const wLine = osmFeatures({elements:(d.wd.elements||[]).filter(el=>el.type==='way' && el.tags && el.tags.waterway && el.tags.waterway!=='riverbank')}, undefined).filter(f=>/Line/.test(f.getGeometry().getType()));
+  const roads = osmFeatures(d.rd, undefined).filter(f=>/Line/.test(f.getGeometry().getType()));
+  const emd = b.emd && b.emd.length ? b.emd.map(f=>f.clone()) : osmFeatures(d.ed || {elements:[]}, true).filter(f=>inCity(f, b));
   emd.forEach(f=> f.set('읍면동', String(f.get('이름')||f.get('emd_kor_nm')||f.get('adm_nm')||f.get('emd')||'').split(' ').pop()));
   const add = (L, z) => { L.z = z; clipToCity(L, b); layers.push(L); };
+  // 양주시 백판처럼 시 안쪽은 흰 바탕, 바깥은 주변 지도가 보임
+  add(vectorL('바탕(시 안쪽)', b.feats.map(f=>f.clone()), {type:'single', symbol:{kind:'Fill', color:[255,255,255,235], outline_style:'no'}}, 'poly'), 105);
   if(forest.length) add(vectorL('산림', forest, {type:'single', symbol:{kind:'Fill', color:[238,245,220,255], outline_style:'no'}}, 'poly'), 110);
   if(wPoly.length) add(vectorL('하천(면)', wPoly, {type:'single', symbol:{kind:'Fill', color:[178,206,236,255], outline_style:'no'}}, 'poly'), 120);
   if(roads.length){
@@ -1796,13 +1819,28 @@ async function buildBaseOsm(fig){
     stats.push(Object.assign({title:'하천 — 본류·지류 길이'}, statRows(wLine.filter(f=>inCity(f,b)), f=>f.get('분류'), 'line', R)));
   }
   if(emd.length) add(vectorL('읍면동 경계', emd, {type:'single', symbol:{kind:'Fill', color:[255,255,255,0], outline:[105,105,105,255], outline_width:.22, outline_style:'dash'}}, 'poly', {labelField:'읍면동'}), 150);
-  const city = b.feats.map(f=>f.clone());
-  const LC = vectorL(REGION.name + ' 경계', city, {type:'single', symbol:{kind:'Fill', color:[255,255,255,0], outline:[17,17,17,255], outline_width:.55, outline_style:'solid'}}, 'poly'); LC.z = 160; layers.push(LC);
-  if(forest.length) stats.unshift({title:'산림 면적', geom:'poly', rows:[{label:'산림', v:forest.reduce((t,f)=>t+measure(f,'poly'),0), pct:0, color:[200,225,170,255]}].map(r=>(r.pct = 100, r)), total:forest.reduce((t,f)=>t+measure(f,'poly'),0)});
-  busy('');
-  return {layers, stats, blank:true, srcLabel:`OpenStreetMap(산림·하천·도로·읍면동) + ${REGION.name} 경계 · 조회 ${today()}`,
-    fixedText:[`${REGION.name} 현황백판 — 양주시 현황백판과 같은 구성(시경계·읍면동 경계·하천 본류/지류/면·도로 등급·산림)으로 만들었습니다.`, '오른쪽 아래 PNG·PDF·AI·DXF로 받아 다른 주제도의 바탕으로 쓰세요. 범례의 색 칸을 눌러 색을 바꿀 수 있습니다.'],
-    caveat:(miss.length ? `받지 못한 자료: ${miss.join(', ')} (잠시 뒤 다시 열어 보세요). ` : '') + 'OpenStreetMap은 누구나 고치는 지도라 작은 하천·도로가 빠질 수 있습니다. 보고서용 현황백판 PNG가 있으면 「자료 · 첨부」에서 넣으면 그것을 씁니다.'};
+  const LC = vectorL(REGION.name + ' 경계', b.feats.map(f=>f.clone()), {type:'single', symbol:{kind:'Fill', color:[255,255,255,0], outline:[17,17,17,255], outline_width:.55, outline_style:'solid'}}, 'poly'); LC.z = 160; layers.push(LC);
+  if(forest.length){ const v = forest.reduce((t,f)=>t+measure(f,'poly'),0); stats.unshift({title:'산림 면적', geom:'poly', rows:[{label:'산림', v, pct:100, color:[200,225,170,255]}], total:v}); }
+  return {layers, stats};
+}
+async function buildBaseOsm(fig){
+  const d = await getBaseData(false), {layers, stats} = makeBaseLayers(d);
+  return {layers, stats, srcLabel:`OpenStreetMap(산림·하천·도로·읍면동) + ${REGION.name} 경계`,
+    fixedText:[`${REGION.name} 현황백판 — 양주시 현황백판과 같은 구성(시경계·읍면동 경계·하천 본류/지류/면·도로 등급·산림)입니다.`, '지도 왼쪽 아래 「🗺 현황백판」 버튼으로 다른 그림에서도 바탕으로 켜고 끕니다. 범례의 색 칸을 눌러 색을 바꿀 수 있습니다.'],
+    caveat:(d.miss.length ? `받지 못한 자료: ${d.miss.join(', ')} (잠시 뒤 다시 열어 보세요). ` : '') + 'OpenStreetMap은 누구나 고치는 지도라 작은 하천·도로가 빠질 수 있습니다. 한 번 받은 자료는 이 브라우저에 저장해 두고 바로 씁니다.'};
+}
+// 다른 그림에서도 켜는 현황백판 (양주시는 보고서 PNG, 그 밖의 시는 위 자료)
+const osmBdGroup = new ol.layer.Group({zIndex:-6, visible:false}); let osmBdBuilt = false;
+async function showOsmBackdrop(on){
+  localStorage.setItem('maps_bd_on_'+RNS, on ? '1' : '0');
+  osmBdGroup.setVisible(on); $('backdropBtn').classList.toggle('on', on);
+  if(on && !osmBdBuilt){
+    $('backdropBtn').classList.add('loading');
+    try{ const {layers} = makeBaseLayers(await getBaseData(false));
+      layers.forEach((L,i)=>{ L.ol.setZIndex(-6 + i*0.05); osmBdGroup.getLayers().push(L.ol); }); osmBdBuilt = true; }
+    catch(e){ alert('현황백판을 만들지 못했습니다: ' + e.message); osmBdGroup.setVisible(false); $('backdropBtn').classList.remove('on'); }
+    finally { $('backdropBtn').classList.remove('loading'); }
+  }
 }
 async function buildBase(fig){
   const layers = [];
@@ -2074,6 +2112,7 @@ let showSeq = 0;
 async function showFigure(fig, opts={}){
   const seq = ++showSeq;
   cur = fig; renderList(); popup.setPosition(undefined);
+  $('attachWrap').style.display = fig.key==='00' ? 'none' : '';   // 현황백판은 첨부할 것이 없음
   history.replaceState(null, '', '#'+encodeURIComponent(fig.key));
   const mode = pickMode(fig);
   $('titleBox').style.display = '';
@@ -2671,7 +2710,11 @@ window.addEventListener('hashchange', ()=>{ const f = FIGS.find(x=>x.key===decod
 $('regionName').textContent = REGION.name;
 document.title = REGION.name + ' 공원녹지 기본계획 · 주제도';
 $('homeBtn').title = REGION.name + ' 전체';
-if(!IS_YJ) $('backdropBtn').style.display = 'none';     // 현황백판은 양주시 그림 틀에 맞춰져 있음
+if(!IS_YJ){   // 양주시 밖: 현황백판 자료를 뒤에서 미리 받아 두고, 지난번에 켜 두었으면 다시 켬
+  map.addLayer(osmBdGroup);
+  $('backdropBtn').title = REGION.name + ' 현황백판(시경계·읍면동·하천·도로·산림)을 지도 바탕으로 켜고 끄기';
+  setTimeout(()=>{ getBaseData(true).then(()=>{ if(localStorage.getItem('maps_bd_on_'+RNS)==='1') showOsmBackdrop(true); }).catch(()=>{}); }, 2500);
+}
 $('allBtn').onclick = e=>{ e.stopPropagation(); const m = $('allMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('crsMenu').style.display = 'none'; $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); };
 $('allMenu').onclick = e=> e.stopPropagation();
 $('allFiles').onclick = ()=>{ $('allMenu').style.display = 'none'; pickFor('__all__', ''); };
