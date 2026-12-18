@@ -12,19 +12,31 @@ $script:MascotGrid = @(
   '..#.#..#.#..'
 )
 
-function New-MascotForm([string]$title, [string]$sub) {
+# 완료 창용 눈웃음(^ ^): 칸을 두 배로 쪼개 눈을 ^ 모양으로
+$script:MascotSmile = @()
+foreach ($r in $script:MascotGrid) { $w = -join ($r.Replace('E', '#').ToCharArray() | ForEach-Object { "$_$_" }); $script:MascotSmile += $w; $script:MascotSmile += $w }
+foreach ($c in 6, 16) {
+  foreach ($p in @(@(2, $c), @(2, ($c + 1)), @(3, ($c - 1)), @(3, ($c + 2)))) {
+    $row = $script:MascotSmile[$p[0]].ToCharArray(); $row[$p[1]] = 'E'; $script:MascotSmile[$p[0]] = -join $row
+  }
+}
+
+function New-MascotForm([string]$title, [string]$sub, [switch]$Smile) {
+  $grid = if ($Smile) { $script:MascotSmile } else { $script:MascotGrid }
+  $u = if ($Smile) { 10 } else { 20 }
   $bg = [Drawing.Color]::FromArgb(243, 242, 238)
   $f = New-Object Windows.Forms.Form
   $f.FormBorderStyle = 'None'; $f.StartPosition = 'CenterScreen'; $f.TopMost = $true
   $f.ClientSize = New-Object Drawing.Size(360, 440); $f.BackColor = $bg; $f.ShowInTaskbar = $false
 
   $box = New-Object Windows.Forms.PictureBox
-  $box.SetBounds(0, 40, 360, 220); $box.BackColor = $bg
+  $box.SetBounds(0, 40, 360, 220); $box.BackColor = $bg; $box.Tag = @{ g = $grid; u = $u }   # 그릴 때는 이 함수가 끝난 뒤라 Tag로 넘김
   $box.Add_Paint({ param($s, $e)
-    $u = 20; $x0 = (360 - 12 * $u) / 2; $y0 = (220 - 7 * $u) / 2
+    $grid = $s.Tag.g; $u = $s.Tag.u
+    $x0 = (360 - $grid[0].Length * $u) / 2; $y0 = (220 - $grid.Count * $u) / 2
     $body = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(217, 119, 87))
-    for ($r = 0; $r -lt $script:MascotGrid.Count; $r++) {
-      $row = $script:MascotGrid[$r]
+    for ($r = 0; $r -lt $grid.Count; $r++) {
+      $row = $grid[$r]
       for ($c = 0; $c -lt $row.Length; $c++) {
         $ch = $row[$c]
         if ($ch -eq '.') { continue }
@@ -50,9 +62,9 @@ function New-MascotForm([string]$title, [string]$sub) {
   return $f
 }
 
-function Show-Mascot([string]$title, [string]$sub, [int]$ms = 2500) {
+function Show-Mascot([string]$title, [string]$sub, [int]$ms = 2500, [switch]$Smile) {
   try {
-    $f = New-MascotForm $title $sub
+    $f = New-MascotForm $title $sub -Smile:$Smile
     $tm = New-Object Windows.Forms.Timer; $tm.Interval = $ms
     $tm.Add_Tick({ $tm.Stop(); $f.Close() }); $tm.Start()
     [void]$f.ShowDialog(); $tm.Dispose(); $f.Dispose()

@@ -3164,19 +3164,28 @@ window.dashDebug = { state, park, loadExcelJS, addBoundaries, bndIdx, extractGos
   .su-step code{background:#f0eee8;border-radius:4px;padding:0 4px;font-size:12px}
   .su-btn{display:inline-block;margin-top:6px;padding:5px 11px;border-radius:7px;border:1px solid #2f7d4f;background:#2f7d4f;color:#fff;font-size:12.5px;cursor:pointer;text-decoration:none}
   .su-btn.ghost{background:#fff;color:#2f7d4f}
+  .su-step.done{opacity:.62;padding:8px 13px}.su-step.done .su-n{background:#2f7d4f}.su-step.done .su-body{display:none}
+  .su-ok{display:none;font-size:12.5px;color:#2f7d4f;font-weight:600}.su-step.done .su-ok{display:inline}
+  .su-ok button{background:none;border:none;padding:0;color:#6b776e;font-size:12px;text-decoration:underline;cursor:pointer}
+  .su-step.next{box-shadow:0 0 0 2px #d97757}
+  .su-trouble{display:none;background:#fff6d6;border-radius:10px;padding:11px 14px;font-size:12.5px;line-height:1.65;margin-bottom:8px;color:#3a3a3a}.su-trouble.on{display:block}
+  .su-trouble b{display:block;font-size:13.5px;margin-bottom:3px}
   .su-foot{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap}
   .su-foot .su-link{background:none;border:none;color:#6b776e;font-size:12.5px;cursor:pointer;text-decoration:underline;padding:0}
   #su-toast{position:fixed;right:22px;bottom:22px;z-index:99999;background:#f3f2ee;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:14px 18px;display:none;align-items:center;gap:14px;font-size:14px;font-weight:700;color:#1f2a22}
   #su-toast.on{display:flex}
-  #su-toast .su-mascot{grid-template-columns:repeat(12,5px);grid-auto-rows:5px;margin:0}
+  #su-toast .su-mascot{grid-template-columns:repeat(24,4px);grid-auto-rows:4px;margin:0}
+  #su-toast.on .su-mascot{animation:su-hop .5s ease-out 2}
+  @keyframes su-hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-7px)}}
 </style>
 <div id="su-wrap" role="dialog" aria-modal="true" aria-labelledby="su-title"><div id="su-box">
   <div class="su-mascot" aria-hidden="true"></div>
   <h2 id="su-title">Welcome! 처음 세팅이 필요해요</h2>
   <p class="su-sub">이 브라우저에 토지이음 연동 스크립트가 없습니다.<br>아래 세 가지를 한 번만 하면 고시이력·📕PDF를 대시보드에서 바로 볼 수 있어요.</p>
-  <div class="su-step"><div class="su-n">1</div><div><b>Tampermonkey 확장 설치</b><span>열린 스토어에서 <b style="display:inline">「<span class="su-add">Chrome에 추가</span>」</b>를 누르세요. 이미 있으면 건너뛰기.</span><br><a class="su-btn" id="su-tm" target="_blank" rel="noopener">설치 페이지 열기 ↗</a></div></div>
-  <div class="su-step"><div class="su-n">2</div><div><b>사용자 스크립트 허용</b><span class="su-allow"></span><br><button class="su-btn ghost" id="su-copy" type="button">주소 복사</button></div></div>
-  <div class="su-step"><div class="su-n">3</div><div><b>토지이음 스크립트 설치</b><span>열린 Tampermonkey 화면에서 「설치」(이미 있으면 「업데이트」)를 누르세요.</span><br><a class="su-btn" href="eum-gosi-pdf.user.js" target="_blank" rel="noopener">설치 창 열기 ↗</a></div></div>
+  <div class="su-step" data-step="1"><div class="su-n">1</div><div><b>Tampermonkey 확장 설치 <span class="su-ok">✓ 했어요 · <button type="button">다시 하기</button></span></b><div class="su-body"><span>열린 스토어에서 <b style="display:inline">「<span class="su-add">Chrome에 추가</span>」</b>를 누르세요. 이미 있으면 건너뛰기.</span><br><a class="su-btn" id="su-tm" target="_blank" rel="noopener" data-mark="1">설치 페이지 열기 ↗</a></div></div></div>
+  <div class="su-step" data-step="2"><div class="su-n">2</div><div><b>사용자 스크립트 허용 <span class="su-ok">✓ 했어요 · <button type="button">다시 하기</button></span></b><div class="su-body"><span class="su-allow"></span><br><button class="su-btn ghost" id="su-copy" type="button" data-mark="2">주소 복사</button></div></div></div>
+  <div class="su-step" data-step="3"><div class="su-n">3</div><div><b>토지이음 스크립트 설치 <span class="su-ok">✓ 했어요 · <button type="button">다시 하기</button></span></b><div class="su-body"><span>열린 Tampermonkey 화면에서 「설치」(이미 있으면 「업데이트」)를 누르세요.</span><br><a class="su-btn" href="eum-gosi-pdf.user.js" target="_blank" rel="noopener" data-mark="3">설치 창 열기 ↗</a></div></div></div>
+  <div class="su-trouble"><b>세 단계를 다 했는데 아직 연결이 안 됐어요. 아래만 확인해 주세요</b><span class="su-tr-list"></span></div>
   <div class="su-foot">
     <button class="su-btn" id="su-done" type="button">다 했어요 · 새로고침</button>
     <span><button class="su-link" id="su-later" type="button">나중에</button> · <button class="su-link" id="su-never" type="button">보기만 할 거라 필요 없어요</button></span>
@@ -3186,7 +3195,13 @@ window.dashDebug = { state, park, loadExcelJS, addBoundaries, bndIdx, extractGos
 <script>
 (() => {
   const GRID = ['..########..','..#E####E#..','############','############','..########..','..#.#..#.#..','..#.#..#.#..'];
-  document.querySelectorAll('.su-mascot').forEach(m => { m.innerHTML = GRID.join('').split('').map(c => c==='#' ? '<i class="b"></i>' : c==='E' ? '<i class="e"></i>' : '<i></i>').join(''); });
+  // 완료 알림용 눈웃음(^ ^): 칸을 두 배로 쪼개 눈을 ^ 모양으로
+  const SMILE = GRID.flatMap(r => { const w = r.replace(/E/g, '#').split('').map(c => c + c).join(''); return [w, w]; });
+  const put = (r, c) => { SMILE[r] = SMILE[r].slice(0, c) + 'E' + SMILE[r].slice(c + 1); };
+  [6, 16].forEach(c => { put(2, c); put(2, c + 1); put(3, c - 1); put(3, c + 2); });
+  const draw = (m, g) => { m.innerHTML = g.join('').split('').map(c => c==='#' ? '<i class="b"></i>' : c==='E' ? '<i class="e"></i>' : '<i></i>').join(''); };
+  document.querySelectorAll('#su-box .su-mascot').forEach(m => draw(m, GRID));
+  draw(document.querySelector('#su-toast .su-mascot'), SMILE);
   const edge = /Edg\//.test(navigator.userAgent), $s = id => document.getElementById(id);
   const ext = edge ? 'edge://extensions/' : 'chrome://extensions/?id=dhdgffkkebhmkfjojejmpbldmpobfkfo';
   $s('su-tm').href = edge ? 'https://microsoftedge.microsoft.com/addons/detail/tampermonkey/iikmkjmpaadaobahmlepeloendndfphd'
@@ -3196,7 +3211,28 @@ window.dashDebug = { state, park, loadExcelJS, addBoundaries, bndIdx, extractGos
     ? '웹페이지는 확장 설정 화면을 직접 열 수 없어요. 주소창에 <code>edge://extensions</code>를 붙여 넣고 왼쪽 아래 「개발자 모드」를 켜세요.'
     : '웹페이지는 확장 설정 화면을 직접 열 수 없어요. 주소창에 <code>chrome://extensions</code>를 붙여 넣고 Tampermonkey 「세부정보」에서 「사용자 스크립트 허용」을 켜세요.';
   $s('su-copy').onclick = async e => { try { await navigator.clipboard.writeText(ext); e.target.textContent = '복사됨 ✓ 주소창에 붙여 넣기'; } catch { prompt('이 주소를 복사해 주소창에 붙여 넣으세요', ext); } };
-  const wrap = $s('su-wrap'), K_HIDE = 'yangju_setup_hide', K_OK = 'yangju_setup_ok';
+  const wrap = $s('su-wrap'), K_HIDE = 'yangju_setup_hide', K_OK = 'yangju_setup_ok', K_STEP = 'yangju_setup_steps';
+  // 한 단계는 ✓로 접고, 다음 할 단계만 강조 (버튼을 누르면 「했어요」로 기억 · 연결되면 지움)
+  const steps = () => { try { return JSON.parse(localStorage.getItem(K_STEP)) || {}; } catch { return {}; } };
+  const paint = () => {
+    const d = steps(), all = [1,2,3].every(n => d[n]); let next = false;
+    document.querySelectorAll('.su-step').forEach(el => {
+      const n = el.dataset.step, done = !!d[n];
+      el.classList.toggle('done', done); el.classList.toggle('next', !done && !next); if (!done) next = true;
+    });
+    const cnt = [1,2,3].filter(n => d[n]).length;
+    $s('su-title').textContent = all ? '거의 다 됐어요! 마지막 확인만 해 주세요' : cnt ? `${cnt}/3 완료 · 남은 단계만 하면 돼요` : 'Welcome! 처음 세팅이 필요해요';
+    document.querySelector('.su-trouble').classList.toggle('on', all);
+  };
+  const mark = (n, v) => { const d = steps(); if (v) d[n] = Date.now(); else delete d[n]; localStorage.setItem(K_STEP, JSON.stringify(d)); paint(); };
+  document.querySelectorAll('[data-mark]').forEach(b => b.addEventListener('click', () => setTimeout(() => mark(b.dataset.mark, true), 400)));
+  document.querySelectorAll('.su-ok button').forEach(b => b.addEventListener('click', () => mark(b.closest('.su-step').dataset.step, false)));
+  document.querySelector('.su-tr-list').innerHTML = (edge
+    ? ['주소창 <code>edge://extensions</code>에서 Tampermonkey가 켜져 있는지', '같은 화면 왼쪽 아래 「개발자 모드」가 켜져 있는지 <b style="display:inline">← 가장 흔한 원인</b>']
+    : ['주소창 <code>chrome://extensions</code>에서 Tampermonkey가 켜져 있는지', 'Tampermonkey 「세부정보」의 「사용자 스크립트 허용」이 켜져 있는지 <b style="display:inline">← 가장 흔한 원인</b>'])
+    .concat(['브라우저 오른쪽 위 🧩 → Tampermonkey 아이콘을 눌러 「토지이음 고시이력…」 스크립트가 켜져 있는지', '그래도 안 되면 브라우저 창을 모두 닫았다 다시 열고 「다 했어요 · 새로고침」'])
+    .map((t, i) => `${'①②③④'[i]} ${t}`).join('<br>');
+  paint();
   const open = () => wrap.classList.add('on'), close = () => wrap.classList.remove('on');
   $s('su-done').onclick = () => location.reload();
   $s('su-later').onclick = () => { sessionStorage.setItem(K_HIDE, '1'); close(); };
@@ -3209,6 +3245,7 @@ window.dashDebug = { state, park, loadExcelJS, addBoundaries, bndIdx, extractGos
   let tries = 0;
   const check = () => {
     if (installed()) {
+      localStorage.removeItem(K_STEP);
       if (!localStorage.getItem(K_OK)) { localStorage.setItem(K_OK, '1'); const t = $s('su-toast'); t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 4000); }
       return;
     }

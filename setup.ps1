@@ -53,7 +53,7 @@ Write-Host '[5/5] 토지이음 스크립트 설치 창을 엽니다 → Tampermo
 Open-Url $USERJS
 Pause-Step '설치가'
 
-if (Get-Command Show-Mascot -ErrorAction SilentlyContinue) { Show-Mascot '세팅 완료!' "이제 대시보드를 쓸 수 있어요`n(창을 누르면 닫혀요)" 3000 }
+if (Get-Command Show-Mascot -ErrorAction SilentlyContinue) { Show-Mascot '세팅 완료!' "이제 대시보드를 쓸 수 있어요`n(창을 누르면 닫혀요)" 3000 -Smile }
 Open-Url $SITE
 Write-Host ''
 Write-Host '세팅 완료! 대시보드가 열렸습니다. 브이월드 키는 이미 들어 있습니다.' -ForegroundColor Green
