@@ -2014,8 +2014,8 @@ async function refreshTags(){
 }
 function renderList(){
   const q = $('figQ').value.trim().toLowerCase();
-  const shown = FIGS.filter(f => !q || (f.no+' '+f.title).toLowerCase().includes(q));
-  $('figCount').innerHTML = `${FIGS.length}장 <a href="#" id="pickAll" class="hint" title="보이는 그림을 모두 체크/해제 (여러 그림 한 번에 받기)">☑ 전체</a>`;
+  const shown = FIGS.filter(f => f.key!=='00' && (!q || (f.no+' '+f.title).toLowerCase().includes(q)));   // 현황백판은 목록에 두지 않음 (지도 왼쪽 아래 「🗺 현황백판」 버튼으로 켜고 끔)
+  $('figCount').innerHTML = `${FIGS.filter(f=>f.key!=='00').length}장 <a href="#" id="pickAll" class="hint" title="보이는 그림을 모두 체크/해제 (여러 그림 한 번에 받기)">☑ 전체</a>`;
   let h = '';
   for(const [cat, test] of CATS){
     const fs = shown.filter(f=>test(f.no)); if(!fs.length) continue;
@@ -2753,7 +2753,7 @@ ${mls}
 }
 
 /* ---------- 시작 ---------- */
-window.addEventListener('hashchange', ()=>{ const f = FIGS.find(x=>x.key===decodeURIComponent(location.hash.slice(1))); if(f && f!==cur) showFigure(f); });
+window.addEventListener('hashchange', ()=>{ const f = FIGS.find(x=>x.key===decodeURIComponent(location.hash.slice(1))); if(f && f.key!=='00' && f!==cur) showFigure(f); });
 /* ---------- 지역 고르기 ---------- */
 $('regionName').textContent = REGION.name;
 document.title = REGION.name + ' 공원녹지 기본계획 · 주제도';
@@ -2851,7 +2851,7 @@ crsRender();
   await refreshTags(); pickedChanged();
   if(M) info(`보고서 자료 ${M.built} 기준 첨부됨`);
   const want = decodeURIComponent(location.hash.slice(1));
-  const f = FIGS.find(x=>x.key===want) || FIGS.find(x=>x.key==='2-17');
+  const f = FIGS.find(x=>x.key===want && x.key!=='00') || FIGS.find(x=>x.key==='2-17');
   await showFigure(f);
   fitCity();
 })();
