@@ -154,6 +154,8 @@
   .lyr .cnt{font-weight:400;color:var(--muted);font-size:11px}
   .leg{list-style:none;margin:4px 0 4px 22px;padding:0}
   .leg li{display:flex;gap:7px;align-items:center;font-size:12px;padding:1.5px 0}
+  .lg-pin{flex:none;width:18px;height:18px;padding:0;border:1px solid #c9cfc9;border-radius:4px;background:#fff;color:#8a948c;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .lg-pin svg{width:12px;height:12px} .lg-pin:hover{border-color:#e03131;color:#e03131} .lg-pin.on{background:#555;border-color:#555;color:#fff}
   .sw{flex:none;width:18px;height:12px;border-radius:2px;display:inline-block}
   .sw.pt{width:11px;height:11px;border-radius:50%}
   .sw.ln{height:0;border-top-width:3px;border-top-style:solid;border-radius:0}
@@ -854,10 +856,31 @@ const baseLayer = new ol.layer.Tile({zIndex:-10});
 const hybridTop = new ol.layer.Tile({zIndex:-9});
 const backdropLayer = new ol.layer.Image({zIndex:-5, visible:false});
 const bndLayer = new ol.layer.Vector({zIndex:900, source:new ol.source.Vector()});
+// 토지이음처럼: 범례 아이콘(또는 지도의 도형)을 누르면 그 지역만 빨간색으로 표시
+const HL_STYLE = [new ol.style.Style({fill:new ol.style.Fill({color:'rgba(201,72,72,.42)'}), stroke:new ol.style.Stroke({color:'#fff', width:4.5}),
+    image:new ol.style.Circle({radius:8, fill:new ol.style.Fill({color:'rgba(224,49,49,.5)'}), stroke:new ol.style.Stroke({color:'#e03131', width:2.5})})}),
+  new ol.style.Style({stroke:new ol.style.Stroke({color:'#e8101a', width:2.6})})];
+const hlLayer = new ol.layer.Vector({zIndex:950, source:new ol.source.Vector(), style:HL_STYLE});
+let hl = null;   // {layer:이름, label:분류} 또는 {one:true}
+function setHighlight(next, feats){
+  hlLayer.getSource().clear(); hl = next;
+  if(next && feats && feats.length) hlLayer.getSource().addFeatures(feats.map(f=> new ol.Feature(f.getGeometry())));
+  document.querySelectorAll('.lg-pin').forEach(b=> b.classList.toggle('on', !!(hl && !hl.one && b.dataset.hlKey===hl.layer+'|'+hl.label)));
+}
+function highlightLegend(L, label){
+  const key = L.name + '|' + label;
+  if(hl && !hl.one && hl.layer+'|'+hl.label === key){ setHighlight(null); return; }   // 다시 누르면 끔
+  const R = L.R, feats = (L.features||[]).filter(f=> !R || R.type!=='cat' ? true
+    : (R.cats.some(c=>String(c.value)===String(f.get(R.field))) ? String((R.cats.find(c=>String(c.value)===String(f.get(R.field)))||{}).label) === String(label) : String(label) === String((R.other||{}).label||'기타')));
+  setHighlight({layer:L.name, label}, feats);
+  if(feats.length){ const ext = hlLayer.getSource().getExtent(), v = map.getView().calculateExtent(map.getSize());
+    if(!ol.extent.intersects(ext, v)) map.getView().fit(ext, {padding:[60,60,60,60], maxZoom:16, duration:400}); }   // 화면 밖이면 그쪽으로
+  info(feats.length ? `${label}: ${feats.length.toLocaleString()}개 지역을 빨간색으로 표시 (다시 누르면 끔)` : `${label}: 지도에 해당 지역이 없습니다`);
+}
 const popEl = $('popup');
 const popup = new ol.Overlay({element:popEl, positioning:'bottom-center', stopEvent:true});
 const map = new ol.Map({
-  target:'map', layers:[baseLayer, hybridTop, backdropLayer, bndLayer], overlays:[popup],
+  target:'map', layers:[baseLayer, hybridTop, backdropLayer, bndLayer, hlLayer], overlays:[popup],
   view:new ol.View({center:ol.extent.getCenter(CITY_EXT), zoom:11, minZoom:9, maxZoom:19, extent:VIEW_EXT, smoothExtentConstraint:false, smoothResolutionConstraint:false}),
   controls: ol.control.defaults.defaults({attributionOptions:{collapsible:true}}).extend([
     new ol.control.ScaleLine({bar:true, steps:4, text:true, minWidth:150, maxWidth:220})])
@@ -2120,7 +2143,7 @@ async function showFigure(fig, opts={}){
   $('titleBox').style.display = '';
   $('figTitle').textContent = (fig.no==='00' ? '' : /^도/.test(fig.no) ? `[${fig.no}] ` : /^A/.test(fig.no) ? `[분석 ${fig.no.slice(1)}] ` : `[그림 ${fig.no}] `) + fig.title;
   $('figSrc').textContent = '';
-  figLayers.forEach(l=>{ map.removeLayer(l); try{ const src = l.getSource && l.getSource(); if(src && src.clear) src.clear(true); l.dispose(); }catch(e){} }); figLayers = []; curRes = null; baseLayer.setVisible(true); hybridTop.setVisible(true);
+  figLayers.forEach(l=>{ map.removeLayer(l); try{ const src = l.getSource && l.getSource(); if(src && src.clear) src.clear(true); l.dispose(); }catch(e){} }); figLayers = []; curRes = null; setHighlight(null); baseLayer.setVisible(true); hybridTop.setVisible(true);
   await renderAttach(fig, mode);
   if(!mode){
     $('side').innerHTML = `<div class="empty">이 그림은 공공 API로 받을 수 있는 자료가 없습니다.<br>왼쪽 「필요한 자료」를 첨부하면 그려서 분석합니다.</div>`;
@@ -2176,6 +2199,10 @@ $('side').addEventListener('change', e=>{
   const [li, j] = el.dataset.off.split('|').map(Number), L = curRes.layers[li], it = legendItems(L.R, L.name)[j]; if(!it) return;
   L.R.off = L.R.off || new Set(); el.checked ? L.R.off.delete(String(it.label)) : L.R.off.add(String(it.label)); L.ol.changed();
 });
+$('side').addEventListener('click', e=>{
+  const pin = e.target.closest && e.target.closest('[data-hl]');
+  if(pin && curRes){ e.preventDefault(); const [li, j] = pin.dataset.hl.split('|').map(Number), L = curRes.layers[li], it = legendItems(L.R, L.name)[j]; if(L && it) highlightLegend(L, String(it.label)); return; }
+});
 $('side').addEventListener('click', e=>{ if(e.target.dataset && e.target.dataset.act==='colReset' && cur){ localStorage.removeItem(colorKey(cur)); showFigure(cur); } });
 function renderSide(fig, r){
   const srcCls = r.mode==='api' ? 'api' : r.mode==='file' ? 'file' : 'report';
@@ -2185,7 +2212,7 @@ function renderSide(fig, r){
   h += r.layers.map((L,i)=>`<div class="lyr"><label><input type="checkbox" data-li="${i}" checked> ${esc(L.name)}${L.isBase?' <span class="cnt">(배경)</span>':''}
       ${L.features ? `<span class="cnt">(${L.features.length.toLocaleString()})</span>` : ''}</label>
       ${L.crs ? `<div class="crs-note" title="${esc(L.crs.how)}">🧭 ${esc(crsLabel(L.crs.code))} <span>· ${esc(L.crs.how)}</span></div>` : ''}
-      ${L.isBase ? '' : `<ul class="leg">${legendItems(L.R, L.name).map((it,j)=> L.features && it.sym.color ? `<li>${L.R && L.R.type==='cat' ? `<input type="checkbox" class="lg-on" data-off="${i}|${j}" title="이 항목 켜기·끄기" ${L.R.off && L.R.off.has(String(it.label)) ? '' : 'checked'}>` : ''}<label class="swc" title="눌러서 색 바꾸기"><input type="color" data-col="${i}|${j}" value="${hexOf(it.sym.color)}">${swatch(it.sym)}</label><span>${esc(it.label)}</span></li>` : `<li>${swatch(it.sym)}<span>${esc(it.label)}</span></li>`).join('')}</ul>`}</div>`).join('');
+      ${L.isBase ? '' : `<ul class="leg">${legendItems(L.R, L.name).map((it,j)=> L.features && it.sym.color ? `<li><button type="button" class="lg-pin${hl && !hl.one && hl.layer===L.name && hl.label===String(it.label) ? ' on' : ''}" data-hl="${i}|${j}" data-hl-key="${esc(L.name+'|'+it.label)}" title="지도에서 「${esc(it.label)}」 지역만 빨간색으로 표시 (다시 누르면 끔)"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg></button>${L.R && L.R.type==='cat' ? `<input type="checkbox" class="lg-on" data-off="${i}|${j}" title="이 항목 켜기·끄기" ${L.R.off && L.R.off.has(String(it.label)) ? '' : 'checked'}>` : ''}<label class="swc" title="눌러서 색 바꾸기"><input type="color" data-col="${i}|${j}" value="${hexOf(it.sym.color)}">${swatch(it.sym)}</label><span>${esc(it.label)}</span></li>` : `<li>${swatch(it.sym)}<span>${esc(it.label)}</span></li>`).join('')}</ul>`}</div>`).join('');
   if(r.layers.some(L=>L.features)) h += `<div class="ctl hint">🎨 범례의 색 칸을 누르면 색을 바꿀 수 있습니다 (이 브라우저에 기억${Object.keys(colorOv(fig)).length ? ` · <a href="#" data-act="colReset">원래 색으로</a>` : ''})</div>`;
   if(r.fieldSel){
     if(r.fieldSel.multi) Object.entries(r.fieldSel.multi).forEach(([nm, fsel])=>{
@@ -2232,7 +2259,9 @@ map.on('singleclick', evt=>{
     const props = Object.entries(f.getProperties()).filter(([k,v])=>k!=='geometry' && !k.startsWith('_') && v!=null && v!=='');
     rows.push(`<div class="lyr">${esc(L.name)}</div><table>${props.slice(0,14).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`);
   }, {hitTolerance:4});
-  if(!rows.length){ popup.setPosition(undefined); return; }
+  if(!rows.length){ popup.setPosition(undefined); if(hl && hl.one) setHighlight(null); return; }
+  let hit = null; map.forEachFeatureAtPixel(evt.pixel, (f, l)=>{ if(!hit && l && l.get('L') && !l.get('L').isBase) hit = f; }, {hitTolerance:4});
+  if(hit) setHighlight({one:true}, [hit]);   // 누른 도형만 빨간색
   popEl.innerHTML = `<button class="x" onclick="this.parentNode.style.display='none'">×</button>` + rows.join('<hr style="border:none;border-top:1px solid #eee">');
   popEl.style.display = ''; popup.setPosition(evt.coordinate);
 });
