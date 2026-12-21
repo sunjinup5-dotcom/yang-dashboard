@@ -254,6 +254,8 @@
   td:has(> .st-guess) > .cell:not(:focus){font-size:0} td:has(> .st-guess) > .cell:not(:focus)::before{content:'미수록';font-size:12.5px}   /* 「현황(미수록)」을 좁은 구분 칸에 맞게 줄여 보임 (엑셀 값은 그대로, 누르면 원래 글자) */ .st-존치{background:#e7f5ff;color:#1c5d99;border:1px solid #a5d8ff}
   .st-확인{background:#ffc9c9;color:#b02525;border:1px dashed #f03e3e} .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#c3ece9;color:#0b5c5a;border:1px solid #8fd3cf} .st-해제{background:#e6d3bd;color:#6b4a26;border:1px solid #cfb08c}
   #hardReloadBtn{font-size:16px;line-height:1;padding-left:9px;padding-right:9px}
+  #hardReloadBtn.spin{animation:hrspin .8s linear infinite}
+  @keyframes hrspin{to{transform:rotate(360deg)}}
   #dataDirBtn.warn{background:#fff4e6;border-color:#f59f00;color:#a35200;font-weight:700}
   #dataDirBtn.ok{background:#e6f4ea;border-color:#2f9e44;color:#1e6b34;font-weight:700}
 </style>
@@ -265,7 +267,7 @@
   <span id="appSub" class="sub editable" contenteditable="true" spellcheck="false" title="눌러서 부제 바꾸기 · Enter로 저장">Yangju Parks &amp; Green Space Master Plan</span>
   <span class="hint-edit">✎ 제목을 눌러 바꿀 수 있어요</span>
   <span class="spacer"></span>
-  <button class="btn" id="hardReloadBtn" type="button" title="강제 새로고침: 브라우저에 남은 옛 화면을 버리고 최신 대시보드를 새로 받은 뒤, 양주 자료 폴더를 다시 읽습니다 (Ctrl+F5와 같음)" aria-label="강제 새로고침">⟳</button>
+  <button class="btn" id="hardReloadBtn" type="button" title="자료 다시 불러오기: 양주 자료 폴더를 처음부터 다시 읽어 가장 최신 파일(예: 비교현황의 가장 높은 v 번호 엑셀)로 엽니다" aria-label="자료 다시 불러오기">⟳</button>
   <button class="btn" id="dataDirBtn" type="button" style="display:none" title="양주 자료 폴더">📁 양주 자료</button>
   <a class="btn next" id="mapsLink" href="maps.html" title="제2장 기초조사 삽도(주제도) 페이지로">주제도 ▶</a>
 </header>
@@ -3313,7 +3315,7 @@ async function mergeNewSheets(f){
     return add.map(w=>w.name);
   }catch(e){ console.warn('폴더 파일의 새 시트를 합치지 못함', e); return []; }
 }
-async function openDataDir(ask){
+async function openDataDir(ask, force){
   if(IS_GEN) return;
   try{
     let h = dataDir || await idbGet('data_dir');
@@ -3332,12 +3334,15 @@ async function openDataDir(ask){
     dataDir = h; $('dataDirBtn').classList.remove('warn');
     dataBtn('✅ 자료 연결 완료', '양주 자료 폴더: ' + h.name + ' (눌러서 다시 읽기 · Shift+누르기 = 다른 폴더 고르기)');
     // ① 비교현황 엑셀: 가장 최근 파일. 이 브라우저에 저장 안 한 고친 내용이 더 최근이면 그것을 둠
-    const xs = (await dirFiles(h, '비교현황', false)).filter(f=>/\.xlsx$/i.test(f.name)).sort((a,b)=>b.lastModified - a.lastModified);
+    // 가장 높은 v 번호(…_v24.xlsx) 우선, 번호가 같거나 없으면 가장 최근에 바뀐 파일
+    const verOf = n => { const m = n.match(/_v(\d+)(?=[^\\/]*\.xlsx$)/i); return m ? +m[1] : -1; };
+    const xs = (await dirFiles(h, '비교현황', false)).filter(f=>/\.xlsx$/i.test(f.name)).sort((a,b)=>(verOf(b.name) - verOf(a.name)) || (b.lastModified - a.lastModified));
     if(xs.length){
       const f = xs[0], x = await idbGet('excel');
-      const keep = x && x.edited && x.name === f.name && x.at > f.lastModified;
+      let keep = x && x.edited && x.name === f.name && x.at > f.lastModified;
+      if(keep && force) keep = !confirm(`이 브라우저에 저장 안 한 고친 내용이 있습니다.\n그 내용을 버리고 폴더의 「${f.name}」로 다시 열까요?\n([취소] = 고친 내용을 그대로 둠)`);
       let loaded = false;
-      if(!keep && !(x && x.name === f.name && !x.edited && x.at >= f.lastModified && state.sheets.length)){
+      if(!keep && (force || !(x && x.name === f.name && !x.edited && x.at >= f.lastModified && state.sheets.length))){
         await loadExcelJS(await f.arrayBuffer(), f.name);
         idbPut('excel', {name:f.name, buf:await f.arrayBuffer(), at:Date.now()}); loaded = true;
       }
@@ -3481,12 +3486,16 @@ window.dashDebug = { state, park, loadExcelJS, addBoundaries, bndIdx, extractGos
   window.addEventListener('load', () => setTimeout(check, 500));
 })();
 
-/* 강제 새로고침 (⟳): 주소에 시각을 붙여 캐시 없이 다시 받기 · 다시 열린 뒤 주소에서 그 표시는 지움 */
+/* 자료 다시 불러오기 (⟳): 「자료 연결」을 처음부터 다시 — 폴더를 다시 읽고 브라우저에 남은 사본 대신 폴더의 최신 파일로 엶 */
 (function(){
   const u = new URL(location.href);
   if(u.searchParams.has('r')){ u.searchParams.delete('r'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
-  const b = document.getElementById('hardReloadBtn');
-  if(b) b.onclick = () => { const v = new URL(location.href); v.searchParams.set('r', Date.now()); location.replace(v.toString()); };
+  const b = document.getElementById('hardReloadBtn'); if(!b) return;
+  b.onclick = async () => {
+    if(b.disabled) return; b.disabled = true; b.classList.add('spin');
+    try{ const h = dataDir || await idbGet('data_dir'); await (h ? openDataDir(true, true) : openDataDir('pick')); }
+    finally{ b.disabled = false; b.classList.remove('spin'); }
+  };
 })();
 </script>
 </body>

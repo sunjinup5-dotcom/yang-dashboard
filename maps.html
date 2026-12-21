@@ -231,6 +231,8 @@
   header .editable:hover{background:rgba(255,255,255,.14)}
   header .editable:focus{background:#fff;color:#1f2a22;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
   #hardReloadBtn{font-size:16px;line-height:1;padding-left:9px;padding-right:9px}
+  #hardReloadBtn.spin{animation:hrspin .8s linear infinite}
+  @keyframes hrspin{to{transform:rotate(360deg)}}
   #dataDirBtn.warn{background:#fff4e6;border-color:#f59f00;color:#a35200;font-weight:700}
   #dataDirBtn.ok{background:#e6f4ea;border-color:#2f9e44;color:#1e6b34;font-weight:700}
 </style>
@@ -239,7 +241,7 @@
 
 <header>
   <a class="btn" id="backLink" href="./" title="대시보드로 돌아가기">◀ 대시보드</a>
-  <button class="btn" id="hardReloadBtn" type="button" title="강제 새로고침: 브라우저에 남은 옛 화면을 버리고 최신 대시보드를 새로 받은 뒤, 양주 자료 폴더를 다시 읽습니다 (Ctrl+F5와 같음)" aria-label="강제 새로고침">⟳</button>
+  <button class="btn" id="hardReloadBtn" type="button" title="자료 다시 불러오기: 양주 자료 폴더를 처음부터 다시 읽어 가장 최신 파일(예: 비교현황의 가장 높은 v 번호 엑셀)로 엽니다" aria-label="자료 다시 불러오기">⟳</button>
   <button class="btn" id="dataDirBtn" type="button" style="display:none">📁 양주 자료</button>
   <h1 id="mapsTitle" class="editable" contenteditable="true" spellcheck="false" title="눌러서 제목 바꾸기 · Enter로 저장 (비우면 원래 이름)">주제도 · 제2장 기초조사</h1>
   <span class="sub">Parks &amp; Green Space Master Plan</span>
@@ -3271,12 +3273,16 @@ async function openDataDir(ask){
 }
 if(!IS_GEN) $('dataDirBtn').onclick = async e => { if(e.shiftKey) return openDataDir('pick'); const h = dataDir || await kvGet('data_dir'); await openDataDir(h ? true : 'pick'); };
 
-/* 강제 새로고침 (⟳): 주소에 시각을 붙여 캐시 없이 다시 받기 · 다시 열린 뒤 주소에서 그 표시는 지움 */
+/* 자료 다시 불러오기 (⟳): 「자료 연결」을 처음부터 다시 — 폴더를 다시 읽고 브라우저에 남은 사본 대신 폴더의 최신 파일로 엶 */
 (function(){
   const u = new URL(location.href);
   if(u.searchParams.has('r')){ u.searchParams.delete('r'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
-  const b = document.getElementById('hardReloadBtn');
-  if(b) b.onclick = () => { const v = new URL(location.href); v.searchParams.set('r', Date.now()); location.replace(v.toString()); };
+  const b = document.getElementById('hardReloadBtn'); if(!b) return;
+  b.onclick = async () => {
+    if(b.disabled) return; b.disabled = true; b.classList.add('spin');
+    try{ const h = dataDir || await kvGet('data_dir'); await (h ? openDataDir(true) : openDataDir('pick')); }
+    finally{ b.disabled = false; b.classList.remove('spin'); }
+  };
 })();
 </script>
 </body>
