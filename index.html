@@ -3304,8 +3304,9 @@ async function mergeNewSheets(f){
     state.xwb.worksheets.slice().sort((a,b)=>pos(a.name)-pos(b.name)).forEach((w,i)=> w.orderNo = i);
     const buf = await state.xwb.xlsx.writeBuffer();
     await loadExcelJS(buf, f.name, true);
-    await idbPut('excel', {name:f.name, buf, at:Date.now(), edited:true});
-    state.pending = true; markDirty();
+    const x = await idbGet('excel'), ed = !!(x && x.edited);
+    await idbPut('excel', {name:f.name, buf, at:Date.now(), edited:ed});
+    if(ed){ state.pending = true; markDirty(); }
     return add.map(w=>w.name);
   }catch(e){ console.warn('폴더 파일의 새 시트를 합치지 못함', e); return []; }
 }
@@ -3332,12 +3333,13 @@ async function openDataDir(ask){
     if(xs.length){
       const f = xs[0], x = await idbGet('excel');
       const keep = x && x.edited && x.name === f.name && x.at > f.lastModified;
+      let loaded = false;
       if(!keep && !(x && x.name === f.name && !x.edited && x.at >= f.lastModified && state.sheets.length)){
         await loadExcelJS(await f.arrayBuffer(), f.name);
-        idbPut('excel', {name:f.name, buf:await f.arrayBuffer(), at:Date.now()});
+        idbPut('excel', {name:f.name, buf:await f.arrayBuffer(), at:Date.now()}); loaded = true;
       }
       state.fileHandle = f._handle; idbPut('excel_handle', {name:f.name, hd:f._handle});
-      const got = keep ? await mergeNewSheets(f) : [];
+      const got = loaded ? [] : await mergeNewSheets(f);   // 브라우저 사본을 연 경우: 폴더 파일에만 있는 시트를 합침
       $('stFile').textContent = `파일: ${f.name} (양주 자료 폴더${keep ? ' · 저장 안 한 고친 내용 포함' : ''}${got.length ? ' · 폴더 파일의 새 시트 「' + got.join('」「') + '」 가져옴' : ''})`;
     }
     // ② 지도: 다른 프로그램이 만든 SHP는 자동으로 넣지 않음 — 공원·녹지는 브이월드 도시계획(공간시설)에서 직접 받음.
