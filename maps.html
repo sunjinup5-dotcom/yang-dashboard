@@ -284,6 +284,7 @@
       <text x="20" y="57" text-anchor="middle" font-family="Malgun Gothic,Arial,sans-serif" font-size="15" font-weight="700" fill="#1f2a22">N</text>
     </svg>
     <div class="maptools">
+      <button id="lifeBtn" title="생활권 빽판(회천·은남생활권 / 광백·장흥생활권, 읍면동 경계 기준)을 지도 바탕으로 켜고 끄기" style="display:none">▦ 생활권</button>
       <button id="backdropBtn" title="현황백판(00_현황백판.png)을 지도 위에 켜고 끄기">🗺 현황백판</button>
       <button id="homeBtn" title="양주시 전체">⌂ 전체</button>
     </div>
@@ -936,6 +937,7 @@ const baseLayer = new ol.layer.Tile({zIndex:-10});
 const hybridTop = new ol.layer.Tile({zIndex:-9});
 const backdropLayer = new ol.layer.Image({zIndex:-5, visible:false});
 const bndLayer = new ol.layer.Vector({zIndex:900, source:new ol.source.Vector()});
+const lifeLayer = new ol.layer.Vector({zIndex:-4, visible:false, source:new ol.source.Vector()});   // 생활권 빽판
 // 토지이음처럼: 범례 아이콘(또는 지도의 도형)을 누르면 그 지역만 빨간색으로 표시
 const HL_STYLE = [new ol.style.Style({fill:new ol.style.Fill({color:'rgba(201,72,72,.42)'}), stroke:new ol.style.Stroke({color:'#fff', width:4.5}),
     image:new ol.style.Circle({radius:8, fill:new ol.style.Fill({color:'rgba(224,49,49,.5)'}), stroke:new ol.style.Stroke({color:'#e03131', width:2.5})})}),
@@ -960,7 +962,7 @@ function highlightLegend(L, label){
 const popEl = $('popup');
 const popup = new ol.Overlay({element:popEl, positioning:'bottom-center', stopEvent:true});
 const map = new ol.Map({
-  target:'map', layers:[baseLayer, hybridTop, backdropLayer, bndLayer, hlLayer], overlays:[popup],
+  target:'map', layers:[baseLayer, hybridTop, backdropLayer, lifeLayer, bndLayer, hlLayer], overlays:[popup],
   view:new ol.View({center:ol.extent.getCenter(CITY_EXT), zoom:11, minZoom:9, maxZoom:19, extent:VIEW_EXT, smoothExtentConstraint:false, smoothResolutionConstraint:false}),
   controls: ol.control.defaults.defaults({attributionOptions:{collapsible:true}}).extend([
     new ol.control.ScaleLine({bar:true, steps:4, text:true, minWidth:150, maxWidth:220})])
@@ -1104,6 +1106,9 @@ async function indexLocal(h){
   try{ const d = await h.getDirectoryHandle('표고');   // 발주처 수치지형도(1:1,000) 등고선·표고점으로 만든 DEM
     demIdx = {png: await d.getFileHandle('수치지형도_DEM.png'), json: await d.getFileHandle('수치지형도_DEM.json')};
   }catch(_){ demIdx = null; }
+  lifeIdx = null;
+  try{ lifeIdx = await (await h.getDirectoryHandle('생활권')).getFileHandle('생활권 경계(2035 양주 도시기본계획 중생활권).geojson'); }catch(_){ lifeIdx = null; }   // 통계청 집계구로 만든 행정동·생활권 경계
+  if(lifeBuilt){ lifeBuilt = false; if(lifeLayer.getVisible()) showLife(true); }
   demData = null; vwCache.clear(); localFile.clear();
   return !!(localIdx || ownIdx || demIdx);
 }
@@ -2196,6 +2201,60 @@ async function showOsmBackdrop(on){
     catch(e){ alert('현황백판을 만들지 못했습니다: ' + e.message); osmBdGroup.setVisible(false); $('backdropBtn').classList.remove('on'); }
     finally { $('backdropBtn').classList.remove('loading'); }
   }
+}
+/* 생활권 빽판: 2035 양주 도시기본계획 2개 중생활권을 읍면동 경계로 칠함 (광적면·백석읍·장흥면 = 광백·장흥, 나머지 = 회천·은남) */
+const LIFE = [{name:'회천·은남생활권', fill:'rgb(250,218,184)', box:'rgba(253,233,212,.96)', line:'#e3a868'},
+              {name:'광백·장흥생활권', fill:'rgb(221,240,251)', box:'rgba(232,245,253,.96)', line:'#86bfe0'}];
+const lifeOf = nm => /백석|광적|장흥/.test(nm) ? 1 : 0;
+var lifeBuilt = false;
+var lifeIdx = null;
+async function buildLife(){
+  const src = lifeLayer.getSource(); src.clear();
+  const label = (geom, L) => { const p = new ol.Feature(new ol.geom.Point(repPoint(geom)));
+    p.setStyle(new ol.style.Style({zIndex:10, text:new ol.style.Text({text:L.name, font:'700 15px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#222'}),
+      backgroundFill:new ol.style.Fill({color:L.box}), backgroundStroke:new ol.style.Stroke({color:L.line, width:1.5}), padding:[6,10,6,10]})}));
+    src.addFeature(p); };
+  // ① 양주 자료 폴더 「생활권」의 경계 파일 (통계청 집계구로 만든 행정동 경계 → 빈틈 없음)
+  if(lifeIdx){
+    const fs = new ol.format.GeoJSON().readFeatures(await (await lifeIdx.getFile()).text(), {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'});
+    const zones = fs.filter(f=>f.get('구분')==='생활권'), emds = fs.filter(f=>f.get('구분')==='읍면동');
+    zones.forEach(f=>{ const L = LIFE[lifeOf(String(f.get('생활권')))];
+      f.setStyle(new ol.style.Style({fill:new ol.style.Fill({color:L.fill}), stroke:new ol.style.Stroke({color:'rgba(90,90,90,.9)', width:1.4})})); src.addFeature(f); });
+    emds.forEach(f=>{ f.setStyle(new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(120,120,120,.7)', width:.8}),
+      text:new ol.style.Text({text:String(f.get('읍면동')||''), font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#666'}), stroke:new ol.style.Stroke({color:'rgba(255,255,255,.8)', width:3})})})); src.addFeature(f); });
+    zones.forEach(f=> label(f.getGeometry(), LIFE[lifeOf(String(f.get('생활권')))]));
+    if(zones.length){ lifeBuilt = true; return; }
+  }
+  // ② 폴더가 연결 안 됐을 때: 읍면동 경계(브이월드·OpenStreetMap)로 칠함
+  const b = await getBoundary();
+  let emd = b.emd && b.emd.length ? b.emd.map(f=>f.clone()) : null;
+  if(!emd){ const d = await getBaseData(false); emd = osmFeatures(d.ed || {elements:[]}, true).filter(f=>inCity(f, b)); }
+  if(!emd.length) throw new Error('읍면동 경계를 받지 못했습니다 (양주 자료 폴더를 연결하거나 잠시 뒤 다시 눌러 보세요)');
+  const big = [null, null];
+  emd.forEach(f=>{
+    const nm = String(f.get('emd_kor_nm')||f.get('adm_nm')||f.get('emd')||f.get('이름')||f.get('name')||'').split(' ').pop();
+    const k = lifeOf(nm), L = LIFE[k];
+    f.setStyle(new ol.style.Style({fill:new ol.style.Fill({color:L.fill}), stroke:new ol.style.Stroke({color:'rgba(120,120,120,.75)', width:.8})}));
+    src.addFeature(f);
+    const a = ol.sphere.getArea(f.getGeometry()); if(!big[k] || a > big[k].a) big[k] = {a, f};
+  });
+  big.forEach((x, k)=>{ if(x) label(x.f.getGeometry(), LIFE[k]); });
+  lifeBuilt = true;
+}
+async function showLife(on){
+  LS.set('maps_life_on', on ? '1' : '0');
+  lifeLayer.setVisible(on); $('lifeBtn').classList.toggle('on', on);
+  if(on && !lifeBuilt){
+    $('lifeBtn').classList.add('loading');
+    try{ await buildLife(); }
+    catch(e){ alert('생활권 빽판을 만들지 못했습니다: ' + e.message); lifeLayer.setVisible(false); $('lifeBtn').classList.remove('on'); LS.set('maps_life_on', '0'); }
+    finally { $('lifeBtn').classList.remove('loading'); }
+  }
+}
+if(!IS_GEN && REGION.sig === '41630'){
+  $('lifeBtn').style.display = '';
+  $('lifeBtn').onclick = ()=> showLife(!lifeLayer.getVisible());
+  if(LS.get('maps_life_on') === '1') setTimeout(()=> showLife(true), 1500);
 }
 async function buildBase(fig){
   const layers = [];
