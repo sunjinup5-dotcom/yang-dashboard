@@ -2409,7 +2409,7 @@ async function renderAttach(fig, mode, err){
   const SRC = {api:'API·공개 자료', file:'내 파일', report:'보고서 자료'};
   // ① 상태 한 줄 (가장 크게)
   const head = {
-    auto: ['ok', '✅ 자동으로 불러왔습니다', a ? a.src : ''],
+    auto: ['ok', '✅ 자동으로 불러왔습니다', a ? (a.kind==='dem' && !IS_GEN && demIdx ? '발주처 제공 수치지형도(1:1,000) 등고선·표고점으로 만든 약 10m 격자 DEM (양주 자료 폴더 「표고」)' : a.src) : ''],
     file: ['ok', '✅ 첨부한 파일로 그렸습니다', `${files.length}개 파일`],
     rep:  ['mid', '📦 보고서 자료로 그렸습니다', a ? '브이월드 인증키를 넣으면 최신 공공 자료로 바뀝니다' : ''],
     key:  ['warn', '🔑 브이월드 인증키가 필요합니다', '오른쪽 아래 「브이월드 키」 칸에 넣으면 자동으로 그립니다'],
