@@ -606,6 +606,7 @@ const API = {
   'A1':  {kind:'svc2', src:'공원 경계 → 유치거리 버퍼 · 시가지(용도지역 주거·상업·공업) · 인구(첨부 시)'},
   'A2':  {kind:'own', src:'분석 1의 소외 시가지 × 토지 소유 구분 필지'},
   '2-53':{kind:'ownAll', src:'발주처 토지대장 × 연속지적도(필지번호로 결합)'},
+  '도4':  {kind:'svcPop', src:'분석 1 소외지역 × 통계청 SGIS 집계구 인구(2024)'},
   '도5':  {kind:'own', mode:'pub', src:'분석 1 소외지역 × 국공유지 필지(발주처 토지대장 × 연속지적도)'},
   '도6':  {kind:'own', mode:'blocks', src:'분석 1 소외지역 × 붙어 있는 국공유지 1만㎡ 이상'},
   '도2':  {kind:'svc', mode:'count', src:'공원 경계 → 30m 격자별 서비스권 중첩 횟수 계산'},
@@ -663,7 +664,7 @@ const NEEDS = {
   '2-71': [N('가로수 현황','양주시 가로수 현황(노선별) SHP 또는 CSV','SHP·ZIP·CSV','수종')],
   '2-72': [N('보호수 지정 현황','산림청·양주시 보호수 지정 현황 (공공데이터포털)',PT,'수종')],
   '도3':  [N('공원확충 후보부지','소외지역 국공유지에서 선정한 후보부지 SHP (과업 분석 결과)','SHP·ZIP','번호·면적')],
-  '도4':  [N('집계구별 인구','통계청 SGIS 집계구 경계 + 인구 SHP','SHP·ZIP','인구·서비스인구')],
+  '도4':  [N('집계구별 인구','양주는 자동: 양주 자료 폴더 「주제도」의 「집계구별 인구(통계청 SGIS 2024)」(분석 1에 붙음). 다른 자료는 통계청 SGIS 집계구 경계 + 인구 SHP를 「분석 1」에 첨부','SHP·ZIP','인구')],
   '도5':  [N('소외지역 내 국공유지','양주는 자동: 「토지소유」 자료의 국공유지 필지 × 분석 1 소외지역','SHP·ZIP','소유구분')],
   '도6':  [N('연속 국공유지 (1만㎡ 이상)','양주는 자동: 「토지소유」의 「연속국공유지_1만㎡이상」(붙어 있는 국공유지를 합친 것, 도로·하천·구거·제방·철도 제외) × 분석 1 소외지역','SHP·ZIP','면적')],
   'A1':  [N('공원 경계','브이월드 키가 있으면 자동(도시계획 공원). 더 정확하게는 「2-64 공원 현황도」에 공원 SHP 첨부','SHP·ZIP','공원 종류'),
@@ -702,7 +703,7 @@ function needLinks(n){
   if(/양주시|시청|대장|목록|계획 목록|현황\(노선별\)/.test(n.from||'') && !/^현황백판/.test(n.name)) out.push([REGION.name + ' 자료 정보공개 청구', 'https://www.open.go.kr/']);
   return out;
 }
-const FIELD_HINT = ['spcs_korea','종명','국명','나무종','수종','species','imsang_grp','임상','label','등급','grade','eczm_grad','시대','texture','토성','type','종류','level','학교급','status','소유구분','lndcvg_l_1','zone'];
+const FIELD_HINT = ['spcs_korea','종명','국명','암상','나무종','수종','species','imsang_grp','임상','label','등급','grade','eczm_grad','시대','texture','토성','type','구분','종류','level','학교급','status','소유구분','lndcvg_l_1','zone'];
 
 /* ---------- 브라우저 안 저장소 ---------- */
 const STORE = 'yang-maps-local';
@@ -1975,12 +1976,45 @@ async function buildSvc2(fig){
     stats.unshift({title:'인구 기준 서비스율', geom:'count', keepOrder:true, total:sAll, unit:'명',
       rows:[{label:'서비스권 안 인구', v:sCov, pct:sCov/sAll*100, color:PALU[0][1]}, {label:'소외 인구', v:sAll-sCov, pct:(sAll-sCov)/sAll*100, color:PALU[1][1]}]});
   }
-  svcLast = {G, cls};
+  svcLast = {G, cls, pop, popField};
   return {layers, stats, svc2:true, nParks:G.parks.length, urban:!!um, popRes, emdRows,
     srcLabel:`${G.src} → 유치거리 버퍼(30m 격자) · 시가지: ${urbanSrc || '없음(시 전체)'}${pop ? ' · 인구: 첨부 파일('+popField+')' : ''} · ${today()}`,
     caveat:'유치거리는 2-65 그림의 값(도시공원법 시행규칙 단순화)을 씁니다. 공원 유형은 시설 이름으로 추정했습니다.' + (um ? '' : ' 시가지 자료가 없어 시 전체 면적으로 나눴습니다(브이월드 키를 넣거나 시가화지역 SHP를 첨부하면 시가지 기준).') + (pop ? '' : ' 인구 SHP를 첨부하면 인구 기준 서비스율도 냅니다.')};
 }
 let svcLast = null;
+// 도4: 집계구마다 소외지역(서비스권 밖)에 사는 인구 = 집계구 인구 × 그 집계구에서 서비스권 밖인 면적 비율
+const POP_CLS = [['0명',C(240,240,240)],['1~50명',C(254,229,217)],['51~100명',C(252,174,145)],['101~200명',C(251,106,74)],['201명 이상',C(203,24,29)]];
+async function buildSvcPop(fig){
+  await buildSvc2(FIGS.find(f=>f.key==='A1'));
+  const {G, pop, popField} = svcLast;
+  if(!pop) throw new Error('집계구 인구 자료가 없습니다. 양주 자료 폴더 「주제도」에 집계구별 인구 파일을 넣거나 「분석 1」에 인구 SHP를 첨부하세요');
+  const sc = document.createElement('canvas'), sctx = sc.getContext('2d', {willReadFrequently:true});
+  const out = []; let sAll = 0, sOut = 0; const byEmd = new Map();
+  pop.forEach(f=>{
+    const pv = +String(f.get(popField)).replace(/,/g,''); if(!isFinite(pv) || pv<0) return;
+    const e = f.getGeometry().getExtent(); const [x0,y0] = G.toPx([e[0],e[3]]), [x1,y1] = G.toPx([e[2],e[1]]);
+    const ox = Math.max(0, Math.floor(x0)), oy = Math.max(0, Math.floor(y0)), w = Math.min(G.W, Math.ceil(x1)+1)-ox, h = Math.min(G.H, Math.ceil(y1)+1)-oy;
+    let n = 0, c = 0;
+    if(w>0 && h>0){ sc.width = w; sc.height = h; sctx.fillStyle = '#000'; fillPolys(sctx, [f], G.toPx, ox, oy);
+      const d = sctx.getImageData(0,0,w,h).data;
+      for(let yy=0;yy<h;yy++) for(let xx=0;xx<w;xx++) if(d[(yy*w+xx)*4+3] > 127){ const i = (oy+yy)*G.W+ox+xx; n++; if(G.cover[i]) c++; } }
+    if(!n){ const [px,py] = G.toPx(repPoint(f.getGeometry())); const i = Math.floor(py)*G.W+Math.floor(px); n = 1; c = G.cover[i] ? 1 : 0; }
+    const u = Math.round(pv*(n-c)/n);
+    const k = u<=0 ? 0 : u<=50 ? 1 : u<=100 ? 2 : u<=200 ? 3 : 4;
+    const x = f.clone(); x.set('소외인구', u); x.set('구간', POP_CLS[k][0]); out.push(x);
+    sAll += pv; sOut += u;
+    const em = String(f.get('읍면동')||'').trim(); if(em){ const o = byEmd.get(em) || {v:0, all:0}; o.v += u; o.all += pv; byEmd.set(em, o); }
+  });
+  const R = catRenderer('구간', POP_CLS.map(p=>p[0]), 'poly', POP_CLS);
+  const cnt = {}; out.forEach(f=> cnt[f.get('구간')] = (cnt[f.get('구간')]||0)+1);
+  const st = {title:'집계구별 소외인구 (집계구 수)', geom:'count', keepOrder:true, unit:'곳', total:out.length,
+    rows: POP_CLS.map(([l,c])=>({label:l, v:cnt[l]||0, pct:(cnt[l]||0)/out.length*100, color:c}))};
+  const er = [...byEmd].map(([l,o])=>({label:l, v:o.v, pct:o.all ? o.v/o.all*100 : 0})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v);
+  const st2 = {title:'읍면동별 소외인구 (명 · 그 읍면동 인구 중 %)', geom:'count', keepOrder:true, unit:'명', total:sOut, rows:er, pctOwn:true};
+  return {layers:[vectorL('집계구별 소외인구', out, R, 'poly')], stats: er.length ? [st, st2] : [st], svcPop:true, popAll:sAll, popOut:sOut,
+    srcLabel:`분석 1 소외지역(공원 유치거리 밖) × 집계구 인구(필드: ${popField}) · ${today()}`,
+    caveat:'집계구 인구를 그 집계구 안에서 공원 서비스권 밖인 면적 비율만큼 나눠 소외인구로 셉니다(30m 격자). 집계구 안에서 인구가 고르게 산다고 본 값입니다.'};
+}
 const OWN_PAL = [['국유지',C(198,40,40)],['공유지(도·시·군유지)',C(245,124,0)],['사유지(개인)',C(170,170,170)],['사유지(법인·종중 등)',C(120,120,140)],['기타·미상',C(220,220,220)]];
 function ownClass(v){
   const s = String(v||'');
@@ -2263,6 +2297,9 @@ function interpret(fig, r){
     if(r.popRes) out.push(`인구 기준으로는 ${fmt(r.popRes.all,0)}명 중 ${fmt(r.popRes.cov/r.popRes.all*100)}%가 서비스권 안에 살고, 소외 인구는 약 ${fmt(r.popRes.all-r.popRes.cov,0)}명입니다.`);
     if(r.emdRows && r.emdRows.length){ const t = r.emdRows.slice(0,3); out.push(`소외지역이 넓은 곳은 ${t.map(x=>`${x.label}(${amount(x.v,'poly')}, ${fmt(x.pct)}%)`).join(', ')} 순입니다. 이 읍면동의 소외지역이 공원 확충을 먼저 검토할 곳입니다.`); }
     out.push('분석 2(소유 구분)에서 이 소외지역 안의 국공유지를 확인하면, 매입 없이 공원으로 쓸 수 있는 후보지를 좁힐 수 있습니다.');
+  }else if(r.svcPop){
+    out.push(`집계구 인구 ${fmt(r.popAll,0)}명 가운데 공원 유치거리 밖(소외지역)에 사는 인구는 약 ${fmt(r.popOut,0)}명(${fmt(r.popOut/r.popAll*100)}%)입니다.`);
+    const s2 = r.stats[1]; if(s2 && s2.rows.length) out.push(`소외인구가 많은 곳은 ${s2.rows.slice(0,3).map(x=>`${x.label}(${fmt(x.v,0)}명)`).join(', ')} 순입니다. 진한 빨간 집계구가 공원 확충을 먼저 검토할 곳입니다.`);
   }else if(r.ownAll){
     const p = l => (st.rows.find(x=>x.label===l)||{pct:0,v:0});
     out.push(`양주시 ${amount(st.total,'poly')} 가운데 국유지 ${fmt(p('국유지').pct)}%, 도유지 ${fmt(p('도유지').pct)}%, 시유지 ${fmt(p('시유지').pct)}%로 국공유지가 ${fmt(p('국유지').pct+p('도유지').pct+p('시유지').pct)}%입니다.`);
@@ -2344,7 +2381,7 @@ function availModes(fig){ const t = tagCache.get(fig.key) || {}; return {file:!!
 // 그림마다 지금 상태: 자동(API가 알아서 받음) / 키 필요 / 파일 필요
 function figStatus(fig){
   const t = tagCache.get(fig.key) || {}, a = API[fig.key], parkFile = !!(tagCache.get('2-64')||{}).files;
-  const keyless = a && (a.kind==='dem' || a.kind==='base' || a.kind==='osm' || a.kind==='osmc' || a.kind==='meteo' || a.kind==='svc2' || (a.kind==='own' && (a.mode ? ownLocal(a) : true)) || (a.kind==='ownAll' && ownLocal(a)) || (a.kind==='svc' && parkFile) || localCovers(a));
+  const keyless = a && (a.kind==='dem' || a.kind==='base' || a.kind==='osm' || a.kind==='osmc' || a.kind==='meteo' || a.kind==='svc2' || (a.kind==='own' && (a.mode ? ownLocal(a) : true)) || (a.kind==='ownAll' && ownLocal(a)) || a.kind==='svcPop' || (a.kind==='svc' && parkFile) || localCovers(a));
   const apiOk = a && (vkey || keyless);
   if(t.files) return {s:'file', label:'내 파일', tip:'첨부한 파일로 그림'};
   if(apiOk && localCovers(a)) return {s:'auto', label:'발주처', tip:'발주처에서 받은 연속주제도(양주 자료 폴더 「연속주제도」)로 그림'};
@@ -2454,7 +2491,7 @@ async function showFigure(fig, opts={}){
     const a = API[fig.key];
     localHits.clear();
     const r = mode==='file' ? await buildFile(fig, opts.field) : mode==='report' ? await buildReport(fig)
-      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='eumRate' ? await buildEumRate(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='osmc' ? await buildOsmc(fig, a) : a.kind==='meteo' ? await buildMeteo(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : a.kind==='ownAll' ? await buildOwnAll(fig) : await buildBase(fig);
+      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='eumRate' ? await buildEumRate(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='osmc' ? await buildOsmc(fig, a) : a.kind==='meteo' ? await buildMeteo(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : a.kind==='ownAll' ? await buildOwnAll(fig) : a.kind==='svcPop' ? await buildSvcPop(fig) : await buildBase(fig);
     if(seq !== showSeq) return;
     r.mode = mode;
     if(mode==='api' && localHits.size && r.caveat) r.caveat = r.caveat.replace(/브이월드 최신 자료라 보고서 기준일과 다를 수 있습니다\.?/g, '발주처가 2026.5.18.에 내려받아 준 연속주제도 기준입니다.').replace(/브이월드/g, '연속주제도');
