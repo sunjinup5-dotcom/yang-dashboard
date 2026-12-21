@@ -1499,7 +1499,7 @@ function cmpCols(sh){
     for(let c=0; c<ncol && c0<0; c++) for(const r of rowsToScan){ const t = txt(r,c); if(t.length < 40 && S.title.test(t) && !(S.not && S.not.test(t))){ c0 = c; break; } }
     if(c0 < 0) return;
     const want = cmp.col[S.id] || S.cols[0];
-    for(let c=c0; c<Math.min(ncol, c0+10); c++) for(let r=0; r<H.length; r++) if(txt(r,c).replace(/\s/g,'')===want){ out[S.id] = c; return; }
+    for(let c=c0; c<Math.min(ncol, c0+16); c++) for(let r=0; r<H.length; r++) if(txt(r,c).replace(/\s/g,'')===want){ out[S.id] = c; return; }
   });
   return out;
 }
@@ -2771,11 +2771,11 @@ function sheetLayout(ws){
   if(!L.data) L.data = Math.max(L.hdr+2, L.src+1, L.sum+1);
   L.last = L.data-1;
   for(let r=L.data; r<=ws.rowCount; r++) if(cellText(ws,r,L.nameCol).trim()) L.last = r;
-  // 블록: 머리글 행에서 8칸 병합된 제목
+  // 블록: 머리글 행에서 8칸(생활권별 칸이 끼면 더 넓게) 병합된 제목
   L.blocks = [];
   (ws.model.merges||[]).forEach(m=>{ const [a,b] = m.split(':'); const ra = +a.match(/\d+/)[0]; if(ra!==L.hdr || !b) return;
     const c1 = colIdx(a.match(/[A-Z]+/)[0])+1, c2 = colIdx(b.match(/[A-Z]+/)[0])+1;
-    if(c2-c1+1===8) L.blocks.push({c:c1, title: cellText(ws, L.hdr, c1).trim()}); });
+    if(c2-c1+1>=8 && c2-c1+1<=16) L.blocks.push({c:c1, title: cellText(ws, L.hdr, c1).trim()}); });   // 8칸 (생활권 칸이 들어가면 12칸까지)
   L.blocks.sort((a,b)=>a.c-b.c);
   return L;
 }
