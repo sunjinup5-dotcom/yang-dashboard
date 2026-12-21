@@ -2223,7 +2223,6 @@ async function buildLife(){
       f.setStyle(new ol.style.Style({fill:new ol.style.Fill({color:L.fill}), stroke:new ol.style.Stroke({color:'rgba(90,90,90,.9)', width:1.4})})); src.addFeature(f); });
     emds.forEach(f=>{ f.setStyle(new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(120,120,120,.7)', width:.8}),
       text:new ol.style.Text({text:String(f.get('읍면동')||''), font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#666'}), stroke:new ol.style.Stroke({color:'rgba(255,255,255,.8)', width:3})})})); src.addFeature(f); });
-    zones.forEach(f=> label(f.getGeometry(), LIFE[lifeOf(String(f.get('생활권')))]));
     if(zones.length){ lifeBuilt = true; return; }
   }
   // ② 폴더가 연결 안 됐을 때: 읍면동 경계(브이월드·OpenStreetMap)로 칠함
@@ -2239,7 +2238,6 @@ async function buildLife(){
     src.addFeature(f);
     const a = ol.sphere.getArea(f.getGeometry()); if(!big[k] || a > big[k].a) big[k] = {a, f};
   });
-  big.forEach((x, k)=>{ if(x) label(x.f.getGeometry(), LIFE[k]); });
   lifeBuilt = true;
 }
 async function showLife(on){
