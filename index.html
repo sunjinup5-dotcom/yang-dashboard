@@ -1256,7 +1256,7 @@ const vwLayer = new ol.layer.Vector({
   source: vwSrc, zIndex: 6,
   style: f => f.get('sel')
     ? new ol.style.Style({ stroke:new ol.style.Stroke({color:'#e8590c', width:3.5}), fill:new ol.style.Fill({color:'rgba(232,89,12,.22)'}),
-        text:new ol.style.Text({text:(f.get('dgm_nm')||'') + ' (브이월드)', font:'700 12px Malgun Gothic,sans-serif', offsetY:16, fill:new ol.style.Fill({color:'#a33b00'}), stroke:new ol.style.Stroke({color:'#fff', width:3}), overflow:true}) })
+        text:new ol.style.Text({text:(f.get('dgm_nm')||f.get('시설')||'') + (f.get('src')==='local' ? ' (발주처 공간시설)' : ' (브이월드)'), font:'700 12px Malgun Gothic,sans-serif', offsetY:16, fill:new ol.style.Fill({color:'#a33b00'}), stroke:new ol.style.Stroke({color:'#fff', width:3}), overflow:true}) })
     : vwStyle
 });
 const map = new ol.Map({
@@ -1270,7 +1270,31 @@ const map = new ol.Map({
 let vwLoading = null, vwRetryTimer = null, vwRetries = 0;
 // ⚠ 표시를 누르면 바로 다시 시도 (label 안이라 체크박스가 바뀌지 않게 막음)
 document.addEventListener('click', e=>{ if(e.target.id==='vwCount' && /⚠/.test(e.target.textContent)){ e.preventDefault(); e.stopPropagation(); vwRetries = 0; loadVworldParks(); } }, true);
+// 양주시: 발주처에서 받은 연속주제도(양주 자료 폴더 「연속주제도」)의 공간시설 중 공원·녹지를 브이월드 대신 씀
+const P5174 = '+proj=tmerc +lat_0=38 +lon_0=127.0028902777778 +k=1 +x_0=200000 +y_0=500000 +ellps=bessel +units=m +no_defs +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43';
+const UQT_NM = {UQT200:'공원', UQT210:'어린이공원', UQT220:'근린공원', UQT221:'문화공원', UQT250:'체육공원', UQT251:'수변공원', UQT260:'소공원', UQT290:'공원', UQT300:'녹지', UQT310:'완충녹지', UQT320:'경관녹지', UQT330:'연결녹지'};
+let localParks = false;
+async function loadLocalParks(h){
+  try{
+    const d = await h.getDirectoryHandle('연속주제도'), e = {};
+    for await (const [n, x] of d.entries()) if(x.kind==='file' && /\(연속주제\)국토계획-공간시설\]/.test(n)){ const ext = ((n.match(/\.([^.]+)$/)||[])[1]||'').toLowerCase(); e[ext] = x; }
+    if(!e.shp) return false;
+    const geo = shp.parseShp(await (await e.shp.getFile()).arrayBuffer(), P5174);
+    const fc = e.dbf ? shp.combine([geo, shp.parseDbf(await (await e.dbf.getFile()).arrayBuffer(), 'EUC-KR')]) : {type:'FeatureCollection', features:geo.map(g=>({type:'Feature', geometry:g, properties:{}}))};
+    const feats = new ol.format.GeoJSON().readFeatures({type:'FeatureCollection', features:fc.features.filter(f=>f.geometry)}, {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'}).filter(f=>{
+      const mn = String(f.get('MNUM')||''), cd = mn.slice(20,26); if(!UQT_NM[cd]) return false;
+      const rm = String(f.get('REMARK')||'').trim(), al = String(f.get('ALIAS')||'').trim();
+      f.setProperties({kind:'vw', src:'local', present_sn:mn, 시설:/공원|녹지/.test(rm) ? rm : UQT_NM[cd], dgm_nm:al && !/^(소공원|공원|녹지)$/.test(al) ? al : '', name:al, lcl_nam:UQT_NM[cd], 결정고시일:String(f.get('NTFDATE')||'').trim()});
+      return true; });
+    if(!feats.length) return false;
+    localParks = true; vwSrc.clear(); vwSrc.addFeatures(feats);
+    const vc = $('vwCount'); if(vc){ vc.textContent = `(${feats.length} · 발주처)`; vc.title = '발주처 제공 연속주제도(2026.5.18. 내려받음) 공간시설 중 공원·녹지'; }
+    refreshFill(); if(state.selRow>=0) highlightFeature(state.selRow, false);
+    return true;
+  }catch(err){ console.warn('연속주제도 공간시설', err); return false; }
+}
 async function loadVworldParks(){
+  if(localParks) return;
   if(!vkey) return;
   if(vwLoading) return vwLoading;
   vwLoading = (async ()=>{
@@ -1298,6 +1322,7 @@ async function loadVworldParks(){
         if(!r.page || +r.page.current >= +r.page.total) break;
       }
     }
+    if(localParks) return;   // 그 사이 발주처 공간시설을 읽었으면 그것을 둠
     vwSrc.clear(); vwSrc.addFeatures(feats);
     const vc = $('vwCount') || {style:{}};   // 범례가 아직 안 그려졌으면 빈 객체로 (예전엔 여기서 멈춰 아래 채우기가 안 됐음)
     vc.textContent = feats.length ? `(${feats.length})` : (err ? `(⚠ ${err} — 눌러서 다시 시도)` : '(0)');
@@ -1341,7 +1366,7 @@ $('applyKey').onclick = ()=>{
   vkey = $('vkey').value.trim();
   vkey ? LS.set(KEY_STORE, vkey) : LS.del(KEY_STORE);
   if(!vkey){ vkey = DEFAULT_VKEY; $('vkey').value = vkey; }
-  clearHybrid(); setBase(); vwSrc.clear(); vwRetries = 0; loadVworldParks();
+  clearHybrid(); setBase(); if(!localParks) vwSrc.clear(); vwRetries = 0; loadVworldParks();
 };
 
 
@@ -3290,14 +3315,11 @@ async function openDataDir(ask){
       state.fileHandle = f._handle; idbPut('excel_handle', {name:f.name, hd:f._handle});
       $('stFile').textContent = `파일: ${f.name} (양주 자료 폴더${keep ? ' · 저장 안 한 고친 내용 포함' : ''})`;
     }
-    // ② 지도 SHP: 폴더 내용이 바뀌었을 때만 다시 그림
-    const ss = await dirFiles(h, '지도');
-    const sig = ss.map(f=>f._path + ':' + f.size + ':' + f.lastModified).sort().join('|');
-    if(ss.length && sig !== LS.get('data_shp_sig')){
-      while(shpLayers.length) removeShpLayer(shpLayers[0].id);
-      await attachShp(ss, true);
-      LS.set('data_shp_sig', sig);
-    }
+    // ② 지도: 다른 프로그램이 만든 SHP는 자동으로 넣지 않음 — 공원·녹지는 브이월드 도시계획(공간시설)에서 직접 받음.
+    //    예전에 이 폴더에서 자동으로 넣었던 SHP 레이어는 한 번 지움
+    if(LS.get('data_shp_sig')){ while(shpLayers.length) removeShpLayer(shpLayers[0].id); LS.del('data_shp_sig'); }
+    // ③ 공원·녹지 도형: 발주처 연속주제도 공간시설
+    await loadLocalParks(h);
   }catch(e){ if(e.name !== 'AbortError') alert('양주 자료 폴더를 읽지 못했습니다: ' + e.message); }
 }
 if(!IS_GEN) $('dataDirBtn').onclick = async e => { if(e.shiftKey) return openDataDir('pick'); const h = dataDir || await idbGet('data_dir'); await openDataDir(h ? true : 'pick'); };
