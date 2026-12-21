@@ -2761,8 +2761,14 @@ $('saveGo').onclick = async ()=>{
   const notes = [], back = cur;
   let dir = null;
   if(multi && window.showDirectoryPicker){
-    try{ dir = await showDirectoryPicker({id:'maps-save', mode:'readwrite'}); }
-    catch(e){ if(e.name==='AbortError') return; }
+    // 크롬은 바탕화면·다운로드·문서 폴더 「자체」는 고르지 못하게 막음 → 그 안에 새 폴더를 만들어 고르도록 안내, 안 고르면 ZIP으로 다운로드 폴더에 받기
+    info('저장할 폴더를 고르세요 — 바탕화면·다운로드 폴더 자체는 크롬이 막으니, 그 안에서 「새 폴더」를 만들어 그 폴더를 고르세요');
+    try{ dir = await showDirectoryPicker({id:'maps-save', mode:'readwrite', startIn:'downloads'}); }
+    catch(e){
+      if(e.name!=='AbortError') console.warn(e);
+      if(!confirm('저장할 폴더를 고르지 않았습니다.\n\n대신 ZIP 파일로 「다운로드」 폴더에 받을까요?\n([취소] = 내보내기 그만두기)\n\n※ 폴더에 바로 저장하려면: 바탕화면·다운로드 폴더 안에 「새 폴더」를 만들고 그 폴더를 고르세요\n(크롬은 바탕화면·다운로드 폴더 자체는 고르지 못하게 막습니다)')) return;
+      dir = null;
+    }
   }
   const writeZipTo = async (z, d) => {
     for(const [path, e] of Object.entries(z.files)){
