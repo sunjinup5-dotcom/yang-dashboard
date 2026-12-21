@@ -2321,7 +2321,7 @@ function interpret(fig, r){
   }else{
     const what = st.geom==='poly' ? '면적' : st.geom==='line' ? '길이' : '개수';
     if(st.rows.length===1) out.push(`${st.rows[0].label} 전체 ${amount(st.total, st.geom)}입니다.`);
-    else out.push(`전체 ${amount(st.total, st.geom)} 가운데 ${top.map(t=>`${t.label} ${fmt(t.pct)}%(${amount(t.v, st.geom)})`).join(', ')} 순으로 ${st.geom==="point" ? "개수가 많습니다" : what + "이 큽니다"}.`);
+    else out.push(`전체 ${amount(st.total, st.geom)} 가운데 ${top.map(t=>`${t.label} ${fmt(t.pct)}%(${amount(t.v, st.geom)})`).join(', ')} 순으로 ${st.geom==="point" ? "개수가 많습니다" : what + (what==="길이" ? "가 깁니다" : "이 큽니다")}.`);
     if(k==='2-45' && api) out.push(`도시지역은 ${fmt(pct('도시지역'))}%입니다. 공원 결정과 조성은 주로 도시지역에서 이뤄지고, 관리·농림·자연환경보전지역은 녹지 축과 보전 녹지로 연결하는 대상입니다.`);
     if(k==='2-64'){
       if(r.pop) out.push(`인구 ${fmt(r.pop,0)}명 기준 1인당 공원면적은 ${fmt(st.total/r.pop,2)}㎡입니다 (도시공원법 기준 6㎡/인 이상).`);
