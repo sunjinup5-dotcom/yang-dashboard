@@ -1138,8 +1138,11 @@ async function indexLocal(h){
   lifeIdx = null;
   try{ lifeIdx = await (await h.getDirectoryHandle('생활권')).getFileHandle('생활권 경계(2035 양주 도시기본계획 중생활권).geojson'); }catch(_){ lifeIdx = null; }   // 통계청 집계구로 만든 행정동·생활권 경계
   if(lifeBuilt){ lifeBuilt = false; if(lifeLayer.getVisible()) showLife(true); }
+  snapIdx = null;
+  try{ const d = await h.getDirectoryHandle(SNAP_DIR), m = JSON.parse(await (await (await d.getFileHandle('목록.json')).getFile()).text());
+    snapIdx = {dir:d, list:m.list||[], figs:m.figs||[]}; }catch(_){ snapIdx = null; }
   demData = null; vwCache.clear(); localFile.clear();
-  return !!(localIdx || ownIdx || demIdx);
+  return !!(localIdx || ownIdx || demIdx || snapIdx);
 }
 function localRead(key){
   if(localFile.has(key)) return localFile.get(key);
@@ -1187,10 +1190,26 @@ function localCovers(a){
   const ids = a.kind==='eumRate' ? ['LT_C_UQ111', UPIS] : a.kind==='eum' ? a.groups.flatMap(g=>g.layers.map(l=>l[0])) : a.kind==='vw' ? a.layers.map(l=>l[0]) : a.kind==='svc' ? [UPIS] : [];
   return ids.length > 0 && ids.every(id=> (LOCAL_TH[id] && localIdx.has(LOCAL_TH[id][0])) || LOCAL_NONE.test(id));
 }
+/* 자동자료 저장본: 양주 자료 폴더 「자동자료(2026.06.30)」 — 브이월드·OpenStreetMap에서 받던 자료를 기준일에 맞춰 저장해 둔 것. 있으면 인터넷 대신 이것으로 그림 */
+var snapIdx = null, snapHits = new Set(), OSM_DATE = '';
+const SNAP_DIR = '자동자료(2026.06.30)', SNAP_DATE = '2026.6.30.';
+async function snapRead(kind, key){
+  if(IS_GEN || !snapIdx) return null;
+  const e = snapIdx.list.find(x=>x.type===kind && x.key===key); if(!e) return null;
+  const k = 'snap:' + e.file; if(localFile.has(k)) return localFile.get(k);
+  const p = (async ()=>{ let h = snapIdx.dir; const parts = e.file.split('/');
+    for(const q of parts.slice(0,-1)) h = await h.getDirectoryHandle(q);
+    return JSON.parse(await (await (await h.getFileHandle(parts.at(-1))).getFile()).text()); })();
+  localFile.set(k, p); p.catch(()=>localFile.delete(k));
+  return p;
+}
+const snapCovers = fig => !IS_GEN && !!snapIdx && !!fig && snapIdx.figs.includes(fig.key);
 async function vwFeatures(id, extra={}){
   if(!extra.attrFilter && !extra._vw){ const loc = await localTheme(id);
     if(loc === '__none__'){ if(!vkey) return []; try{ return await vwFeatures(id, {_vw:1}); }catch(e){ console.warn(e); return []; } }
     if(loc) return loc; }
+  { const sn = await snapRead('vw', id + '|' + (extra.attrFilter||''));
+    if(sn){ snapHits.add(id); return new ol.format.GeoJSON().readFeatures(sn, {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'}); } }
   if(!vkey) throw new Error('브이월드 API 키가 없습니다 (오른쪽 아래에 입력하세요)');
   const ck = id + JSON.stringify(extra);
   delete extra._vw;
@@ -1721,6 +1740,7 @@ const OSM_Q = {
 const osmCache = new Map();
 async function overpass(q, waitMs=45000, keep){
   if(osmCache.has(q)) return osmCache.get(q);
+  { const sn = await snapRead('osm', q); if(sn){ snapHits.add('osm'); return sn; } }
   if(keep){   // 백판 자료는 이 브라우저(Cache Storage)에 120일 저장
     const url = location.origin + '/__osm__/' + encodeURIComponent(CITY_LL.map(v=>v.toFixed(4)).join(',') + '|' + q);
     try{ const c = await caches.open('maps-osm'), r = await c.match(url);
@@ -1737,7 +1757,7 @@ async function overpassGet(q, waitMs){
   let [w,s_,e,n] = CITY_LL;
   if(q.startsWith('@wide;')){ q = q.slice(6); const m = .12; w -= m; s_ -= m*.8; e += m; n += m*.8; }   // 주변 지역까지 (약 10km)
   const bb = `${s_},${w},${n},${e}`;
-  const body = `[out:json][timeout:${Math.round(waitMs/1000)}];(${q.split(';').map(x=>x+'('+bb+');').join('')});out geom;`;
+  const body = `[out:json][timeout:${Math.round(waitMs/1000)}]${OSM_DATE ? `[date:"${OSM_DATE}"]` : ''};(${q.split(';').map(x=>x+'('+bb+');').join('')});out geom;`;
   let last;
   const EPS = ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
   for(let round=0; round<2; round++) for(const ep of EPS){
@@ -2482,6 +2502,7 @@ function figStatus(fig){
   if(apiOk && a.kind==='dem' && demIdx && !IS_GEN) return {s:'auto', label:'발주처', tip:'발주처 수치지형도(1:1,000)로 만든 DEM(양주 자료 폴더 「표고」)으로 그림'};
   if(apiOk && /own/.test(a.kind) && ownLocal(a)) return {s:'auto', label:'발주처', tip:'발주처 토지대장 × 연속지적도(양주 자료 폴더 「토지소유」)로 그림'};
   if(a && (a.kind==='ownAll' || a.mode) && !apiOk) return t.rep ? {s:'rep', label:'보고서', tip:'보고서 자료로 그림'} : {s:'need', label:'자료 필요', tip:'양주 자료 폴더 「토지소유」(발주처 토지대장 × 연속지적도)나 필지 SHP 첨부가 필요'};
+  if(a && snapCovers(fig)) return {s:'auto', label:'저장본', tip:`${SNAP_DATE} 기준으로 받아 둔 자료(양주 자료 폴더 「${SNAP_DIR}」)로 그림`};
   if(apiOk) return {s:'auto', label:'자동', tip:'공공 API·공개 자료에서 알아서 받아 그림'};
   if(t.rep) return {s:'rep', label:'보고서', tip:'보고서 자료로 그림' + (a ? ' (브이월드 키를 넣으면 최신 API로)' : '')};
   if(a) return {s:'key', label:'🔑 키 필요', tip:'브이월드 인증키를 넣으면 자동으로 그림'};
@@ -2492,7 +2513,7 @@ function pickMode(fig){
   const av = availModes(fig), m = modeOf(fig.key);
   if(m && av[m]) return m;
   const a = API[fig.key], parkFile = !!(tagCache.get('2-64')||{}).files;
-  const apiReady = av.api && (vkey || a.kind==='dem' || a.kind==='base' || a.kind==='osm' || a.kind==='osmc' || a.kind==='meteo' || (a.kind==='svc' && parkFile) || localCovers(a));
+  const apiReady = av.api && (vkey || a.kind==='dem' || a.kind==='base' || a.kind==='osm' || a.kind==='osmc' || a.kind==='meteo' || (a.kind==='svc' && parkFile) || localCovers(a) || snapCovers(fig));
   return av.file ? 'file' : apiReady ? 'api' : av.report ? 'report' : av.api ? 'api' : null;
 }
 async function renderAttach(fig, mode, err){
@@ -2583,13 +2604,23 @@ async function showFigure(fig, opts={}){
   try{
     await drawBoundary().catch(e=>console.warn(e));
     const a = API[fig.key];
-    localHits.clear();
+    localHits.clear(); snapHits.clear();
     const r = mode==='file' ? await buildFile(fig, opts.field) : mode==='report' ? await buildReport(fig)
       : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='eumRate' ? await buildEumRate(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='osmc' ? await buildOsmc(fig, a) : a.kind==='meteo' ? await buildMeteo(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : a.kind==='ownAll' ? await buildOwnAll(fig) : a.kind==='svcPop' ? await buildSvcPop(fig) : await buildBase(fig);
     if(seq !== showSeq) return;
     r.mode = mode;
     if(mode==='api' && localHits.size && r.caveat) r.caveat = r.caveat.replace(/브이월드 최신 자료라 보고서 기준일과 다를 수 있습니다\.?/g, '발주처가 2026.5.18.에 내려받아 준 연속주제도 기준입니다.').replace(/브이월드/g, '연속주제도');
     if(mode==='api' && localHits.size && r.srcLabel) r.srcLabel = `발주처 제공 연속주제도(2026.5.18. 내려받음): ${[...localHits].join('·')} · ` + r.srcLabel.replace(/브이월드\s*/g,'').replace(/^.*?·\s*(조회)/, '$1');
+    if(snapHits.size && r.srcLabel){ r.srcLabel += ` · ${SNAP_DATE} 기준 저장본(양주 자료 폴더)`; if(r.caveat) r.caveat = r.caveat.replace(/브이월드 최신 자료라 보고서 기준일과 다를 수 있습니다\.?/g, `${SNAP_DATE} 기준으로 받아 둔 자료입니다.`); }
+    if(mode==='api'){   // 자료 원래 좌표계 (화면은 3857로 바꿔 그림)
+      const hw = [];
+      if(localHits.size) hw.push(['EPSG:5174', '발주처 연속주제도 SHP (prj: Korean 1985 중부원점)']);
+      if(a.kind==='dem' && demIdx && !IS_GEN) hw.push(['EPSG:5186', '발주처 수치지형도(1:1,000, GRS80 중부원점) → 약 10m 격자 DEM으로 만들 때 화면용(3857)으로 바꿔 저장']);
+      if(/own/.test(a.kind) && ownLocal(a)) hw.push(['EPSG:5174', '발주처 토지대장 × 연속지적도 SHP (prj: Korean 1985 중부원점)']);
+      const net = a.kind==='vw' || a.kind==='eum' || a.kind==='eumRate' || a.kind==='osm' || a.kind==='osmc' || a.kind==='base';
+      if(net && (snapHits.size || !localHits.size)) hw.push(['EPSG:4326', snapHits.size ? `${SNAP_DATE} 기준 저장본 (브이월드·OpenStreetMap에서 경위도로 받음)` : (/osm|base/.test(a.kind) ? 'OpenStreetMap (경위도)' : '브이월드 API (경위도로 요청해 받음)')]);
+      if(hw.length){ r.srcHowList = hw; r.srcCrsList = [...new Set(hw.map(x=>x[0]))]; }
+    }
     if(fig.key==='2-64'){ const p = +LS.get('maps_pop'); if(p) r.pop = p; }
     r.text = r.fixedText || interpret(fig, r);
     setTimeout(crsRender, 0);
@@ -3302,7 +3333,7 @@ function srcCrsOf(fig, r){
   if(files.length) return [...new Set(files)];
   if(!r) return [];
   const a = API[fig.key] || {};
-  return [r.srcCrs || (a.kind==='dem' ? 'EPSG:3857' : 'EPSG:4326')];
+  return r.srcCrsList || [r.srcCrs || (a.kind==='dem' ? 'EPSG:3857' : 'EPSG:4326')];
 }
 const SRC_HOW = {dem:'공개 수치표고 타일 (웹 메르카토르 타일)', base:'보고서 백판 · OpenStreetMap', osm:'OpenStreetMap API'};
 function crsRender(){
@@ -3314,6 +3345,7 @@ function crsRender(){
   const a = cur ? (API[cur.key] || {}) : {};
   $('crsUsed').innerHTML = used.length
     ? used.map(L=>`<div>📄 <b>${esc(L.name)}</b> — ${esc(crsLabel(L.crs.code))} <span style="color:#6b776e">· ${esc(L.crs.how)}</span></div>`).join('')
+    : curRes && curRes.srcHowList ? curRes.srcHowList.map(([c, h])=>`<div>${/발주처/.test(h) ? '📁' : '🌐'} ${esc(crsLabel(c))} <span style="color:#6b776e">· ${esc(h)}</span></div>`).join('') + '<div style="color:#6b776e;margin-top:4px">※ 화면의 지도는 웹 지도 좌표계(EPSG:3857)로 바꿔 그립니다. 내려받을 파일 좌표계는 PNG ▾ 메뉴에서 고릅니다.</div>'
     : codes.length ? `<div>🌐 ${esc(crsLabel(codes[0]))} <span style="color:#6b776e">· ${esc(SRC_HOW[a.kind] || '브이월드 API가 보내 준 좌표 그대로')}</span></div>` : '<div style="color:#6b776e">그림을 먼저 여세요</div>';
 }
 $('crsBtn').onclick = e=>{ e.stopPropagation(); const m = $('crsMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; if(show) crsRender(); };
