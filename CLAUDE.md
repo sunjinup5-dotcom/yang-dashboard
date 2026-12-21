@@ -11,3 +11,7 @@
 - 대시보드는 `index.html`, 주제도는 `maps.html`. main 브랜치에 push하면 GitHub Pages가 1분 안팎에 사이트를 바꾼다.
 - 고치기 전 `git pull`, push 전 사용자 확인. 커밋 메시지는 「대시보드: …」「주제도: …」처럼 한국어로.
 - 사용자 자료(엑셀·SHP)는 브라우저에만 저장되므로 저장소에 올리지 않는다.
+
+## 양주 전용 / 타 시군용
+- 같은 `index.html`·`maps.html`을 씀. 주소에 `?app=general`이 있으면 타 시군용(`general/` 주소가 그리로 넘겨 줌): IndexedDB `park-dash-general`, localStorage 키 앞에 `g:`, 주제도 저장 칸 `g<시군코드>/`. 코드에서 localStorage는 `LS.get/set/del`로만 쓴다.
+- 양주 전용(주소에 아무것도 없음)은 양주시 고정, 지역 단추 숨김. 자료는 Dropbox `52. 기초자료 분석\대시보드 자료(양주)`(비교현황·지도·주제도 하위 폴더)를 폴더 허용(File System Access, 「방문할 때마다 허용」)으로 열 때마다 읽는다. 폴더 핸들은 IndexedDB `yangju-dash`의 `data_dir`.

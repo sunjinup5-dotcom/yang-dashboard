@@ -230,12 +230,14 @@
   header .editable{outline:none;border-radius:4px;padding:2px 6px;margin-left:-6px;cursor:text}
   header .editable:hover{background:rgba(255,255,255,.14)}
   header .editable:focus{background:#fff;color:#1f2a22;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+  #dataDirBtn.warn{background:#fff4e6;border-color:#f59f00;color:#a35200;font-weight:700}
 </style>
 </head>
 <body>
 
 <header>
-  <a class="btn" href="./" title="대시보드로 돌아가기">◀ 대시보드</a>
+  <a class="btn" id="backLink" href="./" title="대시보드로 돌아가기">◀ 대시보드</a>
+  <button class="btn" id="dataDirBtn" type="button" style="display:none">📁 양주 자료</button>
   <h1 id="mapsTitle" class="editable" contenteditable="true" spellcheck="false" title="눌러서 제목 바꾸기 · Enter로 저장 (비우면 원래 이름)">주제도 · 제2장 기초조사</h1>
   <span class="sub">Parks &amp; Green Space Master Plan</span>
   <span class="spacer"></span>
@@ -328,6 +330,9 @@
 </main>
 
 <script>
+/* ---------- 양주 전용 / 타 시군용 (대시보드와 같음): ?app=general 이면 타 시군용, 저장 칸을 따로 씀 ---------- */
+const IS_GEN = /[?&]app=general\b/.test(location.search);
+const LS = { get:k=>localStorage.getItem((IS_GEN?'g:':'')+k), set:(k,v)=>localStorage.setItem((IS_GEN?'g:':'')+k, v), del:k=>localStorage.removeItem((IS_GEN?'g:':'')+k) };
 /* =====================================================================
    주제도 (제2장 기초조사 삽도 44장)
    그림마다 세 가지 방법 중 하나로 만든다.
@@ -374,7 +379,7 @@ const KCRS = [
 KCRS.forEach(([code,,,def])=>{ if(def) proj4.defs(code, def); });
 const crsOf = code => KCRS.find(k=>k[0]===code) || KCRS[0];
 // 내려받기 좌표계: 기본은 「자료 원래 좌표계」(src) — 목록에서 고르면 그 좌표계로 바꿔 내보냄
-let EXP_PICK = localStorage.getItem('maps_crs_pick') || 'src';
+let EXP_PICK = LS.get('maps_crs_pick') || 'src';
 if(EXP_PICK!=='src' && !KCRS.some(k=>k[0]===EXP_PICK)) EXP_PICK = 'src';
 let PROJ_CRS = 'EPSG:5186';
 function syncExpCrs(){
@@ -445,9 +450,9 @@ const REGION_PRESET = [
   ['밀양시','경상남도','48270'],['거제시','경상남도','48310'],['양산시','경상남도','48330'],
   ['제주시','제주특별자치도','50110'],['서귀포시','제주특별자치도','50130'],
 ].map(([name, do_, sig])=>({name, do:do_, full: do_===name || /특별자치시$/.test(do_) ? do_ : do_ + ' ' + name, sig}));
-const REGION = (()=>{ try{ const r = JSON.parse(localStorage.getItem('maps_region')||'null'); if(r && r.name && r.ll) return r; }catch(_){} return {name:'양주시', full:'경기도 양주시', sig:'41630', ll:[126.86, 37.68, 127.17, 37.96]}; })();
+const REGION = (()=>{ if(IS_GEN) try{ const r = JSON.parse(LS.get('maps_region')||'null'); if(r && r.name && r.ll) return r; }catch(_){} return {name:'양주시', full:'경기도 양주시', sig:'41630', ll:[126.86, 37.68, 127.17, 37.96]}; })();
 const IS_YJ = REGION.sig==='41630';
-const RNS = IS_YJ ? '' : 'r' + (REGION.sig || encodeURIComponent(REGION.name)) + '/';    // 지역별 저장 칸
+const RNS = IS_GEN ? 'g' + (REGION.sig || encodeURIComponent(REGION.name)) + '/' : '';    // 지역별 저장 칸
 function figKey(no, title){ return no + (/누적/.test(title)?' 누적':'') + (no==='2-54' ? (/무형/.test(title)?' 무형':' 유형') : ''); }
 const FIGS_ = [
   ['00','양주시 현황백판'],['2-16','양주시 지질 분석도'],['2-17','양주시 표고 분석도'],['2-18','양주시 경사 분석도'],['2-19','양주시 향 분석도'],
@@ -903,8 +908,8 @@ function fixCrs(fc){
 const info = t => { $('info').textContent = t || ''; };
 function busy(t){ const b = $('busy'); b.textContent = t || ''; b.style.display = t ? '' : 'none'; }
 function note(t, warn){ const n = $('mapNote'); n.textContent = t||''; n.style.display = t ? '' : 'none'; n.classList.toggle('warn', !!warn); }
-const modeOf = k => localStorage.getItem('maps_mode_'+k);
-const setMode = (k, m) => localStorage.setItem('maps_mode_'+k, m);
+const modeOf = k => LS.get('maps_mode_'+k);
+const setMode = (k, m) => LS.set('maps_mode_'+k, m);
 
 /* ---------- 지도 ---------- */
 const VIEW_LL = (()=>{ const [a,b,c,d] = REGION.ll, px = Math.max(.15, (c-a)*.5), py = Math.max(.12, (d-b)*.5); return [a-px, b-py, c+px, d+py]; })();     // 이 범위 밖으로는 축소·이동되지 않음
@@ -914,7 +919,7 @@ const CITY_EXT = ol.proj.transformExtent(CITY_LL, 'EPSG:4326', 'EPSG:3857');
 const KEY_STORE = 'vworld_api_key';
 // 팀 공용 브이월드 키: 이 브라우저에 저장된 키가 없으면 이걸 씀 (다른 키를 넣고 '적용'하면 그 키를 기억함)
 const DEFAULT_VKEY = 'DCF97957-B9BB-47C1-8AF2-7847CEFDE8A5';
-let vkey = localStorage.getItem(KEY_STORE) || DEFAULT_VKEY;
+let vkey = LS.get(KEY_STORE) || DEFAULT_VKEY;
 $('vkey').value = vkey;
 const baseLayer = new ol.layer.Tile({zIndex:-10});
 const hybridTop = new ol.layer.Tile({zIndex:-9});
@@ -963,7 +968,7 @@ function setBase(){
 $('baseLayer').onchange = setBase;
 $('applyKey').onclick = ()=>{
   vkey = $('vkey').value.trim();
-  vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
+  vkey ? LS.set(KEY_STORE, vkey) : LS.del(KEY_STORE);
   if(!vkey){ vkey = DEFAULT_VKEY; $('vkey').value = vkey; }
   vwCache.clear(); boundary = null; demData = null; note(''); setBase(); refreshTags(); if(cur) showFigure(cur);
 };
@@ -1472,7 +1477,7 @@ async function buildEumRate(fig, a){
 
 // ---- 3) 공원서비스권 ----
 const SVC_DEF = {'어린이공원':250, '소공원':250, '근린공원':500, '근린공원(3만㎡ 이상)':1000, '기타 공원':1000};
-function svcDist(){ try{ return Object.assign({}, SVC_DEF, JSON.parse(localStorage.getItem('maps_svc')||'{}')); }catch(_){ return {...SVC_DEF}; } }
+function svcDist(){ try{ return Object.assign({}, SVC_DEF, JSON.parse(LS.get('maps_svc')||'{}')); }catch(_){ return {...SVC_DEF}; } }
 async function svcParks(){
   if((await figFiles('2-64')).length){
     const gj = new ol.format.GeoJSON(), out = [];
@@ -1999,7 +2004,7 @@ async function buildBaseOsm(fig){
 // 다른 그림에서도 켜는 현황백판 (양주시는 보고서 PNG, 그 밖의 시는 위 자료)
 const osmBdGroup = new ol.layer.Group({zIndex:-6, visible:false}); let osmBdBuilt = false;
 async function showOsmBackdrop(on){
-  localStorage.setItem('maps_bd_on_'+RNS, on ? '1' : '0');
+  LS.set('maps_bd_on_'+RNS, on ? '1' : '0');
   osmBdGroup.setVisible(on); $('backdropBtn').classList.toggle('on', on);
   if(on && !osmBdBuilt){
     $('backdropBtn').classList.add('loading');
@@ -2165,12 +2170,12 @@ function renderList(){
   }
   $('figList').innerHTML = h || '<div class="empty">찾는 그림이 없습니다</div>';
 }
-const picked = new Set(JSON.parse(localStorage.getItem('maps_picked')||'[]'));
-const catShut = new Set(JSON.parse(localStorage.getItem('maps_catShut')||'[]'));
-function pickedChanged(){ localStorage.setItem('maps_picked', JSON.stringify([...picked])); $('pickCount').textContent = picked.size; }
+const picked = new Set(JSON.parse(LS.get('maps_picked')||'[]'));
+const catShut = new Set(JSON.parse(LS.get('maps_catShut')||'[]'));
+function pickedChanged(){ LS.set('maps_picked', JSON.stringify([...picked])); $('pickCount').textContent = picked.size; }
 $('figList').onclick = e => {
   const ct = e.target.closest('.cat');
-  if(ct){ const k = ct.dataset.cat; catShut.has(k) ? catShut.delete(k) : catShut.add(k); localStorage.setItem('maps_catShut', JSON.stringify([...catShut])); renderList(); return; }
+  if(ct){ const k = ct.dataset.cat; catShut.has(k) ? catShut.delete(k) : catShut.add(k); LS.set('maps_catShut', JSON.stringify([...catShut])); renderList(); return; }
   const d = e.target.closest('.fig'); if(!d) return;
   if(e.target.classList.contains('pick')){ e.target.checked ? picked.add(d.dataset.k) : picked.delete(d.dataset.k); pickedChanged();
     if(picked.size) document.querySelector('#saveMenu [name=scope][value=multi]').checked = true; return; }
@@ -2296,7 +2301,7 @@ async function showFigure(fig, opts={}){
       : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='eumRate' ? await buildEumRate(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='osmc' ? await buildOsmc(fig, a) : a.kind==='meteo' ? await buildMeteo(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : await buildBase(fig);
     if(seq !== showSeq) return;
     r.mode = mode;
-    if(fig.key==='2-64'){ const p = +localStorage.getItem('maps_pop'); if(p) r.pop = p; }
+    if(fig.key==='2-64'){ const p = +LS.get('maps_pop'); if(p) r.pop = p; }
     r.text = r.fixedText || interpret(fig, r);
     setTimeout(crsRender, 0);
     applyColorOv(fig, r);
@@ -2314,7 +2319,7 @@ async function showFigure(fig, opts={}){
 }
 // 범례 색 바꾸기: 색 칸을 눌러 고르면 이 그림·이 분류의 색으로 기억 (받은 파일로 그려도 같은 분류 이름이면 그 색)
 const colorKey = fig => 'maps_color_' + RNS + fig.key;
-const colorOv = fig => { try{ return JSON.parse(localStorage.getItem(colorKey(fig))||'{}'); }catch(_){ return {}; } };
+const colorOv = fig => { try{ return JSON.parse(LS.get(colorKey(fig))||'{}'); }catch(_){ return {}; } };
 const hexOf = c => '#' + c.slice(0,3).map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 const rgbOf = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function legendSyms(L){ const R = L.R; if(!R) return [];
@@ -2329,7 +2334,7 @@ $('side').addEventListener('input', e=>{
   const [li, idx] = el.dataset.col.split('|').map(Number), L = curRes.layers[li], it = legendSyms(L)[idx]; if(!it) return;
   setSymColor(it.symbol, rgbOf(el.value)); const sw = el.nextElementSibling; if(sw) sw.outerHTML = swatch(it.symbol);
   L.ol.changed();
-  const ov = colorOv(cur); ov[L.name+'|'+it.label] = el.value; localStorage.setItem(colorKey(cur), JSON.stringify(ov));
+  const ov = colorOv(cur); ov[L.name+'|'+it.label] = el.value; LS.set(colorKey(cur), JSON.stringify(ov));
 });
 $('side').addEventListener('change', e=>{
   const el = e.target; if(!el.dataset || el.dataset.off==null || !curRes) return;
@@ -2340,7 +2345,7 @@ $('side').addEventListener('click', e=>{
   const pin = e.target.closest && e.target.closest('[data-hl]');
   if(pin && curRes){ e.preventDefault(); const [li, j] = pin.dataset.hl.split('|').map(Number), L = curRes.layers[li], it = legendItems(L.R, L.name)[j]; if(L && it) highlightLegend(L, String(it.label)); return; }
 });
-$('side').addEventListener('click', e=>{ if(e.target.dataset && e.target.dataset.act==='colReset' && cur){ localStorage.removeItem(colorKey(cur)); showFigure(cur); } });
+$('side').addEventListener('click', e=>{ if(e.target.dataset && e.target.dataset.act==='colReset' && cur){ LS.del(colorKey(cur)); showFigure(cur); } });
 function renderSide(fig, r){
   const srcCls = r.mode==='api' ? 'api' : r.mode==='file' ? 'file' : 'report';
   const srcTxt = r.mode==='api' ? 'API' : r.mode==='file' ? '첨부 파일' : '보고서 자료';
@@ -2385,8 +2390,8 @@ $('side').addEventListener('change', e=>{
 });
 $('side').addEventListener('click', e=>{
   const b = e.target.closest('[data-act]'); if(!b) return;
-  if(b.dataset.act==='svc'){ const d = {}; document.querySelectorAll('[data-svc]').forEach(i=>d[i.dataset.svc] = +i.value); localStorage.setItem('maps_svc', JSON.stringify(d)); showFigure(cur); }
-  if(b.dataset.act==='pop'){ localStorage.setItem('maps_pop', $('popIn').value||''); showFigure(cur); }
+  if(b.dataset.act==='svc'){ const d = {}; document.querySelectorAll('[data-svc]').forEach(i=>d[i.dataset.svc] = +i.value); LS.set('maps_svc', JSON.stringify(d)); showFigure(cur); }
+  if(b.dataset.act==='pop'){ LS.set('maps_pop', $('popIn').value||''); showFigure(cur); }
 });
 map.on('singleclick', evt=>{
   const rows = [];
@@ -2891,7 +2896,7 @@ $('homeBtn').title = REGION.name + ' 전체';
 if(!IS_YJ){   // 양주시 밖: 현황백판 자료를 뒤에서 미리 받아 두고, 지난번에 켜 두었으면 다시 켬
   map.addLayer(osmBdGroup);
   $('backdropBtn').title = REGION.name + ' 현황백판(시경계·읍면동·하천·도로·산림)을 지도 바탕으로 켜고 끄기';
-  setTimeout(()=>{ getBaseData(true).then(()=>{ if(localStorage.getItem('maps_bd_on_'+RNS)==='1') showOsmBackdrop(true); }).catch(()=>{}); }, 2500);
+  setTimeout(()=>{ getBaseData(true).then(()=>{ if(LS.get('maps_bd_on_'+RNS)==='1') showOsmBackdrop(true); }).catch(()=>{}); }, 2500);
 }
 $('allBtn').onclick = e=>{ e.stopPropagation(); const m = $('allMenu'), show = m.style.display==='none'; m.style.display = show ? '' : 'none'; $('crsMenu').style.display = 'none'; $('regionMenu').style.display = 'none'; $('regionBtn').classList.remove('open'); };
 $('allMenu').onclick = e=> e.stopPropagation();
@@ -2904,7 +2909,7 @@ document.addEventListener('click', ()=>{ $('allMenu').style.display = 'none'; })
   b.addEventListener('drop', ()=> b.classList.remove('drag'));   // 실제 처리는 문서 drop 처리기(data-drop)
 }
 function renderRegionList(){
-  const recent = (()=>{ try{ return JSON.parse(localStorage.getItem('maps_region_recent')||'[]'); }catch(_){ return []; } })();
+  const recent = (()=>{ try{ return JSON.parse(LS.get('maps_region_recent')||'[]'); }catch(_){ return []; } })();
   const all = [...REGION_PRESET]; recent.forEach(r=>{ if(!all.some(x=>x.name===r.name)) all.push(r); });
   const q = ($('regionQ').value||'').trim().replace(/\s+/g,'');
   const shown = all.map((r,i)=>[r,i]).filter(([r])=> !q || (r.name + (r.do||r.full)).replace(/\s+/g,'').includes(q));
@@ -2932,9 +2937,9 @@ async function resolveRegion(r){
 async function switchRegion(r){
   try{
     const R = await resolveRegion(r);
-    localStorage.setItem('maps_region', JSON.stringify(R));
-    const recent = (()=>{ try{ return JSON.parse(localStorage.getItem('maps_region_recent')||'[]'); }catch(_){ return []; } })().filter(x=>x.name!==R.name);
-    if(!REGION_PRESET.some(x=>x.name===R.name)) localStorage.setItem('maps_region_recent', JSON.stringify([R, ...recent].slice(0,8)));
+    LS.set('maps_region', JSON.stringify(R));
+    const recent = (()=>{ try{ return JSON.parse(LS.get('maps_region_recent')||'[]'); }catch(_){ return []; } })().filter(x=>x.name!==R.name);
+    if(!REGION_PRESET.some(x=>x.name===R.name)) LS.set('maps_region_recent', JSON.stringify([R, ...recent].slice(0,8)));
     location.hash = ''; location.reload();
   }catch(e){ busy(''); alert(e.message); }
 }
@@ -2971,7 +2976,7 @@ $('expCrs').innerHTML = [['Korea 2000 (GRS80 · 세계측지계)', 'g'], ['Korea
   `<optgroup label="${g}">` + KCRS.filter(k=>t.includes(k[4])).map(k=>`<option value="${k[0]}" title="${esc(k[1])}">${k[0].slice(5)} · ${esc(k[2])}</option>`).join('') + '</optgroup>').join('');
 $('expCrs').insertAdjacentHTML('afterbegin', '<option value="src">자료 원래 좌표계 그대로 (바꾸지 않음)</option>');
 $('expCrs').value = EXP_PICK;
-$('expCrs').onchange = ()=>{ EXP_PICK = $('expCrs').value; localStorage.setItem('maps_crs_pick', EXP_PICK); crsRender(); info('내려받을 파일 좌표계: ' + (EXP_PICK==='src' ? '자료 원래 좌표계 (' + crsLabel(PROJ_CRS) + ')' : crsLabel(PROJ_CRS))); };
+$('expCrs').onchange = ()=>{ EXP_PICK = $('expCrs').value; LS.set('maps_crs_pick', EXP_PICK); crsRender(); info('내려받을 파일 좌표계: ' + (EXP_PICK==='src' ? '자료 원래 좌표계 (' + crsLabel(PROJ_CRS) + ')' : crsLabel(PROJ_CRS))); };
 crsRender();
 
 (async ()=>{
@@ -2988,10 +2993,69 @@ crsRender();
 
 // 머리 제목 바꾸기 (이 브라우저에 기억)
 (()=>{ const h = $('mapsTitle'), DEF = '주제도 · 제2장 기초조사';
-  const v = localStorage.getItem('maps_title'); if(v) h.textContent = v;
-  h.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); h.blur(); } if(e.key==='Escape'){ h.textContent = localStorage.getItem('maps_title') || DEF; h.blur(); } });
-  h.addEventListener('blur', ()=>{ const t = h.textContent.replace(/\s+/g,' ').trim(); if(!t || t===DEF){ localStorage.removeItem('maps_title'); h.textContent = DEF; } else { localStorage.setItem('maps_title', t); h.textContent = t; } });
+  const v = LS.get('maps_title'); if(v) h.textContent = v;
+  h.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); h.blur(); } if(e.key==='Escape'){ h.textContent = LS.get('maps_title') || DEF; h.blur(); } });
+  h.addEventListener('blur', ()=>{ const t = h.textContent.replace(/\s+/g,' ').trim(); if(!t || t===DEF){ LS.del('maps_title'); h.textContent = DEF; } else { LS.set('maps_title', t); h.textContent = t; } });
 })();
+
+/* ---------- 양주 전용 / 타 시군용 ---------- */
+if(IS_GEN){
+  $('backLink').href = 'index.html?app=general';
+  if(!LS.get('maps_region')) setTimeout(()=>{ $('regionBtn').click(); info('타 시군용입니다. 먼저 오른쪽 위에서 대상 시·군을 고르세요'); }, 600);
+} else {
+  $('regionBtn').closest('.region-wrap').style.display = 'none';   // 양주 전용은 양주시 고정
+  setTimeout(()=>openDataDir(false), 0);
+}
+/* 양주 자료 폴더 (대시보드에서 허용한 Dropbox 「대시보드 자료(양주)」 폴더를 같이 씀)
+   · 주제도\*.zip 중 manifest.json이 든 것 → 보고서 자료
+   · 주제도\ 의 나머지 SHP·CSV 등 → 파일·폴더 이름으로 그림마다 첨부
+   폴더 내용이 바뀌었을 때만 다시 넣음. 자료는 내 컴퓨터에만 있고 인터넷으로 보내지 않음 */
+function kvDb(){ return new Promise((ok,no)=>{ const q = indexedDB.open('yangju-dash', 1); q.onupgradeneeded = ()=> q.result.createObjectStore('kv'); q.onsuccess = ()=> ok(q.result); q.onerror = ()=> no(q.error); }); }
+async function kvGet(k){ try{ const d = await kvDb(); return await new Promise(ok=>{ const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(null); }); }catch(_){ return null; } }
+async function kvPut(k, v){ try{ const d = await kvDb(); d.transaction('kv','readwrite').objectStore('kv').put(v, k); }catch(_){} }
+let dataDir = null;
+function dataBtn(t, title, warn){ const b = $('dataDirBtn'); b.style.display = ''; b.textContent = t; b.title = title; b.classList.toggle('warn', !!warn); }
+async function openDataDir(ask){
+  if(IS_GEN) return;
+  try{
+    let h = dataDir || await kvGet('data_dir');
+    if(!h || ask === 'pick'){
+      if(!ask) return dataBtn('📁 양주 자료 연결', '처음 한 번: Dropbox의 「52. 기초자료 분석\\대시보드 자료(양주)」 폴더를 고르세요', true);
+      if(!window.showDirectoryPicker) return alert('폴더 연결은 크롬·엣지에서만 됩니다');
+      h = await showDirectoryPicker({id:'yangju-data', mode:'readwrite'}); await kvPut('data_dir', h);
+    }
+    let perm = await h.queryPermission({mode:'readwrite'});
+    if(perm !== 'granted'){
+      if(!ask) return dataBtn('📁 양주 자료 열기', '눌러서 「방문할 때마다 허용」을 고르면 다음부터는 저절로 열립니다', true);
+      if((perm = await h.requestPermission({mode:'readwrite'})) !== 'granted') return;
+    }
+    dataDir = h; dataBtn('📁 ' + h.name, '양주 자료 폴더: ' + h.name + ' (눌러서 다시 읽기 · Shift+누르기 = 다른 폴더 고르기)');
+    let d; try{ d = await h.getDirectoryHandle('주제도'); }catch(_){ return; }
+    const fs = [];
+    const walk = async (x, path) => { for await (const [name, e] of x.entries()){
+      if(e.kind === 'file'){ if(/^~\$|^\./.test(name)) continue; const f = await e.getFile(); fs.push({name: path + name, blob: f, f}); }
+      else await walk(e, path + name + '/'); } };
+    await walk(d, '');
+    const sig = fs.map(x=>x.name + ':' + x.f.size + ':' + x.f.lastModified).sort().join('|');
+    if(!fs.length || (sig === LS.get('data_fig_sig') && ask !== true)) return;
+    busy('양주 자료 폴더에서 주제도 자료 넣는 중…');
+    let rep = 0, rest = [];
+    for(const x of fs){
+      if(/\.zip$/i.test(x.name)){
+        const es = await entriesFromZip(x.blob);
+        if(es.some(e=>/(^|\/)manifest\.json$/i.test(e.path))){ rep += await saveReport(es); continue; }
+      }
+      rest.push({name: x.name, blob: x.blob});
+    }
+    const pngs = rest.filter(e=>/\.png$/i.test(e.name)), bd = pngs.find(e=>/백판/.test(e.name));
+    if(bd) await setBackdrop(bd.blob);
+    const {done} = await routeAll(rest.filter(e=>e!==bd));
+    LS.set('data_fig_sig', sig);
+    busy(''); await refreshTags(); if(cur) showFigure(cur);
+    info(`양주 자료 폴더에서 넣음 — 보고서 자료 ${rep}개 · 그림 ${done.size}장 첨부${bd ? ' · 현황백판' : ''}`);
+  }catch(e){ busy(''); if(e.name !== 'AbortError') alert('양주 자료 폴더를 읽지 못했습니다: ' + e.message); }
+}
+if(!IS_GEN) $('dataDirBtn').onclick = async e => { if(e.shiftKey) return openDataDir('pick'); const h = dataDir || await kvGet('data_dir'); await openDataDir(h ? true : 'pick'); };
 </script>
 </body>
 </html>

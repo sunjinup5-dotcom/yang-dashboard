@@ -1,6 +1,10 @@
 # 공원녹지 기본계획 대시보드
 
-## 👉 [대시보드 바로 열기](https://sunjinup5-dotcom.github.io/yang-dashboard/)
+## 👉 [양주시 전용 대시보드 바로 열기](https://sunjinup5-dotcom.github.io/yang-dashboard/)
+## 👉 [타 시군용 대시보드 바로 열기](https://sunjinup5-dotcom.github.io/yang-dashboard/general/)
+
+- **양주시 전용**: 양주시로 고정. 처음 한 번 머리글의 「📁 양주 자료 연결」로 Dropbox `02.품질관리\17 기초조사 및 분석★\52. 기초자료 분석\대시보드 자료(양주)` 폴더를 고르고, 브라우저가 물으면 「방문할 때마다 허용」 → 다음부터는 열 때마다 그 폴더의 비교표·지도 SHP·주제도 자료로 저절로 열립니다. 저장(Ctrl+S)하면 그 폴더의 엑셀에 바로 덮어씁니다. 자료는 Dropbox에만 있고 이 저장소에는 올리지 않습니다.
+- **타 시군용**: 자료 없이 빈 상태로 열립니다. 주제도에서 오른쪽 위 지역 단추로 대상 시·군을 고르면 대시보드 지도·고시 검색도 그 시·군으로 바뀝니다. 이 브라우저 저장 칸을 양주 전용과 따로 씁니다 (서로 섞이지 않음).
 
 **https://sunjinup5-dotcom.github.io/yang-dashboard/** — 위 링크를 누르면 최신 대시보드가 열립니다. (주제도: [바로 열기](https://sunjinup5-dotcom.github.io/yang-dashboard/maps.html))
 

@@ -253,6 +253,7 @@
   #dailyNote .dn-x{position:absolute;right:6px;top:4px;border:none;background:none;font-size:16px;cursor:pointer;color:#888}
   td:has(> .st-guess) > .cell:not(:focus){font-size:0} td:has(> .st-guess) > .cell:not(:focus)::before{content:'미수록';font-size:12.5px}   /* 「현황(미수록)」을 좁은 구분 칸에 맞게 줄여 보임 (엑셀 값은 그대로, 누르면 원래 글자) */ .st-존치{background:#e7f5ff;color:#1c5d99;border:1px solid #a5d8ff}
   .st-확인{background:#ffc9c9;color:#b02525;border:1px dashed #f03e3e} .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#c3ece9;color:#0b5c5a;border:1px solid #8fd3cf} .st-해제{background:#e6d3bd;color:#6b4a26;border:1px solid #cfb08c}
+  #dataDirBtn.warn{background:#fff4e6;border-color:#f59f00;color:#a35200;font-weight:700}
 </style>
 </head>
 <body>
@@ -262,7 +263,8 @@
   <span id="appSub" class="sub editable" contenteditable="true" spellcheck="false" title="눌러서 부제 바꾸기 · Enter로 저장">Yangju Parks &amp; Green Space Master Plan</span>
   <span class="hint-edit">✎ 제목을 눌러 바꿀 수 있어요</span>
   <span class="spacer"></span>
-  <a class="btn next" href="maps.html" title="제2장 기초조사 삽도(주제도) 페이지로">주제도 ▶</a>
+  <button class="btn" id="dataDirBtn" type="button" style="display:none" title="양주 자료 폴더">📁 양주 자료</button>
+  <a class="btn next" id="mapsLink" href="maps.html" title="제2장 기초조사 삽도(주제도) 페이지로">주제도 ▶</a>
 </header>
 
 <main id="main">
@@ -387,6 +389,16 @@
 </div>
 
 <script>
+/* ---------- 양주 전용 / 타 시군용 ----------
+   주소에 ?app=general 이 있으면 타 시군용: 이 브라우저 저장 칸(IndexedDB·localStorage)을 따로 쓰고, 지역은 주제도에서 고른 시·군.
+   없으면 양주 전용: 양주시로 고정하고, Dropbox 「대시보드 자료(양주)」 폴더를 한 번 허용해 두면 열 때마다 그 자료로 엶 */
+const IS_GEN = /[?&]app=general\b/.test(location.search);
+const LS = { get:k=>localStorage.getItem((IS_GEN?'g:':'')+k), set:(k,v)=>localStorage.setItem((IS_GEN?'g:':'')+k, v), del:k=>localStorage.removeItem((IS_GEN?'g:':'')+k) };
+const REG = IS_GEN ? (()=>{ try{ return JSON.parse(localStorage.getItem('g:maps_region')||'null'); }catch(_){ return null; } })()
+                   : {name:'양주시', full:'경기도 양주시', sig:'41630', ll:[126.86, 37.68, 127.17, 37.96]};
+const SIG = (REG && REG.sig) || '';
+const REG_LL = (REG && REG.ll) || [126.86, 37.68, 127.17, 37.96];
+
 /* =====================================================================
    0. 공통
    ===================================================================== */
@@ -1038,7 +1050,7 @@ gridWrap.addEventListener('click', e=>{
 }, true);
 
 /* ---------- 마지막 파일 기억 (이 브라우저의 IndexedDB, 서버로 안 감) ---------- */
-function idb(){ return new Promise((ok,no)=>{ const q = indexedDB.open('yangju-dash', 1); q.onupgradeneeded = ()=> q.result.createObjectStore('kv'); q.onsuccess = ()=> ok(q.result); q.onerror = ()=> no(q.error); }); }
+function idb(){ return new Promise((ok,no)=>{ const q = indexedDB.open(IS_GEN ? 'park-dash-general' : 'yangju-dash', 1); q.onupgradeneeded = ()=> q.result.createObjectStore('kv'); q.onsuccess = ()=> ok(q.result); q.onerror = ()=> no(q.error); }); }
 async function idbPut(k, v){ try{ const d = await idb(); await new Promise((ok,no)=>{ const t = d.transaction('kv','readwrite'); t.objectStore('kv').put(v,k); t.oncomplete=ok; t.onerror=()=>no(t.error); }); }catch(_){} }
 async function idbGet(k){ try{ const d = await idb(); return await new Promise((ok,no)=>{ const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); }); }catch(_){ return null; } }
 async function idbDel(k){ try{ const d = await idb(); d.transaction('kv','readwrite').objectStore('kv').delete(k); }catch(_){} }
@@ -1066,11 +1078,12 @@ async function saveNow(saveAs){
     const buf = await state.xwb.xlsx.writeBuffer();
     await idbPut('excel', {name:state.fileName, buf, at:Date.now(), edited:true});
     let where = '이 브라우저', note = '';
-    if(window.showSaveFilePicker){
+    if(window.showSaveFilePicker || (state.fileHandle && !saveAs)){
       try{
         let hd = saveAs ? null : state.fileHandle;
         if(hd && (await hd.queryPermission({mode:'readwrite'})) !== 'granted' && (await hd.requestPermission({mode:'readwrite'})) !== 'granted') hd = null;
         if(!hd){
+          if(!window.showSaveFilePicker) throw new Error('이 브라우저는 파일 고르기를 지원하지 않습니다');
           hd = await showSaveFilePicker({suggestedName: state.fileName.replace(/\.(xls|csv)$/i,'.xlsx'), types:[{description:'엑셀 통합 문서', accept:{[XLSX_TYPE]:['.xlsx']}}]});
           state.fileHandle = hd; idbPut('excel_handle', {name: state.fileName, hd});
         }
@@ -1137,7 +1150,7 @@ const dlFileName = () => { let n = $('dlName').value.trim().replace(/[\\/:*?"<>|
 $('download').onclick = ()=>{
   if(!state.sheets.length) return alert('먼저 엑셀 파일을 첨부하세요.');
   const stamp = new Date().toISOString().slice(0,10).replace(/-/g,'');
-  $('dlName').value = localStorage.getItem('dl_name_'+state.fileName) || state.fileName.replace(/\.(xlsx|xls|csv)$/i,'') + `_수정_${stamp}`;
+  $('dlName').value = LS.get('dl_name_'+state.fileName) || state.fileName.replace(/\.(xlsx|xls|csv)$/i,'') + `_수정_${stamp}`;
   $('dlPickDir').style.display = window.showDirectoryPicker ? '' : 'none';
   dlShowDir(); $('dlDlg').hidden = false; $('dlName').focus(); $('dlName').select();
 };
@@ -1161,7 +1174,7 @@ $('dlGo').onclick = async ()=>{
       const w = await fh.createWritable(); await w.write(blob); await w.close();
       where = `📁 ${dlDir.name} \\ ${name}`;
     }else{ saveBlob(blob, name); where = `다운로드 \\ ${name}`; }
-    localStorage.setItem('dl_name_'+state.fileName, $('dlName').value.trim());
+    LS.set('dl_name_'+state.fileName, $('dlName').value.trim());
     $('dlDlg').hidden = true;
     state.pending = false; state.dirty.clear(); renderGrid();
     $('stDirty').textContent = `✓ 저장 (${hhmm()}) — ${where}`; $('stDirty').style.color = '#2f7d4f';
@@ -1172,11 +1185,11 @@ $('dlName').addEventListener('keydown', e=>{ if(e.key==='Enter') $('dlGo').click
 /* =====================================================================
    3. 지도 (OpenLayers + 브이월드 WMTS) · 공원·녹지 경계
    ===================================================================== */
-const YANGJU = ol.proj.fromLonLat([127.0457, 37.7853]);
+const YANGJU = IS_GEN ? ol.proj.fromLonLat([(REG_LL[0]+REG_LL[2])/2, (REG_LL[1]+REG_LL[3])/2]) : ol.proj.fromLonLat([127.0457, 37.7853]);
 const KEY_STORE = 'vworld_api_key';
 // 팀 공용 브이월드 키: 이 브라우저에 저장된 키가 없으면 이걸 씀 (다른 키를 넣고 '적용'하면 그 키를 기억함)
 const DEFAULT_VKEY = 'DCF97957-B9BB-47C1-8AF2-7847CEFDE8A5';
-let vkey = localStorage.getItem(KEY_STORE) || DEFAULT_VKEY;
+let vkey = LS.get(KEY_STORE) || DEFAULT_VKEY;
 $('vkey').value = vkey;
 
 const baseLayer = new ol.layer.Tile();
@@ -1266,7 +1279,7 @@ async function loadVworldParks(){
     const seen = new Set(), feats = [];
     let err = '';
     {
-      const bx = [126.86, 37.68, 127.17, 37.96].map(v=>v.toFixed(5));
+      const bx = REG_LL.map(v=>v.toFixed(5));
       for(let page=1; page<=10; page++){
         if(page > 1) await new Promise(r=>setTimeout(r, 700));
         const u = 'https://api.vworld.kr/req/data?' + new URLSearchParams({service:'data', request:'GetFeature', data:'LT_C_UPISUQ153', key:vkey, domain:location.origin,
@@ -1279,7 +1292,7 @@ async function loadVworldParks(){
         new ol.format.GeoJSON().readFeatures(fc, {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'}).forEach(f=>{
           const id = f.get('present_sn') || f.getId(); if(seen.has(id)) return; seen.add(id);
           if(!/공원|녹지/.test(f.get('lcl_nam')||'')) return;
-          if(f.get('signgu_se') && String(f.get('signgu_se'))!=='41630') return;
+          if(SIG && f.get('signgu_se') && !String(f.get('signgu_se')).startsWith(SIG)) return;
           f.set('kind','vw'); f.set('name', f.get('dgm_nm')); feats.push(f);
         });
         if(!r.page || +r.page.current >= +r.page.total) break;
@@ -1326,7 +1339,7 @@ function clearHybrid(){ map.getLayers().getArray().filter(l=>l.get('hybridBase')
 $('baseLayer').onchange = ()=>{ clearHybrid(); setBase(); };
 $('applyKey').onclick = ()=>{
   vkey = $('vkey').value.trim();
-  vkey ? localStorage.setItem(KEY_STORE, vkey) : localStorage.removeItem(KEY_STORE);
+  vkey ? LS.set(KEY_STORE, vkey) : LS.del(KEY_STORE);
   if(!vkey){ vkey = DEFAULT_VKEY; $('vkey').value = vkey; }
   clearHybrid(); setBase(); vwSrc.clear(); vwRetries = 0; loadVworldParks();
 };
@@ -1384,8 +1397,8 @@ function boundariesForRow(r){ return bndFor(rowName(cur(), r)); }
    ② 이름: 브이월드 라벨(dgm_nm)과 공원명이 같거나, 괄호를 뺀 이름이 같고 괄호 속 지명이 라벨에 들어 있을 때 (한 개로 좁혀질 때만)
    ③ 위치: 표의 지번을 주소검색해 그 자리의 브이월드 도형 (아래 selectVwAt) */
 const vwKey = f => String(f.get('present_sn') || f.get('wtnnc_sn') || f.getId() || f.get('dgm_nm'));
-const vwLinks = (()=>{ try{ return JSON.parse(localStorage.getItem('vw_links')||'{}'); }catch(_){ return {}; } })();
-const saveVwLinks = ()=>{ localStorage.setItem('vw_links', JSON.stringify(vwLinks)); refreshFillSoon(); };
+const vwLinks = (()=>{ try{ return JSON.parse(LS.get('vw_links')||'{}'); }catch(_){ return {}; } })();
+const saveVwLinks = ()=>{ LS.set('vw_links', JSON.stringify(vwLinks)); refreshFillSoon(); };
 let rfTimer = null;
 function refreshFillSoon(){ clearTimeout(rfTimer); rfTimer = setTimeout(()=>{ try{ refreshFill(); }catch(e){ console.warn(e); } }, 300); }
 const coreNm = x => nm(String(x||'').replace(/\(.*?\)/g,''));
@@ -1423,7 +1436,7 @@ const CMP_SRC = [
   {id:'s2', label:'2035 공원녹지기본계획 재정비', short:'재정비', color:'#2f9e44', title:/재정비|수정본/, cols:['현황면적','계획면적']},
   {id:'s3', label:'발주처 현황 (2026.6.30.)', short:'2026.6.30', color:'#f76707', title:/발주처|2026\.\s*6\.\s*30/, not:/수정본/, cols:['현황면적','계획면적']},
 ];
-const cmp = {on:new Set(['s1','s2','s3']), col:{}, scope:localStorage.getItem('cmp_scope')||'all', rows:[]};   // 현황면적만 비교
+const cmp = {on:new Set(['s1','s2','s3']), col:{}, scope:LS.get('cmp_scope')||'all', rows:[]};   // 현황면적만 비교
 const cmpSrc = new ol.source.Vector();
 let cmpMax = 1;
 const cmpLayer = new ol.layer.Vector({source:cmpSrc, zIndex:7, visible:false, declutter:false,
@@ -1544,7 +1557,7 @@ $('cmpPanel').addEventListener('click', e=>{
 });
 $('cmpPanel').addEventListener('change', e=>{
   const t = e.target;
-  if(t.name==='cmpScope'){ cmp.scope = t.value; localStorage.setItem('cmp_scope', t.value); cmpRender(); }
+  if(t.name==='cmpScope'){ cmp.scope = t.value; LS.set('cmp_scope', t.value); cmpRender(); }
 });
 
 cmpOpen();   // 계획별 면적 비교는 늘 켜 둠
@@ -1714,9 +1727,9 @@ function extractGosi(row){
 }
 function parseJibun(loc){
   const m = String(loc||'').match(/((?:[가-힣]+(?:읍|면)\s*)?[가-힣]+?(?:동|리|가))\s*(산\s*)?(\d+(?:-\d+)?)/);
-  return m ? `경기도 양주시 ${m[1].replace(/\s+/g,' ')} ${m[2]?'산':''}${m[3]}` : null;
+  return m ? `${(REG && REG.full) || '경기도 양주시'} ${m[1].replace(/\s+/g,' ')} ${m[2]?'산':''}${m[3]}` : null;
 }
-const YJ_LL = [126.86, 37.68, 127.17, 37.96];   // 양주시 범위 (경도·위도)
+const YJ_LL = REG_LL;   // 대상지 범위 (경도·위도) — 양주 전용은 양주시
 const inYJ = ll => ll && ll[0] >= YJ_LL[0] && ll[0] <= YJ_LL[2] && ll[1] >= YJ_LL[1] && ll[1] <= YJ_LL[3];
 function fitYJ(){ map.getView().fit(ol.proj.transformExtent(YJ_LL, 'EPSG:4326', 'EPSG:3857'), {padding:[20,20,20,20], duration:450}); }
 async function pnuByAddress(q){
@@ -1774,7 +1787,7 @@ function blankPark(text){
 function upisUrl(){ return `${EUM}/cp/cv/cvUpisDet.jsp?pnu=${park.pnu}`; }
 // 토지이음 도시계획 열람은 X-Frame-Options: SAMEORIGIN → 대시보드 안에 넣을 수 없어 옆 창으로 연다
 let upisWin = null;
-const autoUpis = () => localStorage.getItem('auto_upis') !== '0';
+const autoUpis = () => LS.get('auto_upis') !== '0';
 function upisFeatures(){
   const w = Math.min(1150, screen.availWidth), h = screen.availHeight;
   return `popup=yes,width=${w},height=${h},left=${screen.availWidth - w},top=0`;
@@ -1838,7 +1851,7 @@ function renderParkBar(){
 $('parkBar').addEventListener('click', e=>{
   const a = e.target.closest('[data-act]'); if(!a) return;
   const act = a.dataset.act;
-  if(act==='auto'){ localStorage.setItem('auto_upis', a.checked ? '1' : '0'); return; }
+  if(act==='auto'){ LS.set('auto_upis', a.checked ? '1' : '0'); return; }
   if(act==='upis') openUpis(true);
 });
 $('gosiTbl').addEventListener('click', e=>{
@@ -1849,7 +1862,7 @@ $('gosiTbl').addEventListener('click', e=>{
 const ORG_MATCH = { 양주시: t=>/양주시/.test(t), 국토교통부: t=>/국토교통부/.test(t), 경기도: t=>/^경기도(제\s*\d\s*청)?\s*고시/.test(t.replace(/\s+/g,'')) };
 const ORG_EUC = { 국토교통부:'%B1%B9%C5%E4%B1%B3%C5%EB%BA%CE', 경기도:'%B0%E6%B1%E2%B5%B5', 양주시:'%BE%E7%C1%D6%BD%C3' };
 async function findGosiSeq(g){
-  for(const q of [`selSggCd=41630&gosino=${g.no}`, `gosino=${g.no}&gosichrg=${ORG_EUC[g.org]}`]){
+  for(const q of [`selSggCd=${SIG}&gosino=${g.no}`, `gosino=${g.no}&gosichrg=${ORG_EUC[g.org]}`]){
     const h = decEuc(await (await fetch(`${EUM}/gs/gv/gvGosiList.jsp?listSize=50&${q}`)).arrayBuffer());
     const rows = [...h.matchAll(/<tr class="center">([\s\S]*?)<\/tr>/g)].map(m=>({
       t: ((m[1].match(/title="([^"]*고시[^"]*)"/)||[])[1]||'').trim(), seq: (m[1].match(/gvGosiDet\.jsp\?seq=(\d+)/)||[])[1] })).filter(x=>x.seq);
@@ -2043,7 +2056,7 @@ const SW_KEY = 'subwin_rect';
 function subWinOpen(){
   const sw = $('subWin');
   if(sw.hidden){
-    let r = null; try{ r = JSON.parse(localStorage.getItem(SW_KEY)||'null'); }catch(_){}
+    let r = null; try{ r = JSON.parse(LS.get(SW_KEY)||'null'); }catch(_){}
     const W = innerWidth, H = innerHeight;
     if(!r || r.w > W || r.h > H){ const w = Math.min(900, Math.round(W*0.55)), hh = H - 90; r = {x: Math.max(8, W - w - 24), y: 70, w, h: hh}; }
     Object.assign(sw.style, {left: Math.min(r.x, W-200)+'px', top: Math.max(0, Math.min(r.y, H-60))+'px', width: r.w+'px', height: r.h+'px'});
@@ -2052,7 +2065,7 @@ function subWinOpen(){
   return $('swFrame').contentWindow;
 }
 function subWinClose(){ const sw = $('subWin'); if(sw.hidden) return; sw.hidden = true; $('swFrame').srcdoc = ''; park.view = ''; renderGosiTable(); }
-function subWinSave(){ const sw = $('subWin'); if(sw.hidden || sw.classList.contains('max')) return; const b = sw.getBoundingClientRect(); localStorage.setItem(SW_KEY, JSON.stringify({x:Math.round(b.left), y:Math.round(b.top), w:Math.round(b.width), h:Math.round(b.height)})); }
+function subWinSave(){ const sw = $('subWin'); if(sw.hidden || sw.classList.contains('max')) return; const b = sw.getBoundingClientRect(); LS.set(SW_KEY, JSON.stringify({x:Math.round(b.left), y:Math.round(b.top), w:Math.round(b.width), h:Math.round(b.height)})); }
 (()=>{
   const sw = $('subWin'), hd = $('swHead');
   hd.addEventListener('pointerdown', e=>{
@@ -2389,8 +2402,8 @@ function bgFetchOnce(pnu, ms){
 }
 async function dailyHistCheck(force){
   const today = new Date().toLocaleDateString('sv');
-  if(!bgHist() || (!force && localStorage.getItem('hist_daily') === today)) return;
-  localStorage.setItem('hist_daily', today);
+  if(!bgHist() || (!force && LS.get('hist_daily') === today)) return;
+  LS.set('hist_daily', today);
   const keys = await idbKeysWith('hist:'); if(!keys.length) return;
   const found = [];
   for(const [i, key] of keys.entries()){
@@ -2404,7 +2417,7 @@ async function dailyHistCheck(force){
     if(diff.length) found.push({name:c.name || ('필지 '+pnu), n:diff.length, titles:diff});
     await new Promise(r=>setTimeout(r, 1500));   // 토지이음에 부담 주지 않게 천천히
   }
-  localStorage.setItem('hist_daily_result', JSON.stringify({day:today, n:keys.length, found}));
+  LS.set('hist_daily_result', JSON.stringify({day:today, n:keys.length, found}));
   dailyNote(found.length ? null : `✓ 오늘 새 고시 확인 끝 (${keys.length}곳) — 새 고시 없음`, found);
 }
 // 페이지를 열고 잠시 뒤(확장 스크립트가 표시를 남길 시간) 한 번 시도
@@ -2578,7 +2591,7 @@ const BLOCK_SUB = ['최초\n결정일','최종\n결정일','현황면적','미�
 const labelKey = s => String(s||'').replace(/\([^)]*\)|\[[^\]]*\]|[\s·ㆍ:]/g,'');
 function unitOf(label){ const s = String(label||''); return /㎢|km2|km²|k㎡/i.test(s) ? 1e6 : /\bha\b|헥타/i.test(s) ? 1e4 : /천\s*㎡|천㎡/.test(s) ? 1e3 : 1; }
 function guessField(label){
-  const mem = JSON.parse(localStorage.getItem('imp_map')||'{}'), k = labelKey(label);
+  const mem = JSON.parse(LS.get('imp_map')||'{}'), k = labelKey(label);
   if(k in mem) return mem[k];
   for(const [f, re] of IMP_RULES) if(re.test(k)) return f;
   return '';
@@ -2806,7 +2819,7 @@ function impRenderCols(){
     ${t.rows.slice(0,3).map(r=>`<div class="smp">${esc(r.cells[ci]||'·')}</div>`).join('')}</div>`).join('')}</div></div>`).join('') : '<div class="hint">넣을 표를 고르세요.</div>';
   $('impCols').querySelectorAll('select').forEach(sel=> sel.onchange = ()=>{
     const t = IMP.tables[+sel.dataset.t], ci = +sel.dataset.c; t.map[ci] = sel.value;
-    const mem = JSON.parse(localStorage.getItem('imp_map')||'{}'); mem[labelKey(t.header[ci])] = sel.value; localStorage.setItem('imp_map', JSON.stringify(mem));
+    const mem = JSON.parse(LS.get('imp_map')||'{}'); mem[labelKey(t.header[ci])] = sel.value; LS.set('imp_map', JSON.stringify(mem));
     sel.closest('.imp-col').classList.toggle('on', !!sel.value); impCompute();
   });
 }
@@ -3192,13 +3205,13 @@ $('shpDir').onchange = e=>{ const fs = [...e.target.files]; e.target.value=''; i
   const syncDoc = () => { document.title = $('appTitle').textContent.trim() || '공원녹지 기본계획 대시보드'; };
   items.forEach(([id, key])=>{
     const el = $(id), def = el.textContent;
-    const saved = localStorage.getItem(key); if(saved) el.textContent = saved;
-    el.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } else if(e.key==='Escape'){ el.textContent = localStorage.getItem(key) || def; el.blur(); } });
+    const saved = LS.get(key); if(saved) el.textContent = saved;
+    el.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } else if(e.key==='Escape'){ el.textContent = LS.get(key) || def; el.blur(); } });
     el.addEventListener('paste', e=>{ e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text')||'').replace(/\s+/g,' ')); });
     el.addEventListener('blur', ()=>{
       const v = el.textContent.replace(/\s+/g,' ').trim();
-      if(!v){ el.textContent = def; localStorage.removeItem(key); }   // 비우면 처음 제목으로
-      else { el.textContent = v; v===def ? localStorage.removeItem(key) : localStorage.setItem(key, v); }
+      if(!v){ el.textContent = def; LS.del(key); }   // 비우면 처음 제목으로
+      else { el.textContent = v; v===def ? LS.del(key) : LS.set(key, v); }
       syncDoc();
     });
   });
@@ -3220,7 +3233,74 @@ setBase(); showNotice(-1); renderParkBar(); loadVworldParks();
     }catch(_){ idbDel('excel'); }
   }
   await restoreShps();
+  if(!IS_GEN) openDataDir(false);
 })();
+if(IS_GEN){
+  $('mapsLink').href = 'maps.html?app=general';
+  const f = document.querySelector('#eumForm input[name=selSggCd]'); if(f) f.value = SIG;
+  if(!LS.get('app_title')){ $('appTitle').textContent = (REG ? REG.name + ' ' : '') + '공원녹지 기본계획 대시보드'; document.title = $('appTitle').textContent; }
+  if(!REG){ $('mapNote').innerHTML = '대상 시·군을 아직 고르지 않았습니다 → <a href="maps.html?app=general">주제도</a>에서 오른쪽 위 지역 단추로 고르면 지도·고시가 그 시·군으로 바뀝니다.'; $('mapNote').style.display = ''; }
+}
+
+/* ---------- 양주 자료 폴더 (Dropbox 「대시보드 자료(양주)」) ----------
+   처음 한 번 폴더를 고르고 브라우저가 물으면 「방문할 때마다 허용」 → 다음부터 열 때 자동으로:
+   · 비교현황\*.xlsx (가장 최근 파일) → 비교 현황 표. 저장(Ctrl+S)하면 그 파일에 바로 덮어씀
+   · 지도\ 안의 SHP → 지도 레이어 (폴더 내용이 바뀌었을 때만 다시 그림)
+   · 주제도\ 는 주제도 페이지가 같은 방법으로 엶
+   자료는 내 컴퓨터(Dropbox)에만 있고 깃허브·인터넷으로 보내지 않음 */
+let dataDir = null;
+async function dirFiles(dir, sub, deep=true){
+  let d = dir;
+  if(sub){ try{ d = await dir.getDirectoryHandle(sub); }catch(_){ return []; } }
+  const out = [];
+  const walk = async (h, path) => { for await (const [name, e] of h.entries()){
+    if(e.kind === 'file'){ if(/^~\$|^\./.test(name)) continue; const f = await e.getFile(); f._path = path + name; f._handle = e; out.push(f); }
+    else if(deep) await walk(e, path + name + '/'); } };
+  await walk(d, (sub ? sub + '/' : ''));
+  return out;
+}
+function dataBtn(text, title){ const b = $('dataDirBtn'); b.style.display = ''; b.textContent = text; b.title = title; }
+async function openDataDir(ask){
+  if(IS_GEN) return;
+  try{
+    let h = dataDir || await idbGet('data_dir');
+    if(!h || (ask && ask === 'pick')){
+      if(!ask){ dataBtn('📁 양주 자료 연결', '처음 한 번: Dropbox의 「52. 기초자료 분석\\대시보드 자료(양주)」 폴더를 고르세요. 다음부터는 열 때 자동으로 양주 자료가 들어옵니다'); $('dataDirBtn').classList.add('warn'); return; }
+      if(!window.showDirectoryPicker) return alert('폴더 연결은 크롬·엣지에서만 됩니다');
+      h = await showDirectoryPicker({id:'yangju-data', mode:'readwrite'});
+      await idbPut('data_dir', h);
+    }
+    let perm = await h.queryPermission({mode:'readwrite'});
+    if(perm !== 'granted'){
+      if(!ask){ dataBtn('📁 양주 자료 열기', '브라우저가 폴더 사용을 다시 묻습니다. 눌러서 「방문할 때마다 허용」을 고르면 다음부터는 저절로 열립니다'); $('dataDirBtn').classList.add('warn'); return; }
+      perm = await h.requestPermission({mode:'readwrite'});
+      if(perm !== 'granted') return;
+    }
+    dataDir = h; $('dataDirBtn').classList.remove('warn');
+    dataBtn('📁 ' + h.name, '양주 자료 폴더: ' + h.name + ' (눌러서 다시 읽기 · Shift+누르기 = 다른 폴더 고르기)');
+    // ① 비교현황 엑셀: 가장 최근 파일. 이 브라우저에 저장 안 한 고친 내용이 더 최근이면 그것을 둠
+    const xs = (await dirFiles(h, '비교현황', false)).filter(f=>/\.xlsx$/i.test(f.name)).sort((a,b)=>b.lastModified - a.lastModified);
+    if(xs.length){
+      const f = xs[0], x = await idbGet('excel');
+      const keep = x && x.edited && x.name === f.name && x.at > f.lastModified;
+      if(!keep && !(x && x.name === f.name && !x.edited && x.at >= f.lastModified && state.sheets.length)){
+        await loadExcelJS(await f.arrayBuffer(), f.name);
+        idbPut('excel', {name:f.name, buf:await f.arrayBuffer(), at:Date.now()});
+      }
+      state.fileHandle = f._handle; idbPut('excel_handle', {name:f.name, hd:f._handle});
+      $('stFile').textContent = `파일: ${f.name} (양주 자료 폴더${keep ? ' · 저장 안 한 고친 내용 포함' : ''})`;
+    }
+    // ② 지도 SHP: 폴더 내용이 바뀌었을 때만 다시 그림
+    const ss = await dirFiles(h, '지도');
+    const sig = ss.map(f=>f._path + ':' + f.size + ':' + f.lastModified).sort().join('|');
+    if(ss.length && sig !== LS.get('data_shp_sig')){
+      while(shpLayers.length) removeShpLayer(shpLayers[0].id);
+      await attachShp(ss, true);
+      LS.set('data_shp_sig', sig);
+    }
+  }catch(e){ if(e.name !== 'AbortError') alert('양주 자료 폴더를 읽지 못했습니다: ' + e.message); }
+}
+if(!IS_GEN) $('dataDirBtn').onclick = async e => { if(e.shiftKey) return openDataDir('pick'); const h = dataDir || await idbGet('data_dir'); await openDataDir(h ? true : 'pick'); };
 // (토지이음 고시 목록 탭을 뺐으므로 처음에 불러오지 않음)
 
 // 시험·점검용 (화면에는 영향 없음)
