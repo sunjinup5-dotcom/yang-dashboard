@@ -16,3 +16,4 @@
 - 같은 `index.html`·`maps.html`을 씀. 주소에 `?app=general`이 있으면 타 시군용(`general/` 주소가 그리로 넘겨 줌): IndexedDB `park-dash-general`, localStorage 키 앞에 `g:`, 주제도 저장 칸 `g<시군코드>/`. 코드에서 localStorage는 `LS.get/set/del`로만 쓴다.
 - 양주 전용(주소에 아무것도 없음)은 양주시 고정, 지역 단추 숨김. 자료는 Dropbox `52. 기초자료 분석\대시보드 자료(양주)`(비교현황·연속주제도·주제도 하위 폴더)를 폴더 허용(File System Access, 「방문할 때마다 허용」)으로 열 때마다 읽는다. 폴더 핸들은 IndexedDB `yangju-dash`의 `data_dir`.
 - 양주 그림은 직접 만든다: 다른 프로그램(Antigravity 등)이 만든 보고서 ZIP·현황백판 PNG·공원 SHP는 자동으로 읽지 않는다. 도시계획시설·지역지구는 발주처 제공 연속주제도(`연속주제도\*.shp`, Bessel 중부 EPSG:5174, 코드는 MNUM 21~26째 글자)를 브이월드보다 먼저 쓴다(maps.html `LOCAL_TH`·`TH_NAME`, index.html `loadLocalParks`). 연속주제도에 없는 것만 브이월드·OSM·DEM 등 공개 API로.
+- 양주 토지소유(2-53·도5·도6·분석2)는 양주 자료 폴더 `토지소유`(발주처 토지대장 × 연속지적도를 PNU로 이은 SHP: `토지소유_필지`, `연속국공유지_1만㎡이상`)를 읽는다(`ownRead`/`buildOwnAll`). 토지대장의 소유자명·주소는 절대 저장하거나 깃허브에 올리지 않는다.

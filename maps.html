@@ -604,6 +604,9 @@ const API = {
   '2-70': {kind:'osm', q:'green', src:'OpenStreetMap 숲·초지·공원 → 녹피율 (인증키 필요 없음)'},
   'A1':  {kind:'svc2', src:'공원 경계 → 유치거리 버퍼 · 시가지(용도지역 주거·상업·공업) · 인구(첨부 시)'},
   'A2':  {kind:'own', src:'분석 1의 소외 시가지 × 토지 소유 구분 필지'},
+  '2-53':{kind:'ownAll', src:'발주처 토지대장 × 연속지적도(필지번호로 결합)'},
+  '도5':  {kind:'own', mode:'pub', src:'분석 1 소외지역 × 국공유지 필지(발주처 토지대장 × 연속지적도)'},
+  '도6':  {kind:'own', mode:'blocks', src:'분석 1 소외지역 × 붙어 있는 국공유지 1만㎡ 이상'},
   '도2':  {kind:'svc', mode:'count', src:'공원 경계 → 30m 격자별 서비스권 중첩 횟수 계산'},
 };
 
@@ -648,7 +651,7 @@ const NEEDS = {
   '2-46': [N('(선택) 공공청사·문화체육복지시설 위치','양주시 공공시설 목록',PT,'시설 종류')],
   '2-47': [N('학교 위치','교육부 학교기본정보(공공데이터포털) — 위도·경도 포함',PT,'학교급(초·중·고)')],
   '2-50': [N('(선택) 택지·도시개발·산업단지 구역','양주시 개발사업 구역 SHP','SHP·ZIP','사업 종류')],
-  '2-53': [N('토지소유 구분 필지','연속지적도 + 토지소유정보(소유구분) 결합 SHP','SHP·ZIP','소유구분')],
+  '2-53': [N('토지소유 구분 필지','양주는 자동: 양주 자료 폴더 「토지소유」(발주처 토지대장 × 연속지적도). 다른 자료로 바꾸려면 연속지적도 + 소유구분 결합 SHP','SHP·ZIP','소유구분')],
   '2-54 무형': [N('무형문화유산 목록','국가유산청 국가유산 검색, 경기도·양주시 지정 목록',PT,'지정 종류')],
   '2-54 유형': [N('(선택) 유형문화유산 지점','국가유산청 국가유산 공간정보',PT,'지정 종류')],
   '2-64': [N('(선택) 공원 조성 현황','양주시 공원 현황(조성 여부 포함) SHP — 브이월드는 도시계획 결정 기준','SHP·ZIP','공원 종류·조성 상태')],
@@ -660,8 +663,8 @@ const NEEDS = {
   '2-72': [N('보호수 지정 현황','산림청·양주시 보호수 지정 현황 (공공데이터포털)',PT,'수종')],
   '도3':  [N('공원확충 후보부지','소외지역 국공유지에서 선정한 후보부지 SHP (과업 분석 결과)','SHP·ZIP','번호·면적')],
   '도4':  [N('집계구별 인구','통계청 SGIS 집계구 경계 + 인구 SHP','SHP·ZIP','인구·서비스인구')],
-  '도5':  [N('소외지역 내 국공유지','토지소유정보로 거른 국공유지 필지 SHP','SHP·ZIP','소유구분')],
-  '도6':  [N('연속 국공유지 (1만㎡ 이상)','국공유지를 합쳐 1만㎡ 이상만 남긴 SHP','SHP·ZIP','면적')],
+  '도5':  [N('소외지역 내 국공유지','양주는 자동: 「토지소유」 자료의 국공유지 필지 × 분석 1 소외지역','SHP·ZIP','소유구분')],
+  '도6':  [N('연속 국공유지 (1만㎡ 이상)','양주는 자동: 「토지소유」의 「연속국공유지_1만㎡이상」(붙어 있는 국공유지를 합친 것, 도로·하천·구거·제방·철도 제외) × 분석 1 소외지역','SHP·ZIP','면적')],
   'A1':  [N('공원 경계','브이월드 키가 있으면 자동(도시계획 공원). 더 정확하게는 「2-64 공원 현황도」에 공원 SHP 첨부','SHP·ZIP','공원 종류'),
           N('시가지(분모)','브이월드 키가 있으면 자동(용도지역 중 주거·상업·공업). 없으면 여기에 시가화지역 SHP 첨부','SHP·ZIP',''),
           N('(선택) 인구','통계청 SGIS 집계구 경계+인구 SHP, 또는 격자 인구 SHP — 여기에 첨부하면 인구 기준 서비스율·소외 인구 계산','SHP·ZIP','인구 필드(인구·pop·tot_ppltn 등)')],
@@ -1069,7 +1072,7 @@ const TH_NAME = {
   UQT300:'녹지(세분 없음)', UQT310:'완충녹지', UQT320:'경관녹지', UQT330:'연결녹지', UQT500:'공공공지', UQT510:'공공공지', UQQ300:'지구단위계획구역',
 };
 const LOCAL_NONE = /^LT_C_(UQ114|UQ123|UQ124|UQ125|UQ130|UQ162|UPISUQ159|UPISUQ171|UF151|UF602|UF901|UM301|UM901|UB901|UD601|UD620|UH402|UH501|UH701|UJ401|UP401)$/;
-let localIdx = null; const localHits = new Set(), localFile = new Map();
+let localIdx = null, ownIdx = null; const localHits = new Set(), localFile = new Map();
 function themeName(cd, rm, al, key){
   if(/^UQT/.test(cd) && /공원|녹지|광장|공지/.test(rm || al)) return rm || al;    // 비고에 적힌 시설 종류가 있으면 그것
   if(/^UQS1/.test(cd)) return '도로';
@@ -1083,8 +1086,14 @@ async function indexLocal(h){
       if(!m || !['shp','dbf','prj'].includes(x)) continue; if(!idx.has(m[1])) idx.set(m[1], {}); idx.get(m[1])[x] = e; }
     if(idx.size) localIdx = idx;
   }catch(_){}
+  ownIdx = null;
+  try{ const d = await h.getDirectoryHandle('토지소유'), idx = new Map();   // 발주처 토지대장 × 연속지적도 (소유자 이름·주소는 뺀 것)
+    for await (const [name, e] of d.entries()){ const m = e.kind==='file' && name.match(/^(.+)\.(shp|dbf|prj)$/i); if(!m) continue;
+      if(!idx.has(m[1])) idx.set(m[1], {}); idx.get(m[1])[m[2].toLowerCase()] = e; }
+    if(idx.size) ownIdx = idx;
+  }catch(_){}
   vwCache.clear(); localFile.clear();
-  return !!localIdx;
+  return !!(localIdx || ownIdx);
 }
 function localRead(key){
   if(localFile.has(key)) return localFile.get(key);
@@ -1104,6 +1113,21 @@ function localRead(key){
   localFile.set(key, p); p.catch(()=>localFile.delete(key));
   return p;
 }
+function ownRead(name){
+  const key = 'own:' + name; if(localFile.has(key)) return localFile.get(key);
+  const p = (async ()=>{
+    const e = ownIdx && ownIdx.get(name); if(!e || !e.shp) return null;
+    const prj = e.prj ? await (await e.prj.getFile()).text() : undefined, code = crsFromPrj(prj) || 'EPSG:5174';
+    const geoms = shp.parseShp(await (await e.shp.getFile()).arrayBuffer()); geoms.forEach(g=>reprojGeom(g, code));
+    const fc = shp.combine([geoms, shp.parseDbf(await (await e.dbf.getFile()).arrayBuffer(), 'EUC-KR')]);
+    fc.features = fc.features.filter(f=>f.geometry);
+    return new ol.format.GeoJSON().readFeatures(fc, {dataProjection:'EPSG:4326', featureProjection:'EPSG:3857'});
+  })();
+  localFile.set(key, p); p.catch(()=>localFile.delete(key));
+  return p;
+}
+const OWN_LOCAL = '토지소유_필지', OWN_BLOCK = '연속국공유지_1만㎡이상';
+function ownLocal(a){ return !IS_GEN && !!ownIdx && !!ownIdx.get(a && a.mode==='blocks' ? OWN_BLOCK : OWN_LOCAL); }
 // 양주시: 발주처 연속주제도에 있는 레이어면 그것을, 연속주제도에 없는 지역·지구면(키가 없을 때) 빈 목록
 async function localTheme(id){
   if(IS_GEN || !localIdx) return null;
@@ -1948,8 +1972,11 @@ function ownClass(v){
   if(/법인|종중|종교|기타단체|외국/.test(s)) return '사유지(법인·종중 등)';
   return '기타·미상';
 }
-async function parcelSource(){
+async function parcelSource(mode){
   const gj = new ol.format.GeoJSON();
+  if(!IS_GEN && ownIdx){ const fs = await ownRead(mode==='blocks' ? OWN_BLOCK : OWN_LOCAL);
+    if(fs && fs.length) return {fs, local:true, src:mode==='blocks' ? '발주처 토지대장 × 연속지적도에서 붙어 있는 국공유지(도로·하천·구거·제방·철도 제외)를 합친 1만㎡ 이상 덩어리' : '발주처 토지대장(2026.3.) × 연속지적도(2026.3.11.)'}; }
+  if(mode==='blocks') throw new Error('연속 국공유지 자료가 없습니다. 양주 자료 폴더 「토지소유」에 「연속국공유지_1만㎡이상」 SHP가 있어야 합니다');
   for(const k of ['A2','2-53']){
     if(!(await figFiles(k)).length) continue;
     const fs = []; (await parseFigFiles(k)).forEach(x=> gj.readFeatures(x.fc, {featureProjection:'EPSG:3857'}).forEach(f=>{ if(gtype(f.getGeometry())==='poly') fs.push(f); }));
@@ -1964,7 +1991,9 @@ async function parcelSource(){
   throw new Error('토지 소유 구분 필지가 없습니다. 왼쪽 「필요한 자료」의 필지 SHP를 첨부하세요');
 }
 async function buildOwn(fig){
-  const {fs, src} = await parcelSource();
+  const mode = (API[fig.key]||{}).mode;
+  let {fs, src, local} = await parcelSource(mode);
+  if(mode==='pub') fs = fs.filter(f=>/국유지|공유지/.test(ownClass(f.get('소유구분'))));
   const keys = Object.keys(fs[0].getProperties()).filter(k=>k!=='geometry');
   const field = keys.find(k=>/^(소유구분|posesn_se|posesn_se_code_nm|소유자구분|own_?type|owner_?type)$/i.test(k)) || keys.find(k=>/소유|posesn|own/i.test(k));
   if(!field) throw new Error('필지 파일에서 소유 구분 필드를 찾지 못했습니다 (필드 이름에 「소유」가 들어가야 함)');
@@ -1985,25 +2014,46 @@ async function buildOwn(fig){
     let area;
     if(n){ if(!u) return; area = u*900; }
     else{ const c = repPoint(g); if(!c) return; const [px,py] = G.toPx(c); if(cls[Math.floor(py)*G.W+Math.floor(px)]!==1) return; area = measure(f,'poly'); }
-    const c = f.clone(); c.set('소유분류', ownClass(f.get(field))); c.set('_under', area); c.set('_big', measure(f,'poly') > 2e5); sel.push(c);
+    const c = f.clone(); c.set('소유분류', mode==='blocks' ? '연속 국공유지 (1만㎡ 이상)' : ownClass(f.get(field))); c.set('_under', area); c.set('_big', local ? (mode!=='blocks' && !f.get('PNU')) : measure(f,'poly') > 2e5); sel.push(c);
   });
   if(!sel.length) throw new Error('소외지역 안에서 필지를 찾지 못했습니다');
-  const R = catRenderer('소유분류', OWN_PAL.map(p=>p[0]).filter(v=>sel.some(f=>f.get('소유분류')===v)), 'poly', OWN_PAL);
+  const PAL = mode==='blocks' ? [['연속 국공유지 (1만㎡ 이상)', C(198,40,40)]] : OWN_PAL;
+  const R = catRenderer('소유분류', PAL.map(p=>p[0]).filter(v=>sel.some(f=>f.get('소유분류')===v)), 'poly', PAL);
   const agg = new Map(); let tot = 0;
   sel.forEach(f=>{ const k = f.get('소유분류'), a = f.get('_under'); tot += a; const o = agg.get(k) || {v:0, n:0}; o.v += a; o.n++; agg.set(k, o); });
   const merged = sel.some(f=>f.get('_big'));    // 20ha가 넘는 면 = 소유 구분별로 합쳐 둔 자료(보고서 자료) → 필지 수·목록에서 뺌
-  const st = {title:'소외지역 내 토지 소유 구분 (소외지역과 겹친 면적)', geom:'poly', total:tot, keepOrder:true,
-    rows: OWN_PAL.map(([l,c])=>({label:l, v:(agg.get(l)||{v:0}).v, pct:tot ? (agg.get(l)||{v:0}).v/tot*100 : 0, color:c})).filter(r=>r.v>0)};
+  const st = {title: mode==='blocks' ? '소외지역 내 연속 국공유지 (1만㎡ 이상, 소외지역과 겹친 면적)' : mode==='pub' ? '소외지역 내 국공유지 (소외지역과 겹친 면적)' : '소외지역 내 토지 소유 구분 (소외지역과 겹친 면적)', geom:'poly', total:tot, keepOrder:true,
+    rows: PAL.map(([l,c])=>({label:l, v:(agg.get(l)||{v:0}).v, pct:tot ? (agg.get(l)||{v:0}).v/tot*100 : 0, color:c})).filter(r=>r.v>0)};
   const bigCls = new Set(sel.filter(f=>f.get('_big')).map(f=>f.get('소유분류')));
-  st.counts = {}; agg.forEach((o,k)=>{ if(!bigCls.has(k)) st.counts[k] = o.n; });
+  st.counts = {}; st.countUnit = mode==='blocks' ? '곳' : '필지'; agg.forEach((o,k)=>{ if(!bigCls.has(k)) st.counts[k] = o.n; });
   const pub = sel.filter(f=>!f.get('_big') && /국유지|공유지/.test(f.get('소유분류'))).map(f=>({f, a:f.get('_under')})).sort((x,y)=>y.a-x.a);
   const lab = keys.find(k=>/^(지번|jibun|addr|주소|소재지|lnm_?lndcgr_?smbol)$/i.test(k)) || keys.find(k=>/지번|주소|jibun|addr/i.test(k));
-  const st2 = {title:'소외지역 내 국공유지 큰 필지 (상위 15)', geom:'poly', keepOrder:true, total:pub.reduce((s,x)=>s+x.a,0),
-    rows: pub.slice(0,15).map((x,i)=>({label:`${i+1}. ${lab ? x.f.get(lab) : ''} ${x.f.get('소유분류')==='국유지'?'(국)':'(공)'}`.trim(), v:x.a, pct:0}))};
+  const st2 = {title: mode==='blocks' ? '소외지역에 걸친 연속 국공유지 큰 덩어리 (상위 15)' : '소외지역 내 국공유지 큰 필지 (상위 15)', geom:'poly', keepOrder:true, total:pub.reduce((s,x)=>s+x.a,0),
+    rows: pub.slice(0,15).map((x,i)=>({label: mode==='blocks' ? `${i+1}. 덩어리 전체 ${amount(measure(x.f,'poly'),'poly')}` : `${i+1}. ${lab ? (ownLabel(x.f.get('PNU')) + ' ' + (local ? String(x.f.get(lab)||'').replace(/\s*\S$/,'') : x.f.get(lab))).trim() : ''} ${({'국유지':'(국)','도유지':'(도)','시유지':'(시)'})[x.f.get('소유구분')] || (x.f.get('소유분류')==='국유지'?'(국)':'(공)')}`.trim(), v:x.a, pct:0}))};
   st2.rows.forEach(r=> r.pct = st2.total ? r.v/st2.total*100 : 0);
-  return {layers:[vectorL(merged ? '토지 소유 구분' : '소외지역에 걸친 필지', sel, R, 'poly'), svcLayerFrom()], stats: pub.length ? [st, st2] : [st], own:true, nSel:sel.length, merged,
+  return {layers:[vectorL(mode==='blocks' ? '소외지역에 걸친 연속 국공유지' : merged ? '토지 소유 구분' : '소외지역에 걸친 필지', sel, R, 'poly'), svcLayerFrom()], stats: pub.length ? [st, st2] : [st], own:true, ownMode:mode, nSel:sel.length, merged: merged && !local,
     srcLabel:`${src}(필드: ${field}) × 분석 1 소외지역 · ${today()}`,
-    caveat:'필지가 소외지역(서비스권 밖, 시가지 자료가 있으면 그 안) 30m 격자와 겹친 면적을 셉니다(900㎡보다 작은 필지는 대표점 기준). 소유 구분은 필드 값의 글자(국유·도유·시유·군유·개인·법인 등)로 나눴습니다.'};
+    caveat: mode==='blocks' ? '발주처 토지대장 × 연속지적도에서 국유·도유·시유지 가운데 도로·하천·구거·제방·철도 지목을 빼고, 서로 붙어 있는 필지를 합쳐 1만㎡ 이상인 덩어리만 남겼습니다. 면적은 그 덩어리가 소외지역(서비스권 밖, 시가지 자료가 있으면 그 안) 30m 격자와 겹친 면적입니다.' : '필지가 소외지역(서비스권 밖, 시가지 자료가 있으면 그 안) 30m 격자와 겹친 면적을 셉니다(900㎡보다 작은 필지는 대표점 기준). ' + (local ? '소유 구분은 발주처 토지대장의 소유구분(옛 군유지는 시유지로 봄)입니다. 사유지는 구분별로 합쳐 그려 필지 수·목록에서 뺐습니다.' : '소유 구분은 필드 값의 글자(국유·도유·시유·군유·개인·법인 등)로 나눴습니다.')};
+}
+const EMD_NM = {"4163010100":"유양동","4163010400":"마전동","4163011000":"덕정동","4163011100":"봉양동","4163011700":"회정동","4163034000":"장흥면","4163032000":"남면","4163010300":"남방동","4163010700":"만송동","4163010800":"삼숭동","4163011200":"회암동","4163011300":"율정동","4163025000":"백석읍","4163031000":"은현면","4163011500":"고암동","4163033000":"광적면","4163010600":"광사동","4163010200":"어둔동","4163010900":"고읍동","4163010500":"산북동","4163011600":"덕계동","4163011400":"옥정동","4163033022":"광적면 광석리","4163025022":"백석읍 오산리","4163025021":"백석읍 방성리","4163031025":"은현면 하패리","4163032026":"남면 경신리","4163033023":"광적면 우고리","4163032025":"남면 두곡리","4163033026":"광적면 덕도리","4163032024":"남면 구암리","4163025025":"백석읍 홍죽리","4163025023":"백석읍 복지리","4163025027":"백석읍 기산리","4163025024":"백석읍 가업리","4163031022":"은현면 선암리","4163031021":"은현면 용암리","4163031026":"은현면 도하리","4163034024":"장흥면 석현리","4163033021":"광적면 가납리","4163033025":"광적면 효촌리","4163033027":"광적면 석우리","4163034025":"장흥면 일영리","4163034026":"장흥면 삼상리","4163034027":"장흥면 삼하리","4163034021":"장흥면 교현리","4163034023":"장흥면 부곡리","4163034022":"장흥면 울대리","4163032030":"남면 황방리","4163031024":"은현면 봉암리","4163032028":"남면 입암리","4163032022":"남면 신암리","4163032021":"남면 신산리","4163032023":"남면 매곡리","4163032027":"남면 상수리","4163031023":"은현면 운암리","4163032029":"남면 한산리","4163025026":"백석읍 연곡리","4163033024":"광적면 비암리"};   // 양주시 법정동 코드 → 이름 (연속지적도 행정구역)
+function ownLabel(pnu){ pnu = String(pnu||''); return pnu.length===19 ? (EMD_NM[pnu.slice(0,10)] || '') + (pnu[10]==='2' ? ' 산' : '') : ''; }
+// 2-53 토지소유 현황도: 시 전체를 소유 구분별로
+const OWN_PAL6 = [['국유지',C(198,40,40)],['도유지',C(245,124,0)],['시유지',C(253,196,0)],['개인',C(200,200,200)],['법인·종중 등',C(130,130,155)],['기타·미상',C(235,235,235)]];
+async function buildOwnAll(fig){
+  const {fs, src, local} = await parcelSource();
+  const field = local ? '소유구분' : (Object.keys(fs[0].getProperties()).find(k=>/소유/.test(k)) || '소유구분');
+  const cl = v => local ? (OWN_PAL6.some(p=>p[0]===v) ? v : '기타·미상') : ownClass(v);
+  const PAL = local ? OWN_PAL6 : OWN_PAL;
+  fs.forEach(f=> f.set('소유분류', cl(f.get(field))));
+  const agg = new Map(); let tot = 0;
+  fs.forEach(f=>{ const k = f.get('소유분류'), a = local ? +f.get('면적') || measure(f,'poly') : measure(f,'poly'); tot += a; const o = agg.get(k) || {v:0, n:0}; o.v += a; if(f.get('PNU') || !local) o.n++; agg.set(k, o); });
+  const R = catRenderer('소유분류', PAL.map(p=>p[0]).filter(v=>agg.has(v)), 'poly', PAL);
+  const st = {title:'토지 소유 구분별 면적', geom:'poly', total:tot, keepOrder:true,
+    rows: PAL.map(([l,c])=>({label:l, v:(agg.get(l)||{v:0}).v, pct:tot ? (agg.get(l)||{v:0}).v/tot*100 : 0, color:c})).filter(r=>r.v>0)};
+  st.counts = {}; st.countUnit = '필지'; agg.forEach((o,k)=>{ if(o.n) st.counts[k] = o.n; });
+  return {layers:[vectorL('토지 소유 구분', fs, R, 'poly')], stats:[st], ownAll:true,
+    srcLabel:`${src} · ${today()}`,
+    caveat: local ? '발주처 토지대장(소유자 이름·주소는 빼고 소유구분만 씀)을 연속지적도와 필지번호(PNU)로 이었습니다(지적도 필지의 99.8% 연결). 옛 군유지는 시유지로 봅니다. 사유지는 구분별로 합쳐 그렸고 면적은 지적도 도형 면적입니다.' : '소유 구분은 필드 값의 글자로 나눴습니다.'};
 }
 function svcLayerFrom(){
   const {G, cls} = svcLast;
@@ -2195,6 +2245,14 @@ function interpret(fig, r){
     if(r.popRes) out.push(`인구 기준으로는 ${fmt(r.popRes.all,0)}명 중 ${fmt(r.popRes.cov/r.popRes.all*100)}%가 서비스권 안에 살고, 소외 인구는 약 ${fmt(r.popRes.all-r.popRes.cov,0)}명입니다.`);
     if(r.emdRows && r.emdRows.length){ const t = r.emdRows.slice(0,3); out.push(`소외지역이 넓은 곳은 ${t.map(x=>`${x.label}(${amount(x.v,'poly')}, ${fmt(x.pct)}%)`).join(', ')} 순입니다. 이 읍면동의 소외지역이 공원 확충을 먼저 검토할 곳입니다.`); }
     out.push('분석 2(소유 구분)에서 이 소외지역 안의 국공유지를 확인하면, 매입 없이 공원으로 쓸 수 있는 후보지를 좁힐 수 있습니다.');
+  }else if(r.ownAll){
+    const p = l => (st.rows.find(x=>x.label===l)||{pct:0,v:0});
+    out.push(`양주시 ${amount(st.total,'poly')} 가운데 국유지 ${fmt(p('국유지').pct)}%, 도유지 ${fmt(p('도유지').pct)}%, 시유지 ${fmt(p('시유지').pct)}%로 국공유지가 ${fmt(p('국유지').pct+p('도유지').pct+p('시유지').pct)}%입니다.`);
+    out.push(`사유지는 개인 ${fmt(p('개인').pct)}%, 법인·종중 등 ${fmt(p('법인·종중 등').pct)}%입니다. 공원서비스 소외지역 안의 국공유지는 「도5」·「도6」에서 봅니다.`);
+  }else if(r.own && r.ownMode){
+    out.push(r.ownMode==='blocks'
+      ? `소외지역에 걸친 연속 국공유지(1만㎡ 이상) 덩어리는 ${fmt(r.nSel,0)}곳, 소외지역과 겹친 면적은 ${amount(st.total,'poly')}입니다. 큰 덩어리부터 현재 쓰임(산림·학교·청사 등)을 확인해 공원 후보지로 검토하세요.`
+      : `소외지역 안의 국공유지 필지는 ${fmt(r.nSel,0)}필지, ${amount(st.total,'poly')}입니다(국유지 ${amount((st.rows.find(x=>x.label==='국유지')||{v:0}).v,'poly')}). 매입 부담이 적은 공원 확충 후보입니다.`);
   }else if(r.own){
     const p = l => (st.rows.find(x=>x.label===l)||{pct:0,v:0});
     out.push(`소외지역 ${amount(st.total,'poly')} 가운데 국유지 ${fmt(p('국유지').pct)}%, 공유지 ${fmt(p('공유지(도·시·군유지)').pct)}%, 사유지 ${fmt(p('사유지(개인)').pct + p('사유지(법인·종중 등)').pct)}%입니다.`);
@@ -2268,10 +2326,12 @@ function availModes(fig){ const t = tagCache.get(fig.key) || {}; return {file:!!
 // 그림마다 지금 상태: 자동(API가 알아서 받음) / 키 필요 / 파일 필요
 function figStatus(fig){
   const t = tagCache.get(fig.key) || {}, a = API[fig.key], parkFile = !!(tagCache.get('2-64')||{}).files;
-  const keyless = a && (a.kind==='dem' || a.kind==='base' || a.kind==='osm' || a.kind==='osmc' || a.kind==='meteo' || a.kind==='svc2' || a.kind==='own' || (a.kind==='svc' && parkFile) || localCovers(a));
+  const keyless = a && (a.kind==='dem' || a.kind==='base' || a.kind==='osm' || a.kind==='osmc' || a.kind==='meteo' || a.kind==='svc2' || (a.kind==='own' && (a.mode ? ownLocal(a) : true)) || (a.kind==='ownAll' && ownLocal(a)) || (a.kind==='svc' && parkFile) || localCovers(a));
   const apiOk = a && (vkey || keyless);
   if(t.files) return {s:'file', label:'내 파일', tip:'첨부한 파일로 그림'};
   if(apiOk && localCovers(a)) return {s:'auto', label:'발주처', tip:'발주처에서 받은 연속주제도(양주 자료 폴더 「연속주제도」)로 그림'};
+  if(apiOk && /own/.test(a.kind) && ownLocal(a)) return {s:'auto', label:'발주처', tip:'발주처 토지대장 × 연속지적도(양주 자료 폴더 「토지소유」)로 그림'};
+  if(a && (a.kind==='ownAll' || a.mode) && !apiOk) return t.rep ? {s:'rep', label:'보고서', tip:'보고서 자료로 그림'} : {s:'need', label:'자료 필요', tip:'양주 자료 폴더 「토지소유」(발주처 토지대장 × 연속지적도)나 필지 SHP 첨부가 필요'};
   if(apiOk) return {s:'auto', label:'자동', tip:'공공 API·공개 자료에서 알아서 받아 그림'};
   if(t.rep) return {s:'rep', label:'보고서', tip:'보고서 자료로 그림' + (a ? ' (브이월드 키를 넣으면 최신 API로)' : '')};
   if(a) return {s:'key', label:'🔑 키 필요', tip:'브이월드 인증키를 넣으면 자동으로 그림'};
@@ -2375,7 +2435,7 @@ async function showFigure(fig, opts={}){
     const a = API[fig.key];
     localHits.clear();
     const r = mode==='file' ? await buildFile(fig, opts.field) : mode==='report' ? await buildReport(fig)
-      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='eumRate' ? await buildEumRate(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='osmc' ? await buildOsmc(fig, a) : a.kind==='meteo' ? await buildMeteo(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : await buildBase(fig);
+      : a.kind==='dem' ? await buildDem(fig, a) : a.kind==='vw' ? await buildVw(fig, a, opts.field) : a.kind==='eum' ? await buildEum(fig, a) : a.kind==='eumRate' ? await buildEumRate(fig, a) : a.kind==='svc' ? await buildSvc(fig, a) : a.kind==='osm' ? await buildOsm(fig, a) : a.kind==='osmc' ? await buildOsmc(fig, a) : a.kind==='meteo' ? await buildMeteo(fig, a) : a.kind==='svc2' ? await buildSvc2(fig) : a.kind==='own' ? await buildOwn(fig) : a.kind==='ownAll' ? await buildOwnAll(fig) : await buildBase(fig);
     if(seq !== showSeq) return;
     r.mode = mode;
     if(mode==='api' && localHits.size && r.caveat) r.caveat = r.caveat.replace(/브이월드 최신 자료라 보고서 기준일과 다를 수 있습니다\.?/g, '발주처가 2026.5.18.에 내려받아 준 연속주제도 기준입니다.').replace(/브이월드/g, '연속주제도');
@@ -2452,7 +2512,7 @@ function renderSide(fig, r){
     const unit = st.unit || (st.geom==='poly' ? 'ha' : st.geom==='line' ? 'km' : '개');
     const val = v => st.dec!=null ? fmt(v, st.dec) : st.geom==='poly' ? fmt(ha(v),1) : st.geom==='line' ? fmt(km(v),1) : fmt(v,0);
     h += `<div class="sec">${esc(st.title)}</div><table class="st"><tr><th>분류</th><th>${unit}</th><th>%</th></tr>`;
-    h += rows.map(x=>`<tr><td>${x.color ? `<span class="bar" style="background:${rgba(x.color)}"></span>` : ''}${esc(x.label)}${st.counts && st.counts[x.label] ? ` <span class="hint">${st.counts[x.label]}개소</span>` : ''}</td><td>${val(x.v)}</td><td>${st.noPct ? '' : fmt(x.pct)}</td></tr>`).join('');
+    h += rows.map(x=>`<tr><td>${x.color ? `<span class="bar" style="background:${rgba(x.color)}"></span>` : ''}${esc(x.label)}${st.counts && st.counts[x.label] ? ` <span class="hint">${fmt(st.counts[x.label],0)}${st.countUnit||'개소'}</span>` : ''}</td><td>${val(x.v)}</td><td>${st.noPct ? '' : fmt(x.pct)}</td></tr>`).join('');
     h += (st.noTotal ? '' : `<tr><td><b>${esc(st.totalLabel||'합계')}</b></td><td><b>${val(st.total)}</b></td><td>${st.pctOwn ? '' : '100.0'}</td></tr>`) + '</table>';
   });
   if(r.text && r.text.length) h += `<div class="sec">해석</div><div class="interp">${r.text.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`;
