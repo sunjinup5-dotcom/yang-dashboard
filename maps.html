@@ -285,6 +285,7 @@
     </svg>
     <div class="maptools">
       <button id="lifeBtn" title="생활권 빽판(회천·은남생활권 / 광백·장흥생활권, 읍면동 경계 기준)을 지도 바탕으로 켜고 끄기" style="display:none">▦ 생활권</button>
+      <button id="blankBtn" title="올라가 있던 그림을 지도에서 내리고 배경지도만 보기 (현황백판·생활권 빽판은 켜 둔 대로). 다시 그림을 보려면 삽도 목록에서 고르세요">◻ 빈 지도</button>
       <button id="backdropBtn" title="현황백판(00_현황백판.png)을 지도 위에 켜고 끄기">🗺 현황백판</button>
       <button id="homeBtn" title="양주시 전체">⌂ 전체</button>
     </div>
@@ -2577,6 +2578,17 @@ async function showFigure(fig, opts={}){
     await renderAttach(fig, mode, e.message);
   }finally{ if(seq===showSeq) busy(''); }
 }
+// 빈 지도: 그림을 모두 내리고 배경지도(+ 켜 둔 현황백판·생활권 빽판)만 보기
+function clearFigure(){
+  ++showSeq; cur = null; renderList(); popup.setPosition(undefined);
+  figLayers.forEach(l=>{ map.removeLayer(l); try{ const src = l.getSource && l.getSource(); if(src && src.clear) src.clear(true); l.dispose(); }catch(e){} }); figLayers = []; curRes = null; setHighlight(null);
+  baseLayer.setVisible(true); hybridTop.setVisible(true);
+  $('titleBox').style.display = 'none'; $('attachWrap').style.display = 'none';
+  $('side').innerHTML = '<div class="empty">빈 지도입니다. 그림을 보려면 왼쪽 삽도 목록에서 고르세요.</div>';
+  history.replaceState(null, '', location.pathname + location.search);
+  busy(''); drawBoundary().catch(()=>{});
+}
+$('blankBtn').onclick = clearFigure;
 // 범례 색 바꾸기: 색 칸을 눌러 고르면 이 그림·이 분류의 색으로 기억 (받은 파일로 그려도 같은 분류 이름이면 그 색)
 const colorKey = fig => 'maps_color_' + RNS + fig.key;
 const colorOv = fig => { try{ return JSON.parse(LS.get(colorKey(fig))||'{}'); }catch(_){ return {}; } };
