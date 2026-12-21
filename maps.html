@@ -231,6 +231,7 @@
   header .editable:hover{background:rgba(255,255,255,.14)}
   header .editable:focus{background:#fff;color:#1f2a22;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
   #dataDirBtn.warn{background:#fff4e6;border-color:#f59f00;color:#a35200;font-weight:700}
+  #dataDirBtn.ok{background:#e6f4ea;border-color:#2f9e44;color:#1e6b34;font-weight:700}
 </style>
 </head>
 <body>
@@ -1072,7 +1073,7 @@ const TH_NAME = {
   UQT300:'녹지(세분 없음)', UQT310:'완충녹지', UQT320:'경관녹지', UQT330:'연결녹지', UQT500:'공공공지', UQT510:'공공공지', UQQ300:'지구단위계획구역',
 };
 const LOCAL_NONE = /^LT_C_(UQ114|UQ123|UQ124|UQ125|UQ130|UQ162|UPISUQ159|UPISUQ171|UF151|UF602|UF901|UM301|UM901|UB901|UD601|UD620|UH402|UH501|UH701|UJ401|UP401)$/;
-let localIdx = null, ownIdx = null; const localHits = new Set(), localFile = new Map();
+let localIdx = null, ownIdx = null, demIdx = null; const localHits = new Set(), localFile = new Map();
 function themeName(cd, rm, al, key){
   if(/^UQT/.test(cd) && /공원|녹지|광장|공지/.test(rm || al)) return rm || al;    // 비고에 적힌 시설 종류가 있으면 그것
   if(/^UQS1/.test(cd)) return '도로';
@@ -1092,8 +1093,12 @@ async function indexLocal(h){
       if(!idx.has(m[1])) idx.set(m[1], {}); idx.get(m[1])[m[2].toLowerCase()] = e; }
     if(idx.size) ownIdx = idx;
   }catch(_){}
-  vwCache.clear(); localFile.clear();
-  return !!(localIdx || ownIdx);
+  demIdx = null;
+  try{ const d = await h.getDirectoryHandle('표고');   // 발주처 수치지형도(1:1,000) 등고선·표고점으로 만든 DEM
+    demIdx = {png: await d.getFileHandle('수치지형도_DEM.png'), json: await d.getFileHandle('수치지형도_DEM.json')};
+  }catch(_){ demIdx = null; }
+  demData = null; vwCache.clear(); localFile.clear();
+  return !!(localIdx || ownIdx || demIdx);
 }
 function localRead(key){
   if(localFile.has(key)) return localFile.get(key);
@@ -1354,9 +1359,22 @@ function statRows(features, getCls, geom, R){
    ===================================================================== */
 // ---- 1) 공개 DEM으로 표고·경사·향 ----
 let demData = null;
+async function localDemGrid(b){
+  const meta = JSON.parse(await (await demIdx.json.getFile()).text());
+  const bmp = await createImageBitmap(await demIdx.png.getFile());
+  const W = bmp.width, H = bmp.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d', {willReadFrequently:true}); ctx.drawImage(bmp, 0, 0);
+  const px = ctx.getImageData(0,0,W,H).data, elev = new Float32Array(W*H);
+  const extent = meta.extent, res = (extent[2]-extent[0])/W;
+  const mask = maskFor(b.geom, W, H, extent, res);
+  for(let i=0;i<W*H;i++){ if(px[i*4+3] < 255){ mask[i] = 0; continue; } elev[i] = px[i*4]*256 + px[i*4+1] + px[i*4+2]/256 - 32768; }
+  const lat = ol.proj.toLonLat(ol.extent.getCenter(extent))[1];
+  return demData = {W, H, extent, res, elev, mask, cs:res*Math.cos(lat*Math.PI/180), local:meta};
+}
 async function demGrid(){
   if(demData) return demData;
   const b = await getBoundary();
+  if(!IS_GEN && demIdx){ try{ return await localDemGrid(b); }catch(e){ console.warn('수치지형도 DEM을 읽지 못해 공개 표고 타일로 그림', e); } }
   const z = 12, ext = b.geom.getExtent();
   const R0 = 6378137*Math.PI, ts = 2*R0/2**z;
   const tx0 = Math.floor((ext[0]+R0)/ts), tx1 = Math.floor((ext[2]+R0)/ts), ty0 = Math.floor((R0-ext[3])/ts), ty1 = Math.floor((R0-ext[1])/ts);
@@ -1425,8 +1443,8 @@ async function buildDem(fig, a){
   const total = cnt.reduce((s,v)=>s+v,0)*cell;
   const rows = pal.map(([l,c],i)=>({label:l, v:cnt[i]*cell, pct:total?cnt[i]*cell/total*100:0, color:c}));
   return {layers:[L], stats:[{title:'구간별 면적', geom:'poly', rows, total, keepOrder:true}], ex:{mn, mx, mean:sum/n, slope:sSum/n},
-    srcLabel:a.src + ' · 경계: ' + (boundary ? boundary.src : ''),
-    caveat:`공개 수치표고(Terrarium, 약 ${Math.round(cs)}m 격자)로 계산했습니다. 보고서의 수치지형도(1:5,000) 기반 분석보다 거칠어서 구간 비율이 몇 %p 다를 수 있습니다.` + (a.mode==='aspect' ? ` 경사 ${flatDeg}° 미만은 평지로 분류했습니다.` : '')};
+    srcLabel:(d.local ? `발주처 제공 수치지형도(1:1,000) 등고선·표고점 → 약 ${Math.round(cs)}m 격자 DEM` + (a.mode==='elev' ? '' : a.mode==='slope' ? ' → 경사 계산' : ' → 향 계산') : a.src) + ' · 경계: ' + (boundary ? boundary.src : ''),
+    caveat:(d.local ? `발주처가 준 수치지형도(1:1,000) ${d.local.sheets ? d.local.sheets + '도엽의 ' : ''}등고선(주곡선·계곡선)과 표고점을 삼각망(TIN)으로 이어 약 ${Math.round(cs)}m 격자로 만들었습니다.` : `공개 수치표고(Terrarium, 약 ${Math.round(cs)}m 격자)로 계산했습니다. 보고서의 수치지형도(1:5,000) 기반 분석보다 거칠어서 구간 비율이 몇 %p 다를 수 있습니다.`) + (a.mode==='aspect' ? ` 경사 ${flatDeg}° 미만은 평지로 분류했습니다.` : '')};
 }
 
 // ---- 2) 브이월드 데이터 API ----
@@ -2330,6 +2348,7 @@ function figStatus(fig){
   const apiOk = a && (vkey || keyless);
   if(t.files) return {s:'file', label:'내 파일', tip:'첨부한 파일로 그림'};
   if(apiOk && localCovers(a)) return {s:'auto', label:'발주처', tip:'발주처에서 받은 연속주제도(양주 자료 폴더 「연속주제도」)로 그림'};
+  if(apiOk && a.kind==='dem' && demIdx && !IS_GEN) return {s:'auto', label:'발주처', tip:'발주처 수치지형도(1:1,000)로 만든 DEM(양주 자료 폴더 「표고」)으로 그림'};
   if(apiOk && /own/.test(a.kind) && ownLocal(a)) return {s:'auto', label:'발주처', tip:'발주처 토지대장 × 연속지적도(양주 자료 폴더 「토지소유」)로 그림'};
   if(a && (a.kind==='ownAll' || a.mode) && !apiOk) return t.rep ? {s:'rep', label:'보고서', tip:'보고서 자료로 그림'} : {s:'need', label:'자료 필요', tip:'양주 자료 폴더 「토지소유」(발주처 토지대장 × 연속지적도)나 필지 SHP 첨부가 필요'};
   if(apiOk) return {s:'auto', label:'자동', tip:'공공 API·공개 자료에서 알아서 받아 그림'};
@@ -3153,7 +3172,7 @@ function kvDb(){ return new Promise((ok,no)=>{ const q = indexedDB.open('yangju-
 async function kvGet(k){ try{ const d = await kvDb(); return await new Promise(ok=>{ const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>ok(null); }); }catch(_){ return null; } }
 async function kvPut(k, v){ try{ const d = await kvDb(); d.transaction('kv','readwrite').objectStore('kv').put(v, k); }catch(_){} }
 let dataDir = null;
-function dataBtn(t, title, warn){ const b = $('dataDirBtn'); b.style.display = ''; b.textContent = t; b.title = title; b.classList.toggle('warn', !!warn); }
+function dataBtn(t, title, warn){ const b = $('dataDirBtn'); b.style.display = ''; b.textContent = t; b.title = title; b.classList.toggle('warn', !!warn); b.classList.toggle('ok', /연결 완료/.test(t)); }
 // 예전에 양주 자료 폴더에서 자동으로 넣었던 보고서 자료·현황백판 PNG를 한 번 지움 (그림은 API로 직접 만듦)
 async function dropOldReport(){
   if(IS_GEN || LS.get('yj_selfbuild')) return;
@@ -3180,7 +3199,7 @@ async function openDataDir(ask){
       if(!ask) return dataBtn('📁 양주 자료 열기', '눌러서 「방문할 때마다 허용」을 고르면 다음부터는 저절로 열립니다', true);
       if((perm = await h.requestPermission({mode:'readwrite'})) !== 'granted') return;
     }
-    dataDir = h; dataBtn('📁 ' + h.name, '양주 자료 폴더: ' + h.name + ' (눌러서 다시 읽기 · Shift+누르기 = 다른 폴더 고르기)');
+    dataDir = h; dataBtn('✅ 자료 연결 완료', '양주 자료 폴더: ' + h.name + ' (눌러서 다시 읽기 · Shift+누르기 = 다른 폴더 고르기)');
     if(await indexLocal(h)){ await refreshTags(); if(cur) showFigure(cur); }
     let d; try{ d = await h.getDirectoryHandle('주제도'); }catch(_){ return; }
     const fs = [];

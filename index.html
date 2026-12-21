@@ -254,6 +254,7 @@
   td:has(> .st-guess) > .cell:not(:focus){font-size:0} td:has(> .st-guess) > .cell:not(:focus)::before{content:'미수록';font-size:12.5px}   /* 「현황(미수록)」을 좁은 구분 칸에 맞게 줄여 보임 (엑셀 값은 그대로, 누르면 원래 글자) */ .st-존치{background:#e7f5ff;color:#1c5d99;border:1px solid #a5d8ff}
   .st-확인{background:#ffc9c9;color:#b02525;border:1px dashed #f03e3e} .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#c3ece9;color:#0b5c5a;border:1px solid #8fd3cf} .st-해제{background:#e6d3bd;color:#6b4a26;border:1px solid #cfb08c}
   #dataDirBtn.warn{background:#fff4e6;border-color:#f59f00;color:#a35200;font-weight:700}
+  #dataDirBtn.ok{background:#e6f4ea;border-color:#2f9e44;color:#1e6b34;font-weight:700}
 </style>
 </head>
 <body>
@@ -3284,7 +3285,7 @@ async function dirFiles(dir, sub, deep=true){
   await walk(d, (sub ? sub + '/' : ''));
   return out;
 }
-function dataBtn(text, title){ const b = $('dataDirBtn'); b.style.display = ''; b.textContent = text; b.title = title; }
+function dataBtn(text, title){ const b = $('dataDirBtn'); b.style.display = ''; b.textContent = text; b.title = title; b.classList.toggle('ok', /연결 완료/.test(text)); }
 // 브라우저에 저장 안 한 고친 내용이 있어 그 사본을 열 때: 폴더 파일에만 있는 시트(예: 나중에 넣은 총괄 시트)를 같은 자리에 합침
 // → 그 사본을 저장해도 폴더 파일의 새 시트가 지워지지 않음
 async function mergeNewSheets(f){
@@ -3327,7 +3328,7 @@ async function openDataDir(ask){
       if(perm !== 'granted') return;
     }
     dataDir = h; $('dataDirBtn').classList.remove('warn');
-    dataBtn('📁 ' + h.name, '양주 자료 폴더: ' + h.name + ' (눌러서 다시 읽기 · Shift+누르기 = 다른 폴더 고르기)');
+    dataBtn('✅ 자료 연결 완료', '양주 자료 폴더: ' + h.name + ' (눌러서 다시 읽기 · Shift+누르기 = 다른 폴더 고르기)');
     // ① 비교현황 엑셀: 가장 최근 파일. 이 브라우저에 저장 안 한 고친 내용이 더 최근이면 그것을 둠
     const xs = (await dirFiles(h, '비교현황', false)).filter(f=>/\.xlsx$/i.test(f.name)).sort((a,b)=>b.lastModified - a.lastModified);
     if(xs.length){
