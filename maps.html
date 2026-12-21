@@ -2851,13 +2851,29 @@ async function pdfBlob(title){
   doc.addImage(c.toDataURL('image/png'), 'PNG', 0, 0, c.width, c.height);
   return doc.output('blob');
 }
+// PPT: 방위표 · 시 경계 안쪽 삽도(바깥 투명) · 스케일바를 각각 따로 된 그림으로 넣어 슬라이드에서 옮기고 크기를 바꿀 수 있게
 async function pptBlob(title){
-  const P = await loadLib(PPTX_URL, 'PptxGenJS'), c = await freshCanvas();
+  const P = await loadLib(PPTX_URL, 'PptxGenJS');
+  await new Promise(res=>{ map.once('rendercomplete', res); map.render(); });
+  let c = composePNG({mapOnly:true, clip:true}), ox = 0, oy = 0;
+  if(boundary){   // 시 경계 둘레만 잘라 냄
+    const pts = boundary.geom.getPolygons().flatMap(pg=> pg.getCoordinates()[0]).map(q=> map.getPixelFromCoordinate(q));
+    const x0 = Math.max(0, Math.floor(Math.min(...pts.map(p=>p[0])) - 4)), y0 = Math.max(0, Math.floor(Math.min(...pts.map(p=>p[1])) - 4));
+    const x1 = Math.min(c.width, Math.ceil(Math.max(...pts.map(p=>p[0])) + 4)), y1 = Math.min(c.height, Math.ceil(Math.max(...pts.map(p=>p[1])) + 4));
+    if(x1 - x0 > 10 && y1 - y0 > 10){ const k = document.createElement('canvas'); k.width = x1 - x0; k.height = y1 - y0; k.getContext('2d').drawImage(c, -x0, -y0); c = k; ox = x0; oy = y0; }
+  }
   const pres = new P(); pres.layout = 'LAYOUT_WIDE'; pres.title = title;
   const s = pres.addSlide(), W = 13.333, H = 7.5, ar = c.width / c.height;
-  let w = W - .6, h = w / ar; if(h > H - 1.1){ h = H - 1.1; w = h * ar; }
-  s.addText(title, {x:.3, y:.15, w:W-.6, h:.5, fontSize:20, bold:true, fontFace:'맑은 고딕', color:'1F2A22'});
-  s.addImage({data:c.toDataURL('image/png'), x:(W-w)/2, y:.8, w, h});
+  let w = W - 2.4, h = w / ar; if(h > H - .6){ h = H - .6; w = h * ar; }
+  const x = (W - w) / 2, y = (H - h) / 2, ipp = w / c.width;   // 그림 1픽셀 = ipp인치 (방위표·스케일바도 같은 비율)
+  s.addImage({data:c.toDataURL('image/png'), x, y, w, h, altText:'삽도 (시 경계 안쪽)'});
+  const K = 4;
+  const [nc, nx] = hiCanvas(30, 60, K); drawNorth(nx, 15, 2);
+  s.addImage({data:nc.toDataURL('image/png'), x: Math.min(W - .2, x + w + .15) - 30*ipp*1.6, y, w: 30*ipp*1.6, h: 60*ipp*1.6, altText:'방위표'});
+  const sc = scaleInfo(), sw = sc.px + 28, sh = 30;
+  const [bc, bx] = hiCanvas(sw, sh, K); drawScale(bx, 14, 20, sc, false);
+  const bw = sw*ipp, bh = sh*ipp;   // 스케일바는 삽도와 같은 비율이어야 거리가 맞음 (크기를 바꿀 땐 삽도와 함께)
+  s.addImage({data:bc.toDataURL('image/png'), x: Math.min(W - .2 - bw, x + w + .15 - bw), y: y + h - bh, w: bw, h: bh, altText:'스케일바'});
   return pres.write({outputType:'blob'});
 }
 // AI: 일러스트레이터는 PDF 기반 .ai를 그대로 엶 → 배경(지도·제목)은 그림, 공원·용도지역 같은 도형은 색을 가진 벡터 패스로 넣어 일러에서 색·선을 바로 고칠 수 있게 함
@@ -2937,11 +2953,11 @@ async function dxfBlob(title){
   const txt = H.concat(E, ['0','ENDSEC','0','EOF']).join('\r\n') + '\r\n';
   return new Blob([txt], {type:'application/dxf'});
 }
-function composePNG(){
+function composePNG(opt={}){
   const size = map.getSize(), c = document.createElement('canvas');
   c.width = size[0]; c.height = size[1];
   const ctx = c.getContext('2d');
-  const clear = $('baseLayer').value === 'none' && boundary;   // 배경 없음: 시 경계 밖은 투명
+  const clear = (opt.clip || $('baseLayer').value === 'none') && boundary;   // 배경 없음: 시 경계 밖은 투명
   if(!clear){ ctx.fillStyle = '#fff'; ctx.fillRect(0,0,c.width,c.height); }
   document.querySelectorAll('#map canvas').forEach(cv=>{
     if(!cv.width) return;
@@ -2963,21 +2979,31 @@ function composePNG(){
     m.globalCompositeOperation = 'source-in'; m.fillStyle = '#fff'; m.fillRect(0,0,mk.width,mk.height); ctx.drawImage(mk, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
   }
-  const nx = c.width - 36, ny = 16;
+  if(opt.mapOnly) return c;
+  drawNorth(ctx, c.width - 36, 16);
+  const sc = scaleInfo(); drawScale(ctx, c.width - sc.px - 28, c.height - 24, sc, !clear);
+  return c;
+}
+// 방위표·스케일바 (PNG 한 장에 넣거나, PPT에는 따로 된 그림으로)
+function drawNorth(ctx, nx, ny){
   ctx.fillStyle = '#1f2a22'; ctx.beginPath(); ctx.moveTo(nx,ny); ctx.lineTo(nx+11,ny+36); ctx.lineTo(nx,ny+30); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1f2a22'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(nx,ny); ctx.lineTo(nx-11,ny+36); ctx.lineTo(nx,ny+30); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#1f2a22'; ctx.font = '700 15px Arial'; ctx.textAlign = 'center'; ctx.fillText('N', nx, ny+52); ctx.textAlign = 'left';
+}
+function scaleInfo(){
   const res = map.getView().getResolution(), lat = ol.proj.toLonLat(map.getView().getCenter())[1];
   const mpp = res*Math.cos(lat*Math.PI/180), nice = [100,200,500,1000,2000,4000,5000,8000,10000,20000];
-  const len = nice.find(v=>v/mpp >= 120) || 20000, px = len/mpp, sx = c.width - px - 28, sy = c.height - 24;
-  if(!clear){ ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(sx-14, sy-24, px+28, 38); }
+  const len = nice.find(v=>v/mpp >= 120) || 20000; return {len, px: len/mpp};
+}
+function drawScale(ctx, sx, sy, {len, px}, box){
+  if(box){ ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(sx-14, sy-24, px+28, 38); }
   for(let i=0;i<4;i++){ ctx.fillStyle = i%2 ? '#fff' : '#1f2a22'; ctx.fillRect(sx + px/4*i, sy, px/4, 6); }
   ctx.strokeStyle = '#1f2a22'; ctx.lineWidth = 1; ctx.strokeRect(sx, sy, px, 6);
   ctx.font = '11px Malgun Gothic'; ctx.fillStyle = '#1f2a22'; ctx.textAlign = 'center';
   [0, len/2, len].forEach((v,i)=> ctx.fillText(len>=1000 ? (v/1000)+(i===2?' km':'') : v+(i===2?' m':''), sx + px*i/2, sy - 5));
   ctx.textAlign = 'left';
-  return c;
 }
+const hiCanvas = (w, h, k) => { const c = document.createElement('canvas'); c.width = Math.ceil(w*k); c.height = Math.ceil(h*k); const x = c.getContext('2d'); x.scale(k, k); return [c, x]; };
 async function savePNG(){
   try{ download(await pngBlob(), safeName($('figTitle').textContent) + '.png'); }
   catch(e){ alert('PNG로 저장하지 못했습니다: '+e.message); }
