@@ -468,7 +468,7 @@ const REGION_PRESET = [
 const REGION = (()=>{ if(IS_GEN) try{ const r = JSON.parse(LS.get('maps_region')||'null'); if(r && r.name && r.ll) return r; }catch(_){} return {name:'양주시', full:'경기도 양주시', sig:'41630', ll:[126.86, 37.68, 127.17, 37.96]}; })();
 const IS_YJ = REGION.sig==='41630';
 const RNS = IS_GEN ? 'g' + (REGION.sig || encodeURIComponent(REGION.name)) + '/' : '';    // 지역별 저장 칸
-function figKey(no, title){ return no + (/누적/.test(title)?' 누적':'') + (no==='2-54' ? (/무형/.test(title)?' 무형':' 유형') : ''); }
+function figKey(no, title){ return no + (/누적/.test(title)?' 누적':'') + (no==='2-54' ? (/무형/.test(title)?' 무형':' 유형') : '') + (no==='2-50' && /지구단위계획구역/.test(title) ? ' 지구단위' : ''); }
 const FIGS_ = [
   ['00','양주시 현황백판'],['2-16','양주시 지질 분석도'],['2-17','양주시 표고 분석도'],['2-18','양주시 경사 분석도'],['2-19','양주시 향 분석도'],
   ['2-21','양주시 하천 현황도'],['2-23','양주시 저수지·유수지 현황도'],['2-27','양주시 산사태위험도'],['2-29','양주시 유효토심도'],
@@ -479,7 +479,7 @@ const FIGS_ = [
   ['2-35','양주시 출현 어류 현황도'],['2-35','양주시 출현 어류 현황도 (누적 1999-2024)'],
   ['2-39','양주시 생태자연도'],['2-40','양주시 국토환경성평가도'],['2-45','양주시 도시관리계획 현황도(용도지역)'],
   ['2-46','양주시 주요 공공시설 현황도'],['2-47','양주시 교육시설 현황도'],['2-48','양주시 도로망 현황도'],
-  ['2-50','양주시 시가지개발사업 현황도'],['2-53','양주시 토지소유 현황도'],
+  ['2-50','양주시 시가지개발사업 현황도'],['2-50','양주시 지구단위계획구역 현황도 (도시과 제공)'],['2-53','양주시 토지소유 현황도'],
   ['2-54','양주시 유형문화유산 현황도'],['2-54','양주시 무형문화유산 현황도'],
   ['2-64','양주시 공원 현황도'],['2-65','양주시 공원서비스권 분석도'],['2-66','양주시 녹지 현황도'],['2-67','양주시 광장·공공공지 현황도'],
   ['2-68','양주시 학교숲 현황도(조성 예정)'],['2-69','양주시 생태통로 현황도'],['2-70','양주시 녹피율 현황도'],
@@ -787,7 +787,7 @@ function autoTarget(path){
   const p = path.replace(/\\/g,'/'), nmf = p.split('/').pop();
   const mNo = p.match(/(?:^|[^\d-])(2-\d{2})(?!\d)/) || p.match(/(도[1-6])(?![\d])/);
   let k = null;
-  if(mNo){ const no = mNo[1]; const cands = FIGS.filter(f=>f.no===no); if(cands.length) k = (cands.find(f=>/누적/.test(p) ? /누적/.test(f.key) : /무형/.test(p) ? /무형/.test(f.key) : true) || cands[0]).key; }
+  if(mNo){ const no = mNo[1]; const cands = FIGS.filter(f=>f.no===no); if(cands.length) k = (cands.find(f=>/누적/.test(p) ? /누적/.test(f.key) : /무형/.test(p) ? /무형/.test(f.key) : no==='2-50' ? /지구단위/.test(p) === / 지구단위/.test(f.key) : true) || cands[0]).key; }
   if(!k){ for(const [re, key] of AUTO_RULES) if(re.test(nmf) || re.test(p)){ k = key; break; } }
   if(k && /^2-3[2-5]$/.test(k) && /누적/.test(p)) k += ' 누적';
   return k;
