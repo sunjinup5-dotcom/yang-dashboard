@@ -3285,6 +3285,30 @@ async function dirFiles(dir, sub, deep=true){
   return out;
 }
 function dataBtn(text, title){ const b = $('dataDirBtn'); b.style.display = ''; b.textContent = text; b.title = title; }
+// 브라우저에 저장 안 한 고친 내용이 있어 그 사본을 열 때: 폴더 파일에만 있는 시트(예: 나중에 넣은 총괄 시트)를 같은 자리에 합침
+// → 그 사본을 저장해도 폴더 파일의 새 시트가 지워지지 않음
+async function mergeNewSheets(f){
+  try{
+    if(!state.xwb) return [];
+    const fwb = new ExcelJS.Workbook(); await fwb.xlsx.load(await f.arrayBuffer());
+    const have = new Set(state.xwb.worksheets.map(w=>w.name));
+    const order = fwb.worksheets.map(w=>w.name), add = fwb.worksheets.filter(w=>!have.has(w.name));
+    if(!add.length) return [];
+    add.forEach(src=>{
+      const ws = state.xwb.addWorksheet(src.name);
+      const id = ws.id, m = src.model;
+      ws.model = Object.assign({}, m, {id, name:src.name, mergeCells:m.merges});
+    });
+    // 시트 순서를 폴더 파일과 같게 (폴더 파일에 없는 시트는 뒤로)
+    const pos = n => { const i = order.indexOf(n); return i < 0 ? 1e3 : i; };
+    state.xwb.worksheets.slice().sort((a,b)=>pos(a.name)-pos(b.name)).forEach((w,i)=> w.orderNo = i);
+    const buf = await state.xwb.xlsx.writeBuffer();
+    await loadExcelJS(buf, f.name, true);
+    await idbPut('excel', {name:f.name, buf, at:Date.now(), edited:true});
+    state.pending = true; markDirty();
+    return add.map(w=>w.name);
+  }catch(e){ console.warn('폴더 파일의 새 시트를 합치지 못함', e); return []; }
+}
 async function openDataDir(ask){
   if(IS_GEN) return;
   try{
@@ -3313,7 +3337,8 @@ async function openDataDir(ask){
         idbPut('excel', {name:f.name, buf:await f.arrayBuffer(), at:Date.now()});
       }
       state.fileHandle = f._handle; idbPut('excel_handle', {name:f.name, hd:f._handle});
-      $('stFile').textContent = `파일: ${f.name} (양주 자료 폴더${keep ? ' · 저장 안 한 고친 내용 포함' : ''})`;
+      const got = keep ? await mergeNewSheets(f) : [];
+      $('stFile').textContent = `파일: ${f.name} (양주 자료 폴더${keep ? ' · 저장 안 한 고친 내용 포함' : ''}${got.length ? ' · 폴더 파일의 새 시트 「' + got.join('」「') + '」 가져옴' : ''})`;
     }
     // ② 지도: 다른 프로그램이 만든 SHP는 자동으로 넣지 않음 — 공원·녹지는 브이월드 도시계획(공간시설)에서 직접 받음.
     //    예전에 이 폴더에서 자동으로 넣었던 SHP 레이어는 한 번 지움
