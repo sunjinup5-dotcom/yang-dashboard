@@ -253,6 +253,7 @@
   #dailyNote .dn-x{position:absolute;right:6px;top:4px;border:none;background:none;font-size:16px;cursor:pointer;color:#888}
   td:has(> .st-guess) > .cell:not(:focus){font-size:0} td:has(> .st-guess) > .cell:not(:focus)::before{content:'미수록';font-size:12.5px}   /* 「현황(미수록)」을 좁은 구분 칸에 맞게 줄여 보임 (엑셀 값은 그대로, 누르면 원래 글자) */ .st-존치{background:#e7f5ff;color:#1c5d99;border:1px solid #a5d8ff}
   .st-확인{background:#ffc9c9;color:#b02525;border:1px dashed #f03e3e} .st-폐지{background:#f3d9fa;color:#862e9c;border:1px solid #e599f7} .st-실효{background:#c3ece9;color:#0b5c5a;border:1px solid #8fd3cf} .st-해제{background:#e6d3bd;color:#6b4a26;border:1px solid #cfb08c}
+  #hardReloadBtn{font-size:16px;line-height:1;padding-left:9px;padding-right:9px}
   #dataDirBtn.warn{background:#fff4e6;border-color:#f59f00;color:#a35200;font-weight:700}
   #dataDirBtn.ok{background:#e6f4ea;border-color:#2f9e44;color:#1e6b34;font-weight:700}
 </style>
@@ -264,6 +265,7 @@
   <span id="appSub" class="sub editable" contenteditable="true" spellcheck="false" title="눌러서 부제 바꾸기 · Enter로 저장">Yangju Parks &amp; Green Space Master Plan</span>
   <span class="hint-edit">✎ 제목을 눌러 바꿀 수 있어요</span>
   <span class="spacer"></span>
+  <button class="btn" id="hardReloadBtn" type="button" title="강제 새로고침: 브라우저에 남은 옛 화면을 버리고 최신 대시보드를 새로 받은 뒤, 양주 자료 폴더를 다시 읽습니다 (Ctrl+F5와 같음)" aria-label="강제 새로고침">⟳</button>
   <button class="btn" id="dataDirBtn" type="button" style="display:none" title="양주 자료 폴더">📁 양주 자료</button>
   <a class="btn next" id="mapsLink" href="maps.html" title="제2장 기초조사 삽도(주제도) 페이지로">주제도 ▶</a>
 </header>
@@ -3477,6 +3479,14 @@ window.dashDebug = { state, park, loadExcelJS, addBoundaries, bndIdx, extractGos
     open();
   };
   window.addEventListener('load', () => setTimeout(check, 500));
+})();
+
+/* 강제 새로고침 (⟳): 주소에 시각을 붙여 캐시 없이 다시 받기 · 다시 열린 뒤 주소에서 그 표시는 지움 */
+(function(){
+  const u = new URL(location.href);
+  if(u.searchParams.has('r')){ u.searchParams.delete('r'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+  const b = document.getElementById('hardReloadBtn');
+  if(b) b.onclick = () => { const v = new URL(location.href); v.searchParams.set('r', Date.now()); location.replace(v.toString()); };
 })();
 </script>
 </body>
