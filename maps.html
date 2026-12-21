@@ -287,6 +287,7 @@
       <button id="lifeBtn" title="생활권 빽판(회천·은남생활권 / 광백·장흥생활권, 읍면동 경계 기준)을 지도 바탕으로 켜고 끄기" style="display:none">▦ 생활권</button>
       <button id="blankBtn" title="올라가 있던 그림을 지도에서 내리고 배경지도만 보기 (현황백판·생활권 빽판은 켜 둔 대로). 다시 그림을 보려면 삽도 목록에서 고르세요">◻ 빈 지도</button>
       <button id="backdropBtn" title="현황백판(00_현황백판.png)을 지도 위에 켜고 끄기">🗺 현황백판</button>
+      <button id="emdLblBtn" title="지도의 읍면동(동) 이름 글자를 켜고 끄기">🏷 동 이름</button>
       <button id="homeBtn" title="양주시 전체">⌂ 전체</button>
     </div>
     <div class="map-note" id="mapNote" style="display:none"></div>
@@ -938,6 +939,7 @@ const baseLayer = new ol.layer.Tile({zIndex:-10});
 const hybridTop = new ol.layer.Tile({zIndex:-9});
 const backdropLayer = new ol.layer.Image({zIndex:-5, visible:false});
 const bndLayer = new ol.layer.Vector({zIndex:900, source:new ol.source.Vector()});
+var emdLbl = LS.get('maps_emd_lbl') !== '0';   // 읍면동 이름 글자 보이기
 const lifeLayer = new ol.layer.Vector({zIndex:-4, visible:false, source:new ol.source.Vector()});   // 생활권 빽판
 // 토지이음처럼: 범례 아이콘(또는 지도의 도형)을 누르면 그 지역만 빨간색으로 표시
 const HL_STYLE = [new ol.style.Style({fill:new ol.style.Fill({color:'rgba(201,72,72,.42)'}), stroke:new ol.style.Stroke({color:'#fff', width:4.5}),
@@ -1237,7 +1239,7 @@ async function drawBoundary(){
   const src = bndLayer.getSource(); src.clear();
   const cityS = new ol.style.Style({stroke:new ol.style.Stroke({color:'#111', width:1.8})});
   const emdS = (f, res) => new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(110,110,110,.9)', width:.9, lineDash:[5,4]}),
-    text: res < 60 ? new ol.style.Text({text:String(f.get('emd')||f.get('emd_kor_nm')||f.get('adm_nm')||'').split(' ').pop(), font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#555'}), stroke:new ol.style.Stroke({color:'#fff', width:3})}) : undefined});
+    text: res < 60 && emdLbl ? new ol.style.Text({text:String(f.get('emd')||f.get('emd_kor_nm')||f.get('adm_nm')||'').split(' ').pop(), font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#555'}), stroke:new ol.style.Stroke({color:'#fff', width:3})}) : undefined});
   b.emd.forEach(f=>{ const c = f.clone(); c.setStyle(emdS); src.addFeature(c); });
   b.feats.forEach(f=>{ const c = f.clone(); c.setStyle(cityS); src.addFeature(c); });
   return b;
@@ -1302,7 +1304,7 @@ function vecStyle(R, geom, labelField, exprField, labelColor){
   return (f, res) => {
     const sym = symbolFor(R, f, exprField); if(!sym) return null;
     const s = olStyle(sym);
-    if(!labelField || res > 20) return s;
+    if(!labelField || res > 20 || (labelField==='읍면동' && !emdLbl)) return s;
     const t = f.get(labelField); if(t==null || t==='') return s;
     return [s, new ol.style.Style({text:new ol.style.Text({text:String(t), font:'600 11.5px Malgun Gothic,sans-serif', offsetY: geom==='point' ? -13 : 0, overflow:geom!=='point',
       fill:new ol.style.Fill({color:labelColor||'#1f2a22'}), stroke:new ol.style.Stroke({color:'#fff', width:3})})})];
@@ -2221,8 +2223,10 @@ async function buildLife(){
     const zones = fs.filter(f=>f.get('구분')==='생활권'), emds = fs.filter(f=>f.get('구분')==='읍면동');
     zones.forEach(f=>{ const L = LIFE[lifeOf(String(f.get('생활권')))];
       f.setStyle(new ol.style.Style({fill:new ol.style.Fill({color:L.fill}), stroke:new ol.style.Stroke({color:'rgba(90,90,90,.9)', width:1.4})})); src.addFeature(f); });
-    emds.forEach(f=>{ f.setStyle(new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(120,120,120,.7)', width:.8}),
-      text:new ol.style.Text({text:String(f.get('읍면동')||''), font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#666'}), stroke:new ol.style.Stroke({color:'rgba(255,255,255,.8)', width:3})})})); src.addFeature(f); });
+    const st0 = new ol.style.Style({stroke:new ol.style.Stroke({color:'rgba(120,120,120,.7)', width:.8})});
+    emds.forEach(f=>{ const st1 = new ol.style.Style({stroke:st0.getStroke(),
+      text:new ol.style.Text({text:String(f.get('읍면동')||''), font:'600 11px Malgun Gothic,sans-serif', fill:new ol.style.Fill({color:'#666'}), stroke:new ol.style.Stroke({color:'rgba(255,255,255,.8)', width:3})})});
+      f.setStyle(()=> emdLbl ? st1 : st0); src.addFeature(f); });
     if(zones.length){ lifeBuilt = true; return; }
   }
   // ② 폴더가 연결 안 됐을 때: 읍면동 경계(브이월드·OpenStreetMap)로 칠함
@@ -2587,6 +2591,9 @@ function clearFigure(){
   busy(''); drawBoundary().catch(()=>{});
 }
 $('blankBtn').onclick = clearFigure;
+$('emdLblBtn').classList.toggle('on', emdLbl);
+$('emdLblBtn').onclick = ()=>{ emdLbl = !emdLbl; LS.set('maps_emd_lbl', emdLbl ? '1' : '0'); $('emdLblBtn').classList.toggle('on', emdLbl);
+  const all = l => { if(l.getLayers) l.getLayers().forEach(all); else l.changed(); }; map.getLayers().forEach(all); };
 // 범례 색 바꾸기: 색 칸을 눌러 고르면 이 그림·이 분류의 색으로 기억 (받은 파일로 그려도 같은 분류 이름이면 그 색)
 const colorKey = fig => 'maps_color_' + RNS + fig.key;
 const colorOv = fig => { try{ return JSON.parse(LS.get(colorKey(fig))||'{}'); }catch(_){ return {}; } };
