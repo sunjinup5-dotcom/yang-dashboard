@@ -1121,6 +1121,9 @@ function themeName(cd, rm, al, key){
   return TH_NAME[cd] || rm || key.split('-').pop();
 }
 async function indexLocal(h){
+  northImg = null;   // 내보낼 때 쓰는 방위표: 양주 자료 폴더 \방위표\방위표.png (없으면 그려 넣는 나침반)
+  try{ const f = await (await (await h.getDirectoryHandle('방위표')).getFileHandle('방위표.png')).getFile();
+    northImg = await createImageBitmap(f); }catch(_){ northImg = null; }
   localIdx = null;
   try{ const d = await h.getDirectoryHandle('연속주제도'), idx = new Map();
     for await (const [name, e] of d.entries()){ if(e.kind!=='file') continue;
@@ -3073,7 +3076,12 @@ function composePNG(opt={}){
 }
 // 방위표·스케일바 (PNG 한 장에 넣거나, PPT에는 따로 된 그림으로)
 // 보고서 삽도와 같은 모양: 나침반 방위표(N 위) · 흑백 2칸 스케일바(0 · 중간 · 끝 km)
+var northImg = null;
 function drawNorth(ctx, cx, top, d=46){
+  if(northImg){   // 방위표.png를 같은 자리(가로 가운데 cx, 위 top)에 비율 그대로, 높이 d×1.45 안에
+    const h = d*1.45, w = h * northImg.width / northImg.height;
+    ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(northImg, cx - w/2, top, w, h); ctx.restore(); return;
+  }
   const fs = d*.36, r = d/2, cy = top + fs*1.25 + r, ink = '#1a1a1a', gray = '#9a9a9a';
   ctx.save();
   ctx.fillStyle = ink; ctx.font = `${fs}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText('N', cx, top + fs);
