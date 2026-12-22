@@ -282,7 +282,7 @@
 
   <section class="panel mapbox">
     <div id="map"></div>
-    <div id="frameBox" class="frame-box" style="display:none"><span>기준 프레임 · 1:150,000 · 170×240mm</span></div>
+    <div id="frameBox" class="frame-box" style="display:none"><span>기준 프레임 · 1:120,000 · 170×240mm</span></div>
     <div class="titlebox" id="titleBox" style="display:none"><div class="t" id="figTitle"></div><div class="s" id="figSrc"></div></div>
     <img class="north" id="northPic" alt="방위표 (위쪽이 북쪽)" hidden style="object-fit:contain"><svg class="north" id="northSvg" viewBox="0 0 40 60" aria-label="방위표 (위쪽이 북쪽)">
       <polygon points="20,4 31,40 20,34" fill="#1f2a22"/>
@@ -294,7 +294,7 @@
       <button id="blankBtn" title="올라가 있던 그림을 지도에서 내리고 배경지도만 보기 (현황백판·생활권 빽판은 켜 둔 대로). 다시 그림을 보려면 삽도 목록에서 고르세요">◻ 빈 지도</button>
       <button id="backdropBtn" title="현황백판(00_현황백판.png)을 지도 위에 켜고 끄기">🗺 현황백판</button>
       <button id="emdLblBtn" title="지도의 읍면동(동) 이름 글자를 켜고 끄기">🏷 동 이름</button>
-      <button id="frameBtn" title="기준 프레임: 보고서 삽도와 같은 세로 프레임(170×240mm · 1:150,000)을 지도에 띄우고, 내보낼 때 그 범위·축척 그대로(300dpi) 저장">▣ 기준 프레임</button>
+      <button id="frameBtn" title="기준 프레임: 보고서 삽도와 같은 세로 프레임(170×240mm · 1:120,000)을 지도에 띄우고, 내보낼 때 그 범위·축척 그대로(300dpi) 저장">▣ 기준 프레임</button>
       <button id="homeBtn" title="양주시 전체">⌂ 전체</button>
     </div>
     <div class="map-note" id="mapNote" style="display:none"></div>
@@ -2656,7 +2656,7 @@ function clearFigure(){
   busy(''); drawBoundary().catch(()=>{});
 }
 $('blankBtn').onclick = clearFigure;
-$('frameBtn').onclick = ()=>{ frameOn = !frameOn; $('frameBtn').classList.toggle('on', frameOn); if(frameOn){ frameFit(); info('기준 프레임: 점선 안이 내보낼 범위입니다 (1:150,000 · 170×240mm · 300dpi). 지도를 끌어 위치를 옮길 수 있습니다'); } frameDraw(); };
+$('frameBtn').onclick = ()=>{ frameOn = !frameOn; $('frameBtn').classList.toggle('on', frameOn); if(frameOn){ frameFit(); info('기준 프레임: 점선 안이 내보낼 범위입니다 (1:120,000 · 170×240mm · 300dpi). 지도를 끌어 위치를 옮길 수 있습니다'); } frameDraw(); };
 map.on('postrender', frameDraw); window.addEventListener('resize', ()=> setTimeout(frameDraw, 50));
 $('emdLblBtn').classList.toggle('on', emdLbl);
 $('emdLblBtn').onclick = ()=>{ emdLbl = !emdLbl; LS.set('maps_emd_lbl', emdLbl ? '1' : '0'); $('emdLblBtn').classList.toggle('on', emdLbl);
@@ -2780,8 +2780,8 @@ async function pngBlob(){
   const c = await snapCanvas();
   return new Promise(res=> c.toBlob(res, 'image/png'));
 }
-/* 기준 프레임: 보고서 삽도(세로 170×240mm · 1:150,000 · 300dpi)와 같은 범위·축척으로 내보내기 */
-const FRAME = {wmm:170, hmm:240, scale:150000, dpi:300, k:2.5};
+/* 기준 프레임: 보고서 삽도(세로 170×240mm · 1:120,000 · 300dpi)와 같은 범위·축척으로 내보내기 */
+const FRAME = {wmm:170, hmm:240, scale:120000, dpi:300, k:2.5};
 var frameOn = false;
 // 지도가 다 그려질 때까지 (배경 타일이 늦으면 ms 뒤에 있는 그대로)
 function waitRender(ms){ return new Promise(res=>{ let done = false; const fin = ()=>{ if(!done){ done = true; res(); } }; map.once('rendercomplete', fin); setTimeout(()=>{ try{ map.renderSync(); }catch(_){} fin(); }, ms); map.render(); }); }
@@ -2794,7 +2794,8 @@ async function renderFrame(opt={}){
   const view = map.getView(), el = map.getTargetElement(), k = FRAME.k;
   const W = Math.round(FRAME.wmm/25.4*FRAME.dpi), H = Math.round(FRAME.hmm/25.4*FRAME.dpi);
   const keep = {w:el.style.width, h:el.style.height, res:view.getResolution(), center:view.getCenter(), pr:map.pixelRatio_};
-  const cx = keep.center, cl = Math.cos(ol.proj.toLonLat(cx)[1]*Math.PI/180);
+  const cx = boundary ? ol.extent.getCenter(boundary.geom.getExtent()) : keep.center, cl = Math.cos(   // 시 경계를 프레임 한가운데로
+    ol.proj.toLonLat(cx)[1]*Math.PI/180);
   $('frameBox').style.display = 'none';
   try{
     el.style.width = (W/k) + 'px'; el.style.height = (H/k) + 'px'; map.pixelRatio_ = k; map.updateSize();
