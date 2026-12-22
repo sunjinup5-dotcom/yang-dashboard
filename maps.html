@@ -2949,7 +2949,7 @@ async function pptBlob(title){
   const x = (W - w) / 2, y = (H - h) / 2, ippc = w / c.width * k;   // CSS 1픽셀 = ippc인치 (방위표·스케일바도 같은 비율)
   s.addImage({data:c.toDataURL('image/png'), x, y, w, h, altText: fr ? '삽도 (기준 프레임, 시 경계 밖 투명)' : '삽도 (시 경계 안쪽)'});
   const K = 4;
-  const d = fr ? cw*.07 : 46, nw = d*1.2, nh = d*1.55;
+  const d = (fr ? cw*.07 : 46) * 2/3, nw = d*1.2, nh = d*1.55;   // PPT 방위표는 2/3 크기 (가운데·위쪽 자리는 그대로)
   const [nc, nx] = hiCanvas(nw, nh, K); drawNorth(nx, nw/2, 2, d);
   const nX = fr ? x + (cw*.895 - nw/2)*ippc : Math.min(W - .2, x + w + .15) - nw*ippc, nY = fr ? y + (ch*.03 - 2)*ippc : y;
   s.addImage({data:nc.toDataURL('image/png'), x:nX, y:nY, w:nw*ippc, h:nh*ippc, altText:'방위표'});
